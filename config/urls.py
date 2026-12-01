@@ -19,6 +19,10 @@ from django.urls import include, path
 
 urlpatterns = [
     path('admin/', admin.site.urls),
+    path('api/', include('api.urls')),
     path('maestros/', include('gestion.maestros_urls')),
     path('', include('gestion.urls')),
 ]
+
+handler404 = 'api.exceptions.json_not_found'
+handler500 = 'api.exceptions.json_server_error'
