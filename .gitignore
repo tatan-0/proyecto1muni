@@ -9,3 +9,4 @@ staticfiles/
 node_modules/
 .vscode/
 .worktrees/
+media/

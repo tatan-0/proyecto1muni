@@ -90,10 +90,10 @@ class MasterCrudTests(TestCase):
     def test_admin_can_create_each_master_record(self):
         for entity, (model, _) in self.entities.items():
             with self.subTest(entity=entity):
-                initial_count = model.objects.count()
+                antes = model.objects.count()
                 response = self.client.post(self.route(entity, "crear"), self.payload(entity, "Nuevo"))
                 self.assertEqual(response.status_code, 302)
-                self.assertEqual(model.objects.count(), initial_count + 1)
+                self.assertEqual(model.objects.count(), antes + 1)
                 self.assertTrue(model.objects.filter(nombre__contains="Nuevo").exists())
 
     def test_admin_can_list_each_master_record(self):

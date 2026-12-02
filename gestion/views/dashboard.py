@@ -12,14 +12,20 @@ from django.utils import timezone
 from django.views.decorators.http import require_GET
 
 from gestion.forms import AusenciaForm, GestionForm
-from gestion.models import Ausencia, Delegacion, Funcionario, Gestion, Indicador, Servicio
-from gestion.permissions import funcionarios_visibles, usuario_es_admin, usuario_tiene_acceso_sgr
+from gestion.models import (
+    Ausencia, Delegacion, Funcionario, Gestion, Indicador, MetaIndividual, Servicio,
+)
+from gestion.permissions import (
+    funcionarios_visibles, roles_de, usuario_es_admin, usuario_tiene_acceso_sgr,
+)
 
 
 def sgr_access_required(view_func):
     @wraps(view_func)
     def wrapped(request, *args, **kwargs):
         if not usuario_tiene_acceso_sgr(request.user):
+            if roles_de(request.user):
+                return redirect("gestion:mis_tareas")
             return HttpResponseForbidden("Tu cuenta no tiene un perfil habilitado para el SGR.")
         return view_func(request, *args, **kwargs)
 
@@ -176,6 +182,35 @@ def semaforo(request):
         .select_related("funcionario")
         .order_by("-fecha_desde")
     )
+
+    # Avance por funcionario con tareas aprobadas: meta individual del trimestre o, si no hay, la del cargo.
+    anio, trimestre = today.year, (today.month - 1) // 3 + 1
+    personas = list(staff.select_related("cargo", "usuario"))
+    metas = {
+        (m.funcionario_id, m.indicador_id): m.meta
+        for m in MetaIndividual.objects.filter(
+            anio=anio, trimestre=trimestre, funcionario__in=[p.pk for p in personas],
+        )
+    }
+    por_cargo = {}
+    for indicator in indicators:
+        por_cargo.setdefault(indicator.cargo_id, []).append(indicator)
+    filas_funcionario = []
+    for persona in personas:
+        for indicator in por_cargo.get(persona.cargo_id, []):
+            meta_propia = metas.get((persona.pk, indicator.pk))
+            meta = meta_propia or indicator.meta_trimestral
+            aprobadas = indicator.aprobadas(quarter_start, quarter_end, usuario=persona.usuario)
+            porcentaje = min(100, round(100 * aprobadas / meta)) if meta else 0
+            filas_funcionario.append({
+                "funcionario": persona,
+                "indicador": indicator,
+                "meta": meta,
+                "propia": meta_propia is not None,
+                "avance": aprobadas,
+                "porcentaje": porcentaje,
+            })
+
     return render(
         request,
         "gestion/semaforo.html",
@@ -189,6 +224,9 @@ def semaforo(request):
             "ausencias": absences,
             "trimestre_desde": quarter_start,
             "trimestre_hasta": quarter_end,
+            "filas_funcionario": filas_funcionario,
+            "anio_actual": anio,
+            "trimestre_actual": trimestre,
         },
     )
 

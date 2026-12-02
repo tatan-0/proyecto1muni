@@ -188,5 +188,28 @@
             {% endfor %}
         </div>
     </section>
+
+    <section aria-labelledby="funcionarios-heading">
+        <div class="mb-4">
+            <h2 id="funcionarios-heading" class="text-xl font-bold">Avance por funcionario según tareas aprobadas</h2>
+            <p class="mt-1 text-sm text-base-content/65">Trimestre {{ trimestre_actual }} de {{ anio_actual }}. Cuenta solo tareas aprobadas por el delegado. Si no hay meta individual, se usa la meta del cargo.</p>
+        </div>
+        <div class="municipal-panel overflow-x-auto rounded-box">
+            <table class="municipal-table table table-zebra w-full">
+                <caption class="sr-only">Avance de cada funcionario por indicador, con tareas aprobadas</caption>
+                <thead><tr><th scope="col">Funcionario</th><th scope="col">Indicador</th><th scope="col">Meta</th><th scope="col">Avance</th></tr></thead>
+                <tbody>
+                    {% for fila in filas_funcionario %}
+                        <tr>
+                            <th scope="row">{{ fila.funcionario.nombre }}</th>
+                            <td>{{ fila.indicador.nombre }}</td>
+                            <td>{{ fila.meta }} {{ fila.indicador.unidad_medida }} {% if fila.propia %}<span class="badge badge-outline">individual</span>{% else %}<span class="badge badge-ghost">del cargo</span>{% endif %}</td>
+                            <td>{{ fila.avance }} / {{ fila.meta }} <span class="badge badge-ghost">{{ fila.porcentaje }}%</span></td>
+                        </tr>
+                    {% empty %}<tr><td colspan="4" class="py-8 text-center text-base-content/70">No hay funcionarios con indicadores activos.</td></tr>{% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </section>
 </section>
 {% endblock %}

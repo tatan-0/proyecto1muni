@@ -85,9 +85,10 @@ class ImportarOrganizacionesTests(TestCase):
         self.assertEqual(uno.tipo, OrganizacionComunitaria.Tipo.DEPORTIVA)
 
     def test_simular_no_guarda_nada(self):
+        delegaciones_antes = Delegacion.objects.count()
         salida = self.importar("--simular")
         self.assertEqual(OrganizacionComunitaria.objects.count(), 0)
-        self.assertEqual(Delegacion.objects.count(), 0)
+        self.assertEqual(Delegacion.objects.count(), delegaciones_antes)
         self.assertIn("Simulación", salida)
 
     def test_archivo_inexistente(self):
