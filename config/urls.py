@@ -22,6 +22,7 @@ from gestion.views.cuentas import CambiarClaveView, RecuperarConfirmarView
 
 urlpatterns = [
     path('admin/', admin.site.urls),
+    path('api/', include('api.urls')),
     path('maestros/', include('gestion.maestros_urls')),
     path(
         "recuperar/<uidb64>/<token>/",
@@ -63,3 +64,6 @@ from django.conf.urls.static import static
 
 if settings.DEBUG:
     urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
+
+handler404 = 'api.exceptions.json_not_found'
+handler500 = 'api.exceptions.json_server_error'

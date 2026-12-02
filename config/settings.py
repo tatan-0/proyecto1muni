@@ -1,5 +1,6 @@
 """Configuración de desarrollo y producción para el SGR municipal."""
 
+from datetime import timedelta
 import os
 from pathlib import Path
 
@@ -33,8 +34,12 @@ INSTALLED_APPS = [
     "django.contrib.sessions",
     "django.contrib.messages",
     "django.contrib.staticfiles",
+    "rest_framework",
+    "rest_framework_simplejwt.token_blacklist",
+    "drf_spectacular",
     "gestion.apps.GestionConfig",
     "storages",
+    "api.apps.ApiConfig",
 ]
 
 LOGIN_URL = "gestion:login"
@@ -157,9 +162,6 @@ else:
 
 DEFAULT_FROM_EMAIL = os.environ.get("DEFAULT_FROM_EMAIL", "sgr@localhost")
 
-import os
-from pathlib import Path
-
 MEDIA_URL = "/media/"
 MEDIA_ROOT = Path(BASE_DIR) / "media"          # solo para desarrollo local
 FILE_UPLOAD_MAX_MEMORY_SIZE = 5 * 1024 * 1024  # 5 MB
@@ -182,3 +184,62 @@ if os.environ.get("AWS_STORAGE_BUCKET_NAME"):
             "BACKEND": "whitenoise.storage.CompressedManifestStaticFilesStorage",
         },
     }
+
+REST_FRAMEWORK = {
+    "DEFAULT_AUTHENTICATION_CLASSES": ("rest_framework_simplejwt.authentication.JWTAuthentication",),
+    "DEFAULT_PERMISSION_CLASSES": ("api.permissions.IsSGRUser",),
+    "DEFAULT_RENDERER_CLASSES": ("rest_framework.renderers.JSONRenderer",),
+    "DEFAULT_PARSER_CLASSES": ("rest_framework.parsers.JSONParser",),
+    "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
+    "EXCEPTION_HANDLER": "api.exceptions.custom_exception_handler",
+    "DEFAULT_PAGINATION_CLASS": "api.pagination.PaginacionEstandar",
+    "PAGE_SIZE": 20,
+    "DEFAULT_THROTTLE_CLASSES": (
+        "rest_framework.throttling.AnonRateThrottle",
+        "rest_framework.throttling.UserRateThrottle",
+    ),
+    "DEFAULT_THROTTLE_RATES": {
+        "anon": "60/min",
+        "user": "300/min",
+        "token": "10/min",
+    },
+    "NUM_PROXIES": int(os.environ["API_NUM_PROXIES"]) if os.environ.get("API_NUM_PROXIES", "").strip() else None,
+}
+
+SIMPLE_JWT = {
+    "ACCESS_TOKEN_LIFETIME": timedelta(minutes=int(os.environ.get("JWT_ACCESS_MINUTES", "15"))),
+    "REFRESH_TOKEN_LIFETIME": timedelta(days=int(os.environ.get("JWT_REFRESH_DAYS", "1"))),
+    "ROTATE_REFRESH_TOKENS": True,
+    "BLACKLIST_AFTER_ROTATION": True,
+    "UPDATE_LAST_LOGIN": True,
+    "ALGORITHM": "HS256",
+    "SIGNING_KEY": SECRET_KEY,
+    "AUTH_HEADER_TYPES": ("Bearer",),
+    "AUTH_TOKEN_CLASSES": ("rest_framework_simplejwt.tokens.AccessToken",),
+}
+
+SPECTACULAR_SETTINGS = {
+    "TITLE": "API RESTful del SGR - Municipalidad de La Serena",
+    "DESCRIPTION": (
+        "API del Sistema de Gestión de Resultados (SGR).\n\n"
+        "**Autenticación:** obtén un par de tokens en `POST /api/token/`, pulsa **Authorize** y pega "
+        "el *access token* (sin la palabra Bearer). Renueva con `POST /api/token/refresh/`.\n\n"
+        "**Roles:** ADMINISTRADOR ve y modifica todos los campos; DELEGADO y FUNCIONARIO ven solo campos "
+        "públicos/operacionales (sin teléfonos, correos, domicilios legales ni registros)."
+    ),
+    "VERSION": "1.0.0",
+    "SERVE_INCLUDE_SCHEMA": False,
+    "COMPONENT_SPLIT_REQUEST": True,
+    "SORT_OPERATIONS": False,
+    "SWAGGER_UI_SETTINGS": {
+        "deepLinking": True,
+        "persistAuthorization": True,
+        "displayOperationId": False,
+    },
+    "TAGS": [
+        {"name": "Autenticación JWT", "description": "Obtención, renovación y revocación de tokens."},
+        {"name": "Funcionarios (Mantenedor 1)", "description": "CRUD de funcionarios con datos sensibles por rol."},
+        {"name": "Organizaciones comunitarias (Mantenedor 2)", "description": "CRUD de organizaciones con campos sensibles por rol."},
+        {"name": "Gestiones (Transacción)", "description": "Transacción del negocio: registro de gestiones."},
+    ],
+}
