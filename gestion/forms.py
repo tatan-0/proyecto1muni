@@ -238,24 +238,42 @@ class TareaForm(SGRModelForm):
             }),
         }
 
-    def __init__(self, *args, **kwargs):
+    def __init__(self, *args, funcionario=None, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields["sector"].queryset = Delegacion.objects.filter(activo=True)
-        self.fields["sector"].required = True
-        self.fields["sector"].empty_label = "Selecciona un sector"
+        self.funcionario = funcionario
+        if funcionario:
+            self.fields.pop("sector")
+            self.fields.pop("profesional")
+        else:
+            self.fields["sector"].queryset = Delegacion.objects.filter(activo=True)
+            self.fields["sector"].required = True
+            self.fields["sector"].empty_label = "Selecciona un sector"
         self.fields["ubicacion"].help_text = (
             "Escribe la calle o dirección exacta. Si no está en la lista, "
             "escríbela y quedará disponible para próximas tareas."
         )
         User = get_user_model()
-        self.fields["profesional"].queryset = User.objects.filter(
-            groups__name="PROFESIONAL",
-            is_active=True,
-        ).distinct()
         self.fields["delegado"].queryset = User.objects.filter(
-            groups__name="DELEGADO",
+            Q(groups__name__in=("DELEGADO", "COORDINADOR", "ADMINISTRADOR"))
+            | Q(is_superuser=True),
             is_active=True,
         ).distinct()
+        self.fields["delegado"].label = "Revisor responsable"
+        if funcionario:
+            self.fields["delegado"].help_text = "Elige quién revisará la evidencia de esta tarea."
+        else:
+            self.fields["profesional"].required = False
+            self.fields["profesional"].label = "Funcionario asignado ahora (opcional)"
+            self.fields["profesional"].help_text = (
+                "Si lo dejas vacío, la tarea quedará disponible para que un funcionario de este sector la tome."
+            )
+            self.fields["profesional"].queryset = User.objects.filter(
+                groups__name__in=("FUNCIONARIO", "PROFESIONAL"),
+                is_active=True,
+            ).filter(
+                Q(perfil_sector__sector__isnull=False)
+                | Q(perfil_sgr__delegacion__isnull=False)
+            ).distinct()
         self.fields["indicador"].queryset = Indicador.objects.filter(activo=True)
         self.fields["indicador"].required = False
         self.fields["indicador"].label = "Indicador al que aporta (opcional)"
@@ -264,9 +282,13 @@ class TareaForm(SGRModelForm):
         data = super().clean()
         sector, prof = data.get("sector"), data.get("profesional")
         if sector and prof:
-            perfil = getattr(prof, "perfil_sector", None)
-            if perfil and perfil.sector_id and perfil.sector_id != sector.pk:
-                self.add_error("profesional", f"Este profesional pertenece a {perfil.sector}. Elige un profesional de {sector}.")
+            from .permissions import sector_id_de_usuario
+
+            sector_profesional_id = sector_id_de_usuario(prof)
+            if not sector_profesional_id:
+                self.add_error("profesional", "Este funcionario todavía no tiene un sector asignado.")
+            elif sector_profesional_id != sector.pk:
+                self.add_error("profesional", "Este funcionario pertenece a otro sector. Elige a alguien del sector seleccionado.")
         return data
 
 

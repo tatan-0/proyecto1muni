@@ -2,20 +2,60 @@
 {% block title %}Mis tareas · SGR La Serena{% endblock %}
 {% block content %}
 <section aria-labelledby="page-title">
-    {% include "gestion/_banner.html" with titulo="Mis tareas" subtitulo="Seguimiento del trabajo territorial: cada tarea se cierra cuando el delegado valida la evidencia." %}
+    {% include "gestion/_banner.html" with titulo="Mis tareas" subtitulo="Seguimiento del trabajo territorial: cada tarea se cierra cuando la persona revisora valida la evidencia." %}
+
+    {% if "profesional" in roles %}
+        <p class="ls-nota">Aquí ves tus tareas asignadas y las disponibles de tu sector. Puedes crear una nueva para ti o tomar una que ya esté publicada.</p>
+    {% endif %}
 
     <dl class="ls-stats">
-        <div class="ls-stat"><dt>En total</dt><dd>{{ total }}</dd></div>
+        <div class="ls-stat"><dt>{% if "profesional" in roles %}Asignadas{% else %}En total{% endif %}</dt><dd>{{ total }}</dd></div>
         <div class="ls-stat ls-stat--pend"><dt>Por hacer</dt><dd>{{ pendientes }}</dd></div>
         <div class="ls-stat ls-stat--rev"><dt>En revisión</dt><dd>{{ por_revisar }}</dd></div>
         <div class="ls-stat ls-stat--ok"><dt>Cumplidas</dt><dd>{{ cumplidas }}</dd></div>
     </dl>
 
-    {% if "coordinador" in roles or "admin" in roles %}
+    {% if "coordinador" in roles or "admin" in roles or "profesional" in roles %}
         <div class="ls-acciones">
-            <a class="btn btn-primary" href="{% url 'gestion:crear_tarea' %}">+ Nueva tarea</a>
-            <a class="btn btn-outline" href="{% url 'gestion:panel_cumplimiento' %}">Panel de cumplimiento</a>
+            <a class="btn btn-primary" href="{% url 'gestion:crear_tarea' %}">
+                {% if "profesional" in roles %}
+                    {% if "coordinador" in roles or "admin" in roles %}+ Nueva tarea{% else %}+ Crear tarea y asignármela{% endif %}
+                {% else %}+ Nueva tarea{% endif %}
+            </a>
+            {% if "coordinador" in roles or "admin" in roles %}<a class="btn btn-outline" href="{% url 'gestion:panel_cumplimiento' %}">Panel de cumplimiento</a>{% endif %}
         </div>
+    {% endif %}
+
+    {% if "profesional" in roles %}
+        <section class="ls-seccion" aria-labelledby="disponibles-heading">
+            <h2 id="disponibles-heading" class="ls-h2">Tareas disponibles en tu sector</h2>
+            <p class="ls-meta">Al tomar una tarea queda asignada a tu cuenta. Si otro funcionario la toma primero, dejará de aparecer como disponible.</p>
+            {% if tareas_disponibles %}
+                <div class="ls-grid">
+                    {% for t in tareas_disponibles %}
+                        <article class="ls-task ls-estado-{{ t.estado }}">
+                            <div class="ls-task-top">
+                                <span class="ls-badge">Disponible</span>
+                                <span class="ls-prio ls-prio-{{ t.prioridad }}">Prioridad {{ t.get_prioridad_display|lower }}</span>
+                            </div>
+                            <h3><a href="{% url 'gestion:detalle_tarea' t.pk %}">{{ t.titulo }}</a></h3>
+                            <p class="ls-meta">Sector: {{ t.sector|default:"—" }}</p>
+                            {% if t.ubicacion %}<p class="ls-meta">Lugar: {{ t.ubicacion }}</p>{% endif %}
+                            <div class="ls-task-pie">
+                                <span class="ls-meta">Límite {{ t.fecha_limite|date:"d/m/Y" }}</span>
+                                <form method="post" action="{% url 'gestion:tomar_tarea' t.pk %}">
+                                    {% csrf_token %}
+                                    <button class="btn btn-sm btn-primary" type="submit">Asignármela</button>
+                                </form>
+                            </div>
+                        </article>
+                    {% endfor %}
+                </div>
+            {% else %}
+                <p class="ls-vacio">No hay tareas disponibles para tu sector en este momento.</p>
+            {% endif %}
+        </section>
+        <h2 class="ls-h2">Tareas asignadas a mí</h2>
     {% endif %}
 
     {% if tareas %}
@@ -28,7 +68,7 @@
                     </div>
                     <h3><a href="{% url 'gestion:detalle_tarea' t.pk %}">{{ t.titulo }}</a></h3>
  {% if t.ubicacion %}<p class="ls-meta">Lugar: {{ t.ubicacion }}</p>{% endif %}
-                    <p class="ls-meta">Profesional: {{ t.profesional.get_full_name|default:t.profesional.username }}</p>
+                    <p class="ls-meta">Funcionario: {{ t.profesional.get_full_name|default:t.profesional.username }}</p>
                     <div class="ls-task-pie">
                         <span class="ls-meta">Límite {{ t.fecha_limite|date:"d/m/Y" }}</span>
                         <a class="btn btn-sm btn-primary" href="{% url 'gestion:detalle_tarea' t.pk %}">Ver tarea</a>
@@ -37,7 +77,7 @@
             {% endfor %}
         </div>
     {% else %}
-        <p class="ls-vacio">No tienes tareas por ahora. ¡Buen momento para un café frente al mar!</p>
+        <p class="ls-vacio">{% if "profesional" in roles %}Todavía no tienes tareas asignadas. Puedes tomar una disponible en tu sector si aparece arriba.{% else %}No tienes tareas por ahora.{% endif %}</p>
     {% endif %}
 </section>
 {% endblock %}

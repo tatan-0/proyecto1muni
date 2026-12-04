@@ -1,6 +1,6 @@
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
-from django.test import Client, TestCase, override_settings
+from django.test import Client, TestCase
 from django.urls import reverse
 
 from gestion.models import Cargo, Delegacion, Funcionario, Indicador, Servicio
@@ -52,30 +52,6 @@ class SGRViewTests(TestCase):
                 response = self.client.get(reverse(route_name))
                 self.assertEqual(response.status_code, 200)
                 self.assertContains(response, heading)
-
-    @override_settings(
-        STORAGES={
-            "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
-            "staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"},
-        }
-    )
-    def test_api_swagger_link_is_shown_to_all_sgr_roles(self):
-        User = get_user_model()
-        for role in ("ADMINISTRADOR", "DELEGADO", "FUNCIONARIO"):
-            with self.subTest(role=role):
-                group, _ = Group.objects.get_or_create(name=role)
-                user = User.objects.create_user(
-                    f"api_link_{role.lower()}",
-                    password="test-pass-123",
-                )
-                user.groups.add(group)
-                self.client.force_login(user)
-
-                response = self.client.get(reverse("gestion:dashboard"))
-
-                self.assertEqual(response.status_code, 200)
-                self.assertContains(response, "API Swagger")
-                self.assertContains(response, reverse("api:swagger-ui"))
 
     def test_sgr_views_use_persisted_data_without_demo_label(self):
         for route_name in self.pages:

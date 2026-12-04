@@ -2,7 +2,7 @@ from django.urls import path
 
 from gestion.views import (
     crear_tarea, dashboard, detalle_tarea, ficha, health_check, login_view,
-    logout_view, mis_tareas, panel_cumplimiento, registrar_gestion, resumen,
+    logout_view, mis_tareas, panel_cumplimiento, registrar_gestion, resumen, tomar_tarea,
     revisar_tarea, semaforo, subir_evidencia, tubo,
 )
 from gestion.views.metas import metas_crear, metas_editar, metas_eliminar, metas_lista
@@ -24,6 +24,7 @@ urlpatterns = [
     path("tareas/", mis_tareas, name="mis_tareas"),
     path("tareas/nueva/", crear_tarea, name="crear_tarea"),
     path("tareas/<int:pk>/", detalle_tarea, name="detalle_tarea"),
+    path("tareas/<int:pk>/tomar/", tomar_tarea, name="tomar_tarea"),
     path("tareas/<int:pk>/evidencia/", subir_evidencia, name="subir_evidencia"),
     path("tareas/<int:pk>/revisar/", revisar_tarea, name="revisar_tarea"),
     path("cumplimiento/", panel_cumplimiento, name="panel_cumplimiento"),

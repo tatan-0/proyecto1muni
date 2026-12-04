@@ -2,7 +2,11 @@
 {% block title %}Nueva tarea · SGR La Serena{% endblock %}
 {% block content %}
 <section aria-labelledby="page-title">
-    {% include "gestion/_banner.html" with titulo="Nueva tarea" subtitulo="Asigna el trabajo a un profesional y elige al delegado que validará la evidencia." %}
+    {% if es_funcionario %}
+        {% include "gestion/_banner.html" with titulo="Crear tarea para mí" subtitulo="La tarea quedará a tu nombre en tu sector. Elige quién revisará la evidencia." %}
+    {% else %}
+        {% include "gestion/_banner.html" with titulo="Nueva tarea" subtitulo="Asigna el trabajo a un funcionario ahora o déjalo disponible para que alguien del sector lo tome. Elige también quién revisará la evidencia." %}
+    {% endif %}
 
     <form method="post" class="ls-panel ls-form">
         {% csrf_token %}
@@ -22,10 +26,11 @@
         <p class="text-sm"><span aria-hidden="true">*</span> Campo obligatorio.</p>
         <div class="ls-form-pie">
             <a class="btn btn-ghost" href="{% url 'gestion:mis_tareas' %}">Cancelar</a>
-            <button class="btn btn-primary" type="submit">Crear y asignar</button>
+            <button class="btn btn-primary" type="submit">{% if es_funcionario %}Crear tarea y asignármela{% else %}Crear tarea{% endif %}</button>
         </div>
     </form>
 </section>
+{% if not es_funcionario %}
 {{ calles_por_sector|json_script:"calles-data" }}
 {{ profesionales_por_sector|json_script:"prof-data" }}
 <script>
@@ -57,4 +62,5 @@
     filtrarProfesionales();
 })();
 </script>
+{% endif %}
 {% endblock %}

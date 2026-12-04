@@ -1,4 +1,4 @@
-from gestion.models import Funcionario
+from gestion.models import Funcionario, PerfilUsuario
 
 
 def usuario_es_admin(user):
@@ -11,7 +11,9 @@ def usuario_es_admin(user):
 def usuario_tiene_acceso_sgr(user):
     if not user.is_authenticated:
         return False
-    return usuario_es_admin(user) or user.groups.filter(name__in=("DELEGADO", "FUNCIONARIO")).exists()
+    return usuario_es_admin(user) or user.groups.filter(
+        name__in=("DELEGADO", "FUNCIONARIO", "PROFESIONAL")
+    ).exists()
 
 
 def funcionarios_visibles(user):
@@ -37,7 +39,23 @@ def roles_de(user):
     roles = set()
     if usuario_es_admin(user):
         roles.add("admin")
-    for nombre in ("COORDINADOR", "DELEGADO", "PROFESIONAL"):
+    for nombre in ("COORDINADOR", "DELEGADO"):
         if nombre in nombres:
             roles.add(nombre.lower())
+    if nombres.intersection({"PROFESIONAL", "FUNCIONARIO"}):
+        roles.add("profesional")
     return roles
+
+
+def sector_id_de_usuario(user):
+    """Obtiene el sector tanto del perfil de profesional como de la ficha SGR antigua."""
+    try:
+        sector_id = user.perfil_sector.sector_id
+        if sector_id:
+            return sector_id
+    except PerfilUsuario.DoesNotExist:
+        pass
+    try:
+        return user.perfil_sgr.delegacion_id
+    except Funcionario.DoesNotExist:
+        return None

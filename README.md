@@ -1,6 +1,8 @@
 # Sistema de Gestión de Resultados (SGR) — Municipalidad de La Serena
 
-Aplicación académica para seguimiento territorial y administración de catálogos del SGR. Los datos de demostración son ficticios. La aplicación persiste catálogos, gestiones y ausencias; la agenda de compromisos todavía no tiene registros transaccionales y el puntaje del semáforo es referencial hasta validar la matriz institucional.
+Aplicación académica para seguimiento territorial y administración de catálogos del SGR. Los datos de demostración son ficticios. La aplicación persiste catálogos, tareas, evidencias, gestiones y ausencias; la agenda de compromisos todavía no tiene registros transaccionales y el puntaje del semáforo es referencial hasta validar la matriz institucional.
+
+Coordinación puede crear tareas y asignarlas directamente o dejarlas disponibles por sector. Las cuentas de funcionario/profesional consultan sus tareas, pueden crear una tarea asignada a sí mismas y tomar tareas disponibles de su sector; el primer funcionario que toma una tarea publicada queda como responsable.
 
 ## Inicio rápido en Windows
 

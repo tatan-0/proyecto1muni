@@ -19,7 +19,6 @@
         <symbol id="icon-briefcase" viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="14" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M8 7V4h8v3m-13 5h18m-11 0v2h4v-2" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"/></symbol>
         <symbol id="icon-group" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v2m5.5-9a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm12 9v-2a4 4 0 0 0-3-3.87M16 4.13a4 4 0 0 1 0 7.75" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"/></symbol>
         <symbol id="icon-building" viewBox="0 0 24 24"><path d="M3 21h18M5 21V7l7-4 7 4v14M9 21v-5h6v5M8 9h.01M12 9h.01M16 9h.01M8 12h.01M12 12h.01M16 12h.01" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"/></symbol>
-        <symbol id="icon-api" viewBox="0 0 24 24"><path d="m8 5-5 7 5 7m8-14 5 7-5 7m-3-2 2-10" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"/></symbol>
     </svg>
     <header class="border-b-4 border-warning bg-primary text-primary-content shadow-md">
         <div class="navbar mx-auto max-w-screen-2xl px-4 sm:px-8">
@@ -73,16 +72,6 @@
                             </ul>
                         </details>
                     </li>
-                    {% if sgr_tiene_acceso_sgr %}
-                    <li class="sgr-grupo">
-                        <details open data-grupo="api">
-                            <summary class="font-semibold text-secondary-content/80">API</summary>
-                            <ul>
-                            <li><a href="{% url 'api:swagger-ui' %}" target="_blank" rel="noopener noreferrer"><svg class="size-5" aria-hidden="true"><use href="#icon-api"/></svg>API Swagger</a></li>
-                            </ul>
-                        </details>
-                    </li>
-                    {% endif %}
                     {% if sgr_es_admin %}
                     <li class="sgr-grupo">
                         <details open data-grupo="admin">

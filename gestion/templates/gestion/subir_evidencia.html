@@ -6,7 +6,7 @@
 
     <form method="post" enctype="multipart/form-data" class="ls-panel ls-form">
         {% csrf_token %}
-        <p class="mb-4">Toma una foto clara del trabajo terminado (JPG, PNG o WebP, máximo 5 MB). Al enviarla, el delegado la revisará.</p>
+        <p class="mb-4">Toma una foto clara del trabajo terminado (JPG, PNG o WebP, máximo 5 MB). Al enviarla, la persona revisora la evaluará.</p>
         {% if form.non_field_errors %}
             <div role="alert" class="alert alert-error mb-4">{% for error in form.non_field_errors %}<p>{{ error }}</p>{% endfor %}</div>
         {% endif %}
@@ -19,7 +19,7 @@
         {% endfor %}
         <div class="ls-form-pie">
             <a class="btn btn-ghost" href="{% url 'gestion:detalle_tarea' tarea.pk %}">Cancelar</a>
-            <button class="btn btn-primary" type="submit">Enviar al delegado</button>
+            <button class="btn btn-primary" type="submit">Enviar a revisión</button>
         </div>
     </form>
 </section>

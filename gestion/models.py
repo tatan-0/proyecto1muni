@@ -38,11 +38,15 @@ class Tarea(models.Model):
     )
     profesional = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="tareas_asignadas",
-        limit_choices_to={"groups__name": "PROFESIONAL"},
+        blank=True, null=True,
+        limit_choices_to={"groups__name__in": ("PROFESIONAL", "FUNCIONARIO")},
     )
     delegado = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="tareas_a_revisar",
-        limit_choices_to={"groups__name": "DELEGADO"},
+        limit_choices_to=(
+            models.Q(groups__name__in=("DELEGADO", "COORDINADOR", "ADMINISTRADOR"))
+            | models.Q(is_superuser=True)
+        ),
     )
     indicador = models.ForeignKey(
         "Indicador", null=True, blank=True, on_delete=models.PROTECT,

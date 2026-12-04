@@ -4,6 +4,8 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
 from django.core.management.base import BaseCommand, CommandError
 
+from gestion.models import Delegacion, PerfilUsuario
+
 
 class Command(BaseCommand):
     help = "Crea los grupos de roles y 4 cuentas de demostración."
@@ -13,6 +15,10 @@ class Command(BaseCommand):
         if not password:
             raise CommandError("Define la variable de entorno SGR_DEMO_PASSWORD.")
         User = get_user_model()
+        sector_demo, _ = Delegacion.objects.get_or_create(
+            nombre="Delegación Rural",
+            defaults={"descripcion_territorial": "Sector de demostración.", "activo": True},
+        )
         for nombre in ("ADMINISTRADOR", "COORDINADOR", "DELEGADO", "PROFESIONAL"):
             Group.objects.get_or_create(name=nombre)
 
@@ -32,5 +38,7 @@ class Command(BaseCommand):
                 user.is_staff = grupo == "ADMINISTRADOR"
                 user.save()
             user.groups.add(Group.objects.get(name=grupo))
+            if grupo == "PROFESIONAL":
+                PerfilUsuario.objects.update_or_create(usuario=user, defaults={"sector": sector_demo})
             self.stdout.write(self.style.SUCCESS(f"{username} -> {grupo}"))
-            
+
