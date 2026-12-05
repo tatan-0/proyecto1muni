@@ -1,8 +1,10 @@
+from django.contrib.auth.models import Group
 from django.contrib.auth import get_user_model
 from django.core import mail
 from django.test import TestCase
 from django.urls import reverse
 
+from gestion.forms_usuarios import UsuarioCrearForm
 from gestion.models import PerfilUsuario
 
 User = get_user_model()
@@ -55,3 +57,34 @@ class AccionClaveTemporalTests(TestCase):
         objetivo.refresh_from_db()
         self.assertFalse(objetivo.check_password("x12345678"))
         self.assertTrue(PerfilUsuario.objects.get(usuario=objetivo).debe_cambiar_clave)
+
+
+class RolesUsuariosTests(TestCase):
+    def setUp(self):
+        self.admin = User.objects.create_superuser("admin", "admin@example.com", "Clave123!")
+        self.client.login(username="admin", password="Clave123!")
+
+    def test_profesional_muestra_etiqueta_funcionario_y_exige_sector(self):
+        form = UsuarioCrearForm(data={
+            "username": "nuevo",
+            "first_name": "Nuevo",
+            "last_name": "Usuario",
+            "email": "",
+            "rol": "PROFESIONAL",
+            "sector": "",
+            "password1": "ClaveNueva123!",
+            "password2": "ClaveNueva123!",
+        })
+
+        self.assertIn("Funcionario", dict(form.fields["rol"].choices)["PROFESIONAL"])
+        self.assertIn("sector", form.errors)
+        self.assertIn("Un funcionario debe tener un sector asignado.", form.errors["sector"])
+
+    def test_lista_muestra_funcionario_en_lugar_del_nombre_interno(self):
+        usuario = User.objects.create_user("funcionario", password="Clave123!")
+        usuario.groups.add(Group.objects.create(name="PROFESIONAL"))
+
+        response = self.client.get(reverse("gestion:usuarios_lista"))
+
+        self.assertContains(response, "Funcionario")
+        self.assertNotContains(response, "PROFESIONAL")

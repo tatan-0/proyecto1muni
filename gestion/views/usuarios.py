@@ -5,7 +5,7 @@ from django.core.exceptions import PermissionDenied
 from django.shortcuts import get_object_or_404, redirect, render
 
 from ..forms_usuarios import (
-    NOMBRES_ROL, ClaveForm, UsuarioCrearForm, UsuarioEditarForm, asignar_rol, guardar_sector,
+    NOMBRES_ROL, ROLES, ClaveForm, UsuarioCrearForm, UsuarioEditarForm, asignar_rol, guardar_sector,
 )
 from ..permissions import roles_de
 
@@ -27,8 +27,10 @@ def _rol_de(user):
 def usuarios_lista(request):
     _solo_admin(request.user)
     usuarios = list(User.objects.select_related("perfil_sector__sector").order_by("username"))
+    etiquetas_rol = dict(ROLES)
     for u in usuarios:
-        u.rol = _rol_de(u) or ("SUPERUSUARIO" if u.is_superuser else "Sin rol")
+        rol_interno = _rol_de(u)
+        u.rol = etiquetas_rol.get(rol_interno, "SUPERUSUARIO" if u.is_superuser else "Sin rol")
         perfil = getattr(u, "perfil_sector", None)
         u.sector_txt = perfil.sector if perfil and perfil.sector_id else None
     return render(request, "gestion/usuarios_lista.html", {"usuarios": usuarios})
