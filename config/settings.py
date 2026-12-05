@@ -1,6 +1,7 @@
 """Configuración de desarrollo y producción para el SGR municipal."""
 
 import os
+import sys
 from pathlib import Path
 
 from django.core.exceptions import ImproperlyConfigured
@@ -103,6 +104,10 @@ elif db_engine == "sqlite":
 else:
     raise ImproperlyConfigured("DB_ENGINE solo admite 'sqlite' o 'mysql'.")
 
+# Solo al ejecutar la suite de pruebas: hasher rápido para no gastar minutos en PBKDF2.
+if len(sys.argv) > 1 and sys.argv[1] == "test":
+    PASSWORD_HASHERS = ["django.contrib.auth.hashers.MD5PasswordHasher"]
+
 AUTH_PASSWORD_VALIDATORS = [
     {"NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator"},
     {"NAME": "django.contrib.auth.password_validation.MinimumLengthValidator"},
@@ -124,10 +129,6 @@ STORAGES = {
     },
 }
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
-
-LOGIN_URL = "gestion:login"
-LOGIN_REDIRECT_URL = "gestion:dashboard"
-LOGOUT_REDIRECT_URL = "gestion:login"
 
 # HTTPS is enabled only with DJANGO_HTTPS=True (the site currently works over HTTP).
 USE_HTTPS = env_bool("DJANGO_HTTPS", False)

@@ -1,5 +1,10 @@
 from gestion.models import Funcionario, PerfilUsuario
 
+# Grupos con acceso a los módulos SGR (tableros, ficha, semáforo, resumen).
+GRUPOS_SGR = ("DELEGADO", "VERIFICADOR", "CONSULTA", "FUNCIONARIO", "PROFESIONAL")
+# Grupos cuyo ámbito es toda su delegación (no solo su propia ficha).
+GRUPOS_AMBITO_DELEGACION = ("DELEGADO", "VERIFICADOR", "CONSULTA")
+
 
 def usuario_es_admin(user):
     return bool(
@@ -11,9 +16,19 @@ def usuario_es_admin(user):
 def usuario_tiene_acceso_sgr(user):
     if not user.is_authenticated:
         return False
-    return usuario_es_admin(user) or user.groups.filter(
-        name__in=("DELEGADO", "FUNCIONARIO", "PROFESIONAL")
-    ).exists()
+    return usuario_es_admin(user) or user.groups.filter(name__in=GRUPOS_SGR).exists()
+
+
+def delegacion_id_de_usuario(user):
+    """Delegación de la ficha SGR o, si no existe, el sector asignado a la cuenta."""
+    try:
+        return user.perfil_sgr.delegacion_id
+    except Funcionario.DoesNotExist:
+        pass
+    try:
+        return user.perfil_sector.sector_id
+    except PerfilUsuario.DoesNotExist:
+        return None
 
 
 def funcionarios_visibles(user):
@@ -22,29 +37,41 @@ def funcionarios_visibles(user):
         return funcionarios.none()
     if usuario_es_admin(user):
         return funcionarios
-    if user.groups.filter(name="DELEGADO").exists():
-        try:
-            delegacion_id = user.perfil_sgr.delegacion_id
-        except Funcionario.DoesNotExist:
+    if user.groups.filter(name__in=GRUPOS_AMBITO_DELEGACION).exists():
+        delegacion_id = delegacion_id_de_usuario(user)
+        if not delegacion_id:
             return funcionarios.none()
         return funcionarios.filter(delegacion_id=delegacion_id)
-    if user.groups.filter(name="FUNCIONARIO").exists():
+    if user.groups.filter(name__in=("FUNCIONARIO", "PROFESIONAL")).exists():
         return funcionarios.filter(usuario_id=user.pk)
     return funcionarios.none()
+
+
 def roles_de(user):
-    """Devuelve un conjunto con los roles del usuario: admin, coordinador, delegado, profesional."""
+    """Conjunto de roles: admin, coordinador, delegado, verificador, consulta, profesional."""
     if not user.is_authenticated:
         return set()
     nombres = set(user.groups.values_list("name", flat=True))
     roles = set()
     if usuario_es_admin(user):
         roles.add("admin")
-    for nombre in ("COORDINADOR", "DELEGADO"):
+    for nombre in ("COORDINADOR", "DELEGADO", "VERIFICADOR", "CONSULTA"):
         if nombre in nombres:
             roles.add(nombre.lower())
     if nombres.intersection({"PROFESIONAL", "FUNCIONARIO"}):
         roles.add("profesional")
     return roles
+
+
+def puede_verificar(user):
+    """Valida evidencias: verificador y delegado (en su delegación), coordinador y admin."""
+    return bool(roles_de(user) & {"admin", "coordinador", "delegado", "verificador"})
+
+
+def es_solo_lectura(user):
+    """CONSULTA sin otro rol operativo: solo lee tableros e informes de su ámbito."""
+    roles = roles_de(user)
+    return "consulta" in roles and not roles - {"consulta"}
 
 
 def sector_id_de_usuario(user):

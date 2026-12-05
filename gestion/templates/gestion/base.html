@@ -47,14 +47,14 @@
         {% if request.user.is_authenticated %}
             <nav class="municipal-nav bg-secondary text-secondary-content shadow-inner" aria-label="Navegación principal">
                 <ul class="menu menu-horizontal w-full flex-nowrap gap-1 overflow-x-auto p-2 text-sm lg:menu-vertical lg:sticky lg:top-0 lg:min-h-[calc(100vh-5rem)] lg:flex-nowrap lg:overflow-visible lg:p-4">
-                    {% if 'admin' in sgr_roles or 'delegado' in sgr_roles %}
+                    {% if 'admin' in sgr_roles or 'delegado' in sgr_roles or 'verificador' in sgr_roles or 'consulta' in sgr_roles %}
                     <li class="sgr-grupo">
                         <details open data-grupo="modulos">
                             <summary class="font-semibold text-secondary-content/80">Módulos del sistema</summary>
                             <ul>
                             <li><a href="{% url 'gestion:dashboard' %}"><svg class="size-5" aria-hidden="true"><use href="#icon-overview"/></svg>Resumen de gestión</a></li>
                             <li><a href="{% url 'gestion:ficha' %}"><svg class="size-5" aria-hidden="true"><use href="#icon-person"/></svg>Ficha personal</a></li>
-                            <li><a href="{% url 'gestion:registrar_gestion' %}"><svg class="size-5" aria-hidden="true"><use href="#icon-calendar"/></svg>Registrar gestión</a></li>
+                            {% if not sgr_solo_lectura %}<li><a href="{% url 'gestion:registrar_gestion' %}"><svg class="size-5" aria-hidden="true"><use href="#icon-calendar"/></svg>Registrar gestión</a></li>{% endif %}
                             <li><a href="{% url 'gestion:tubo' %}"><svg class="size-5" aria-hidden="true"><use href="#icon-calendar"/></svg>Agenda de compromisos</a></li>
                             <li><a href="{% url 'gestion:semaforo' %}"><svg class="size-5" aria-hidden="true"><use href="#icon-target"/></svg>Metas e indicadores</a></li>
                             <li><a href="{% url 'gestion:resumen' %}"><svg class="size-5" aria-hidden="true"><use href="#icon-map"/></svg>Resumen territorial</a></li>

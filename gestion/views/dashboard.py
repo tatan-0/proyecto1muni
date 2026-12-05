@@ -15,8 +15,9 @@ from gestion.forms import AusenciaForm, GestionForm
 from gestion.models import (
     Ausencia, Delegacion, Funcionario, Gestion, Indicador, MetaIndividual, Servicio,
 )
+from gestion.periodos import rango_trimestre
 from gestion.permissions import (
-    funcionarios_visibles, roles_de, usuario_es_admin, usuario_tiene_acceso_sgr,
+    es_solo_lectura, funcionarios_visibles, roles_de, usuario_es_admin, usuario_tiene_acceso_sgr,
 )
 
 
@@ -121,7 +122,7 @@ def semaforo(request):
     cargo_ids = staff.values_list("cargo_id", flat=True).distinct()
     indicators = Indicador.objects.filter(cargo_id__in=cargo_ids, activo=True).select_related("cargo")
     today = timezone.localdate()
-    quarter_start, quarter_end = _quarter_bounds(today)
+    quarter_start, quarter_end = rango_trimestre(today)
     is_delegate = request.user.groups.filter(name="DELEGADO").exists()
     profile = _profile(request.user)
     ausencia_form = None
@@ -276,17 +277,6 @@ def _int_or_none(value):
         return None
 
 
-def _quarter_bounds(day):
-    quarter_month = ((day.month - 1) // 3) * 3 + 1
-    start = day.replace(month=quarter_month, day=1)
-    if quarter_month == 10:
-        end = day.replace(month=12, day=31)
-    else:
-        next_quarter = day.replace(month=quarter_month + 3, day=1)
-        end = next_quarter - timedelta(days=1)
-    return start, end
-
-
 def _business_days(start, end):
     days = 0
     current = start
@@ -320,6 +310,8 @@ def _adjusted_target(target, funcionario, quarter_start, quarter_end):
 
 @sgr_access_required
 def registrar_gestion(request):
+    if es_solo_lectura(request.user):
+        return HttpResponseForbidden("Tu perfil de consulta es de solo lectura.")
     try:
         funcionario = request.user.perfil_sgr
     except Funcionario.DoesNotExist:

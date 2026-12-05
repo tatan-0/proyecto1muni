@@ -9,6 +9,8 @@ ROLES = (
     ("ADMINISTRADOR", "Administrador"),
     ("COORDINADOR", "Coordinador"),
     ("DELEGADO", "Delegado"),
+    ("VERIFICADOR", "Verificador de evidencias"),
+    ("CONSULTA", "Consulta (solo lectura)"),
     ("FUNCIONARIO", "Funcionario"),
     ("PROFESIONAL", "Profesional"),
 )
@@ -34,14 +36,17 @@ def guardar_sector(user, sector):
 
 def _campo_sector():
     return forms.ModelChoiceField(
-        label="Sector (obligatorio para funcionarios y profesionales)", required=False,
+        label="Sector o delegación (obligatorio salvo para administración y coordinación)", required=False,
         queryset=Delegacion.objects.filter(activo=True), empty_label="Sin sector",
     )
 
 
+ROLES_CON_DELEGACION = {"DELEGADO", "VERIFICADOR", "CONSULTA", "FUNCIONARIO", "PROFESIONAL"}
+
+
 def _validar_sector(form, data):
-    if data.get("rol") in {"FUNCIONARIO", "PROFESIONAL"} and not data.get("sector"):
-        form.add_error("sector", "El funcionario debe tener un sector asignado.")
+    if data.get("rol") in ROLES_CON_DELEGACION and not data.get("sector"):
+        form.add_error("sector", "Este rol trabaja dentro de una delegación: asígnale un sector.")
 
 
 def asignar_rol(user, rol):
