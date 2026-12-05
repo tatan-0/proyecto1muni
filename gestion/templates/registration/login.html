@@ -6,8 +6,12 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Iniciar sesión · SGR La Serena</title>
     <link rel="stylesheet" href="{% static 'gestion/css/styles.css' %}">
+    <link rel="stylesheet" href="{% static 'gestion/css/serena.css' %}">
+    <link rel="stylesheet" href="{% static 'gestion/css/sgr-pro.css' %}">
+    <meta name="theme-color" content="#800000">
+    <script src="{% static 'gestion/js/sgr-ui.js' %}" defer></script>
 </head>
-<body class="min-h-screen bg-base-200 text-base-content">
+<body class="sgr-auth min-h-screen bg-base-200 text-base-content">
     <main class="mx-auto flex min-h-screen w-full max-w-6xl items-center justify-center px-4 py-8 sm:px-8 sm:py-12">
         <section class="grid w-full overflow-hidden rounded-box border border-base-300 bg-base-100 shadow-xl md:grid-cols-[1fr_0.9fr]">
             <div class="relative hidden flex-col justify-between border-b-8 border-warning bg-primary p-10 text-primary-content md:flex lg:p-12">
