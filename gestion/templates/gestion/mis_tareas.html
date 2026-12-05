@@ -4,6 +4,15 @@
 <section aria-labelledby="page-title">
     {% include "gestion/_banner.html" with titulo="Mis tareas" subtitulo="Seguimiento del trabajo territorial: cada tarea se cierra cuando la persona revisora valida la evidencia." %}
 
+    {% if "delegado" in roles %}
+        <aside class="alert alert-warning mt-5" role="note" aria-labelledby="aviso-tareas-delegado">
+            <div>
+                <h2 id="aviso-tareas-delegado" class="font-bold">Uso responsable de las tareas</h2>
+                <p>Envía tareas solo cuando sean importantes o relevantes para las necesidades de tu delegación.</p>
+            </div>
+        </aside>
+    {% endif %}
+
     {% if "profesional" in roles %}
         <p class="ls-nota">Aquí ves tus tareas asignadas y las disponibles de tu sector. Puedes crear una nueva para ti o tomar una que ya esté publicada.</p>
     {% endif %}
