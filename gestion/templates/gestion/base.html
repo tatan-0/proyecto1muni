@@ -23,7 +23,7 @@
         <symbol id="icon-building" viewBox="0 0 24 24"><path d="M3 21h18M5 21V7l7-4 7 4v14M9 21v-5h6v5M8 9h.01M12 9h.01M16 9h.01M8 12h.01M12 12h.01M16 12h.01" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"/></symbol>
     </svg>
     <header class="sgr-header bg-primary text-primary-content">
-        <div class="navbar mx-auto max-w-screen-2xl px-4 sm:px-8">
+        <div class="navbar px-4 sm:px-6">
             <div class="navbar-start">
                 {% if request.user.is_authenticated %}<button type="button" class="sgr-menu-btn mr-2" aria-expanded="false" aria-controls="menu-principal" aria-label="Abrir o cerrar el menú"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>{% endif %}
                 <a href="{% url 'gestion:dashboard' %}" class="sgr-marca flex items-center gap-3 rounded-field focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary-content">
@@ -46,7 +46,7 @@
         </div>
     </header>
 
-    <div class="mx-auto min-h-[calc(100vh-5rem)] max-w-screen-2xl lg:grid lg:grid-cols-[260px_minmax(0,1fr)]">
+    <div class="sgr-layout min-h-[calc(100vh-5rem)] lg:grid lg:grid-cols-[260px_minmax(0,1fr)]">
         {% if request.user.is_authenticated %}
             <nav id="menu-principal" class="municipal-nav bg-secondary text-secondary-content shadow-inner" aria-label="Navegación principal">
                 <ul class="menu menu-horizontal w-full flex-nowrap gap-1 overflow-x-auto p-2 text-sm lg:menu-vertical lg:sticky lg:top-0 lg:min-h-[calc(100vh-5rem)] lg:flex-nowrap lg:overflow-visible lg:p-4">
@@ -122,7 +122,7 @@
     </div>
 
     <footer class="border-t-4 border-warning bg-secondary text-secondary-content">
-        <div class="mx-auto max-w-screen-2xl px-4 py-5 text-xs text-secondary-content/75 sm:px-8">
+        <div class="px-4 py-5 text-xs text-secondary-content/75 sm:px-6">
             Municipalidad de La Serena · Sistema de Gestión de Resultados
         </div>
     </footer>

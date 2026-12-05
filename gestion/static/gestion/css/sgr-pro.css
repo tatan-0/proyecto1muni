@@ -132,6 +132,18 @@ a { transition: color .2s var(--sgr-ease); }
 
 /* ---------- Contenido ---------- */
 .municipal-main { position: relative; }
+/* Diseño a todo el ancho: menú pegado al borde izquierdo y contenido con ancho cómodo de lectura */
+.sgr-layout { width: 100%; }
+@media (min-width: 64rem) {
+  .sgr-layout { grid-template-columns: 272px minmax(0, 1fr) !important; }
+  .municipal-main { width: 100%; max-width: 1680px; }
+  .municipal-nav { border-right: 1px solid rgba(0, 0, 0, .25); }
+}
+/* Barra de desplazamiento discreta en el menú oscuro */
+.municipal-nav { scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, .18) transparent; }
+.municipal-nav::-webkit-scrollbar { width: 8px; }
+.municipal-nav::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, .16); border: 2px solid transparent; background-clip: content-box; }
+.municipal-nav::-webkit-scrollbar-thumb:hover { background-color: rgba(255, 255, 255, .3); }
 .sgr-entra > * { animation: sgr-sube .7s var(--sgr-ease) both; }
 .sgr-entra > *:nth-child(2) { animation-delay: .06s; }
 .sgr-entra > *:nth-child(3) { animation-delay: .12s; }
