@@ -3,10 +3,11 @@ from django.urls import path
 from gestion.views import (
     crear_tarea, dashboard, detalle_tarea, ficha, health_check, login_view,
     logout_view, mis_tareas, panel_cumplimiento, registrar_gestion, resumen, tomar_tarea,
-    revisar_tarea, semaforo, subir_evidencia, tubo,
+    revisar_tarea, semaforo, subir_evidencia,
 )
 from gestion.views import gestiones as gestiones_views
 from gestion.views import periodos as periodos_views
+from gestion.views import tubo as tubo_views
 from gestion.views.metas import metas_crear, metas_editar, metas_eliminar, metas_lista
 from gestion.views.usuarios import usuario_clave, usuario_crear, usuario_editar, usuarios_lista
 
@@ -24,7 +25,12 @@ urlpatterns = [
     path("gestiones/<int:pk>/corregir/", gestiones_views.gestion_corregir, name="gestion_corregir"),
     path("gestiones/<int:pk>/validar/", gestiones_views.validar_gestion, name="validar_gestion"),
     path("validacion/", gestiones_views.bandeja_validacion, name="bandeja_validacion"),
-    path("agenda/", tubo, name="tubo"),
+    path("agenda/", tubo_views.agenda, name="tubo"),
+    path("agenda/nuevo/", tubo_views.compromiso_crear, name="compromiso_crear"),
+    path("agenda/<int:pk>/", tubo_views.compromiso_detalle, name="compromiso_detalle"),
+    path("agenda/<int:pk>/editar/", tubo_views.compromiso_editar, name="compromiso_editar"),
+    path("agenda/<int:pk>/estado/", tubo_views.compromiso_estado, name="compromiso_estado"),
+    path("agenda/<int:pk>/reasignar/", tubo_views.compromiso_reasignar, name="compromiso_reasignar"),
     path("semaforo/", semaforo, name="semaforo"),
     path("resumen/", resumen, name="resumen"),
     # Tareas y evidencias

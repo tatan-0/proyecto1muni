@@ -36,6 +36,7 @@ class MaestroListView(AdminRequiredMixin, ListView):
         "funcionarios": ("nombre", "usuario__username", "cargo__nombre", "delegacion__nombre"),
         "indicadores": ("nombre", "cargo__nombre", "unidad_medida"),
         "servicios": ("nombre", "descripcion"),
+        "areas-apoyo": ("nombre", "descripcion"),
         "organizaciones": (
             "nombre",
             "tipo",

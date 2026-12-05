@@ -1,5 +1,5 @@
 from .auth import login_view, logout_view
-from .dashboard import dashboard, ficha, registrar_gestion, resumen, semaforo, tubo
+from .dashboard import dashboard, ficha, registrar_gestion, resumen, semaforo
 from .health import health_check
 from .tareas import (
     crear_tarea, detalle_tarea, mis_tareas, tomar_tarea,
@@ -22,5 +22,4 @@ __all__ = [
     "semaforo",
     "subir_evidencia",
     "tomar_tarea",
-    "tubo",
 ]

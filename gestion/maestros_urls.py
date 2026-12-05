@@ -1,6 +1,7 @@
 from django.urls import path
 
 from gestion.forms import (
+    AreaApoyoForm,
     CargoForm,
     DelegacionForm,
     FuncionarioForm,
@@ -8,7 +9,7 @@ from gestion.forms import (
     OrganizacionComunitariaForm,
     ServicioForm,
 )
-from gestion.models import Cargo, Delegacion, Funcionario, Indicador, OrganizacionComunitaria, Servicio
+from gestion.models import AreaApoyo, Cargo, Delegacion, Funcionario, Indicador, OrganizacionComunitaria, Servicio
 from gestion.views.maestros import (
     DelegacionDetailView,
     MaestroCreateView,
@@ -49,6 +50,12 @@ MAESTROS = {
         "form_class": ServicioForm,
         "label": "Servicios",
         "description": "Administra el catálogo de servicios municipales.",
+    },
+    "areas-apoyo": {
+        "model": AreaApoyo,
+        "form_class": AreaApoyoForm,
+        "label": "Áreas de apoyo",
+        "description": "Unidades municipales que apoyan los compromisos del tubo (DISERCO, Tránsito, Alumbrado…).",
     },
     "organizaciones": {
         "model": OrganizacionComunitaria,

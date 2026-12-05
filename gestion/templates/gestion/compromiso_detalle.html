@@ -1,0 +1,67 @@
+{% extends "gestion/base.html" %}
+{% block title %}Compromiso N° {{ c.numero }} · SGR La Serena{% endblock %}
+{% block content %}
+<section aria-labelledby="page-title">
+    {% include "gestion/_banner.html" with titulo="Compromiso del tubo" subtitulo=c.actividad_solicitud_problema %}
+    <div class="ls-acciones">
+        <a class="btn btn-ghost" href="{% if volver %}{{ volver }}{% else %}{% url 'gestion:tubo' %}{% endif %}">← Volver a la agenda</a>
+        {% if puede_editar %}<a class="btn btn-outline" href="{% url 'gestion:compromiso_editar' c.pk %}">Editar datos</a>{% endif %}
+    </div>
+    <div class="ls-panel mb-6 {% if situacion == 'vencido' %}ls-fila-vencido{% endif %}">
+        <h2 class="ls-h2">N° {{ c.numero }} · {{ c.delegacion.nombre }}</h2>
+        <dl class="grid gap-3 sm:grid-cols-3">
+            <div><dt class="text-sm text-base-content/70">Estado</dt><dd class="font-semibold">{{ c.get_estado_display }}</dd></div>
+            <div><dt class="text-sm text-base-content/70">Plazo</dt><dd><span class="ls-sit ls-sit--{{ situacion }}">{{ situacion_txt }}</span></dd></div>
+            <div><dt class="text-sm text-base-content/70">Responsable</dt><dd class="font-semibold">{{ c.responsable.nombre }}</dd></div>
+            <div><dt class="text-sm text-base-content/70">Fecha de solicitud</dt><dd>{{ c.fecha_solicitud|date:"d-m-Y" }}</dd></div>
+            <div><dt class="text-sm text-base-content/70">Fecha de compromiso</dt><dd>{{ c.fecha_compromiso|date:"d-m-Y" }}</dd></div>
+            <div><dt class="text-sm text-base-content/70">Realizado el</dt><dd>{{ c.fecha_realizado|date:"d-m-Y"|default:"—" }}</dd></div>
+            <div><dt class="text-sm text-base-content/70">Origen</dt><dd>{{ c.get_origen_display }}</dd></div>
+            <div><dt class="text-sm text-base-content/70">Solicitante</dt><dd>{{ c.solicitante|default:"—" }} {{ c.telefono_solicitante }}</dd></div>
+            <div><dt class="text-sm text-base-content/70">Territorio</dt><dd>{{ c.territorio|default:"—" }}</dd></div>
+            <div><dt class="text-sm text-base-content/70">Área de apoyo</dt><dd>{{ c.area_apoyo|default:"—" }}</dd></div>
+            <div><dt class="text-sm text-base-content/70">Organización</dt><dd>{{ c.organizacion|default:"—" }}</dd></div>
+            <div><dt class="text-sm text-base-content/70">Período</dt><dd>{{ c.periodo|default:"Sin período" }}</dd></div>
+            <div class="sm:col-span-3"><dt class="text-sm text-base-content/70">Observaciones de avance</dt><dd>{{ c.observaciones_avance|default:"—"|linebreaksbr }}</dd></div>
+            {% if gestiones %}<div class="sm:col-span-3"><dt class="text-sm text-base-content/70">Gestiones vinculadas</dt><dd>{% for g in gestiones %}<a class="link" href="{% url 'gestion:gestion_detalle' g.pk %}">{{ g.codigo_evidencia }}</a>{% if not forloop.last %}, {% endif %}{% endfor %}</dd></div>{% endif %}
+        </dl>
+    </div>
+
+    <div class="grid gap-6 lg:grid-cols-2">
+        {% if puede_editar and estados %}
+        <form method="post" action="{% url 'gestion:compromiso_estado' c.pk %}" class="ls-panel grid gap-3">
+            {% csrf_token %}
+            <input type="hidden" name="version" value="{{ c.version }}">
+            <h2 class="ls-h2">Cambiar estado</h2>
+            {% if c.realizado and not puede_reabrir %}<p class="text-sm">Solo el delegado o un rol superior puede reabrir un compromiso realizado.</p>{% else %}
+            <label for="nuevo-estado" class="text-sm font-semibold">Nuevo estado</label>
+            <select id="nuevo-estado" name="estado" class="select w-full">{% for v, n in estados %}<option value="{{ v }}">{{ n }}</option>{% endfor %}</select>
+            <label for="obs-estado" class="text-sm font-semibold">Observación de avance</label>
+            <textarea id="obs-estado" name="observacion" rows="2" class="textarea w-full"></textarea>
+            <div><button class="btn btn-primary" type="submit">Guardar estado</button></div>
+            {% endif %}
+        </form>
+        {% endif %}
+        {% if puede_reasignar and candidatos %}
+        <form method="post" action="{% url 'gestion:compromiso_reasignar' c.pk %}" class="ls-panel grid gap-3">
+            {% csrf_token %}
+            <h2 class="ls-h2">Reasignar responsable</h2>
+            <label for="nuevo-resp" class="text-sm font-semibold">Nuevo responsable</label>
+            <select id="nuevo-resp" name="responsable" class="select w-full">{% for f in candidatos %}<option value="{{ f.pk }}">{{ f.nombre }}</option>{% endfor %}</select>
+            <label for="motivo-reasignar" class="text-sm font-semibold">Motivo</label>
+            <input id="motivo-reasignar" name="motivo" class="input w-full">
+            <div><button class="btn btn-outline" type="submit">Reasignar</button></div>
+        </form>
+        {% endif %}
+    </div>
+
+    <div class="ls-panel mt-6">
+        <h2 class="ls-h2">Historial</h2>
+        <ol class="space-y-2 text-sm">
+        {% for h in historial %}
+            <li><strong>{{ h.fecha|date:"d-m-Y H:i" }}</strong> · {{ h.autor }} · {% if h.estado_anterior and h.estado_anterior != h.estado_nuevo %}{{ h.estado_anterior }} → {% endif %}{{ h.estado_nuevo }}{% if h.observacion %} — {{ h.observacion }}{% endif %}</li>
+        {% empty %}<li>Sin movimientos.</li>{% endfor %}
+        </ol>
+    </div>
+</section>
+{% endblock %}

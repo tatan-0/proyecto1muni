@@ -106,16 +106,6 @@ def ficha(request):
     )
 
 
-@sgr_required
-def tubo(request):
-    profile = _profile(request.user)
-    return render(
-        request,
-        "gestion/tubo.html",
-        {"compromisos": [], "delegacion": profile.delegacion if profile else None},
-    )
-
-
 @sgr_access_required
 def semaforo(request):
     staff = funcionarios_visibles(request.user).filter(activo=True)
@@ -265,6 +255,9 @@ def registrar_gestion(request):
                 f"Gestión registrada con el código {gestion.codigo_evidencia}. Sumará avance cuando "
                 "sea aprobada por la persona verificadora.",
             )
+            if gestion.ingreso_a_tubo:
+                messages.info(request, "Completa los datos del compromiso para ingresarlo al tubo.")
+                return redirect(f"{reverse('gestion:compromiso_crear')}?gestion={gestion.pk}")
             return redirect("gestion:gestion_detalle", pk=gestion.pk)
     else:
         form = GestionForm(funcionario=funcionario)

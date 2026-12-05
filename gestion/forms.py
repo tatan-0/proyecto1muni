@@ -4,8 +4,10 @@ from django.core.exceptions import ValidationError
 from django.db.models import Q
 
 from gestion.models import (
+    AreaApoyo,
     Ausencia,
     Cargo,
+    Compromiso,
     Delegacion,
     Evidencia,
     Funcionario,
@@ -245,6 +247,67 @@ class GestionCorregirForm(GestionForm):
         super().__init__(*args, **kwargs)
         if not self.is_bound:
             self.fields["version"].initial = self.instance.version
+
+
+class CompromisoForm(SGRModelForm):
+    version = forms.IntegerField(widget=forms.HiddenInput, required=False)
+
+    class Meta:
+        model = Compromiso
+        fields = (
+            "delegacion", "fecha_solicitud", "origen", "actividad_solicitud_problema", "solicitante",
+            "telefono_solicitante", "territorio", "organizacion", "responsable", "fecha_compromiso",
+            "area_apoyo", "observaciones_avance",
+        )
+        widgets = {
+            "fecha_solicitud": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
+            "fecha_compromiso": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
+            "actividad_solicitud_problema": forms.Textarea(attrs={"rows": 3}),
+            "observaciones_avance": forms.Textarea(attrs={"rows": 2}),
+        }
+
+    def __init__(self, *args, delegacion=None, puede_elegir_delegacion=False, **kwargs):
+        super().__init__(*args, **kwargs)
+        if self.instance.pk:
+            delegacion = self.instance.delegacion
+            self.fields.pop("delegacion")
+            self.fields["version"].initial = self.instance.version
+            self.fields["responsable"].help_text = "Para cambiar de responsable usa «Reasignar»."
+            self.fields["responsable"].disabled = True
+        elif puede_elegir_delegacion:
+            self.fields["delegacion"].queryset = Delegacion.objects.filter(activo=True)
+        else:
+            self.fields.pop("delegacion")
+        if delegacion is not None:
+            self.fields["responsable"].queryset = Funcionario.objects.filter(
+                Q(delegacion=delegacion, activo=True) | Q(pk=self.instance.responsable_id)
+            ).select_related("cargo")
+            self.fields["organizacion"].queryset = OrganizacionComunitaria.objects.filter(activo=True).filter(
+                Q(delegacion__isnull=True) | Q(delegacion=delegacion)
+            )
+        else:
+            self.fields["responsable"].queryset = Funcionario.objects.filter(activo=True).select_related("delegacion")
+            self.fields["organizacion"].queryset = OrganizacionComunitaria.objects.filter(activo=True)
+        self.fields["organizacion"].required = False
+        self.fields["area_apoyo"].queryset = AreaApoyo.objects.filter(activo=True)
+        self.fields["area_apoyo"].required = False
+        self.delegacion = delegacion
+
+    def clean(self):
+        data = super().clean()
+        delegacion = data.get("delegacion") or self.delegacion
+        responsable = data.get("responsable")
+        if delegacion and responsable and responsable.delegacion_id != delegacion.pk:
+            self.add_error("responsable", "El responsable debe pertenecer a la delegación del compromiso.")
+        if delegacion is not None:
+            self.instance.delegacion = delegacion
+        return data
+
+
+class AreaApoyoForm(SGRModelForm):
+    class Meta:
+        model = AreaApoyo
+        fields = ("nombre", "descripcion", "activo")
 
 
 class AusenciaForm(SGRModelForm):

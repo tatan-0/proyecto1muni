@@ -136,3 +136,16 @@
   color: #fff !important;
   text-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
 }
+/* --- Situación de plazos del tubo (color + texto, nunca solo color) --- */
+.ls-sit { display: inline-flex; align-items: center; gap: .35rem; padding: .15rem .6rem; border-radius: 999px; font-size: .75rem; font-weight: 700; border: 1px solid transparent; }
+.ls-sit::before { content: ""; width: .55rem; height: .55rem; border-radius: 999px; background: currentColor; }
+.ls-sit--vencido { background: #fde8e8; color: #9b1c1c; border-color: #f5b5b5; }
+.ls-sit--por_vencer { background: #fff4db; color: #8a5a00; border-color: #f2d48c; }
+.ls-sit--fuera_de_plazo { background: #fff0e6; color: #9a3f12; border-color: #f2c2a1; }
+.ls-sit--a_tiempo { background: #e6f4ea; color: #1e6b3a; border-color: #b4dcc1; }
+.ls-sit--en_plazo { background: var(--ls-mar-claro); color: var(--ls-mar); border-color: #b6d4de; }
+.ls-fila-vencido { background: #fff5f5 !important; box-shadow: inset 6px 0 0 #c53030; }
+.ls-fila-vencido th, .ls-fila-vencido td { color: #7f1d1d; }
+.ls-grupo-fecha { margin: 1.25rem 0 .5rem; font-weight: 800; color: var(--ls-burdeos); }
+.ls-filtros { display: grid; gap: .75rem; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); align-items: end; }
+.ls-filtros-aplicados { font-size: .85rem; color: #555; margin: .5rem 0 1rem; }

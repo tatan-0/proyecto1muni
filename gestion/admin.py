@@ -5,6 +5,9 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.admin import UserAdmin as BaseUserAdmin
 
 from .models import (
+    AreaApoyo,
+    Compromiso,
+    CompromisoHistorial,
     Ausencia,
     Cargo,
     Delegacion,
@@ -251,3 +254,28 @@ class RegistroAuditoriaAdmin(admin.ModelAdmin):
 
     def has_delete_permission(self, request, obj=None):
         return False
+
+
+# --- Tubo de trabajo ------------------------------------------------------------------
+@admin.register(AreaApoyo)
+class AreaApoyoAdmin(admin.ModelAdmin):
+    list_display = ("nombre", "activo")
+
+
+class CompromisoHistorialInline(admin.TabularInline):
+    model = CompromisoHistorial
+    extra = 0
+    can_delete = False
+    readonly_fields = ("estado_anterior", "estado_nuevo", "autor", "fecha", "observacion")
+
+    def has_add_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(Compromiso)
+class CompromisoAdmin(admin.ModelAdmin):
+    list_display = ("numero", "delegacion", "responsable", "fecha_compromiso", "estado")
+    list_filter = ("estado", "delegacion", "origen")
+    search_fields = ("actividad_solicitud_problema", "solicitante", "territorio")
+    readonly_fields = ("numero", "estado", "fecha_realizado", "creado_por", "creado_en", "version")
+    inlines = [CompromisoHistorialInline]

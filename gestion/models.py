@@ -448,6 +448,10 @@ class Gestion(models.Model):
     validada_en = models.DateTimeField("validada en", null=True, blank=True)
     observacion_validacion = models.TextField("observación de validación", blank=True)
     ingreso_a_tubo = models.BooleanField("ingresa al tubo de trabajo", default=False)
+    compromiso = models.ForeignKey(
+        "Compromiso", null=True, blank=True, on_delete=models.SET_NULL,
+        related_name="gestiones", verbose_name="compromiso del tubo",
+    )
     tarea = models.OneToOneField(
         "Tarea", null=True, blank=True, on_delete=models.PROTECT,
         related_name="gestion", verbose_name="tarea de origen",
@@ -810,3 +814,112 @@ class RegistroAuditoria(models.Model):
 
     def delete(self, *args, **kwargs):
         raise ValidationError("Los registros de auditoría no se pueden eliminar.")
+
+
+# --- Agenda colectiva / tubo de trabajo (RF-016 a RF-021) ---------------------
+class AreaApoyo(models.Model):
+    nombre = models.CharField("nombre", max_length=80, unique=True)
+    descripcion = models.CharField("descripción", max_length=200, blank=True)
+    activo = models.BooleanField("activa", default=True)
+
+    class Meta:
+        ordering = ["nombre"]
+        verbose_name = "área de apoyo"
+        verbose_name_plural = "áreas de apoyo"
+
+    def __str__(self):
+        return self.nombre
+
+
+class Compromiso(models.Model):
+    class Origen(models.TextChoices):
+        INTERNO = "INT", "Interno"
+        EXTERNO = "EXT", "Externo"
+
+    class Estado(models.TextChoices):
+        INGRESADO = "INGRESADO", "Ingresado"
+        PENDIENTE = "PENDIENTE", "Pendiente"
+        EN_PROCESO = "EN_PROCESO", "En proceso"
+        REALIZADO = "REALIZADO", "Realizado"
+
+    numero = models.PositiveIntegerField("N°", editable=False)
+    fecha_solicitud = models.DateField("fecha de solicitud")
+    actividad_solicitud_problema = models.TextField("actividad, solicitud o problema")
+    origen = models.CharField("origen", max_length=3, choices=Origen.choices, default=Origen.EXTERNO)
+    solicitante = models.CharField("solicitante", max_length=160, blank=True)
+    telefono_solicitante = models.CharField("teléfono del solicitante", max_length=40, blank=True)
+    territorio = models.CharField("territorio o sector", max_length=160, blank=True)
+    delegacion = models.ForeignKey(
+        Delegacion, on_delete=models.PROTECT, related_name="compromisos", verbose_name="delegación"
+    )
+    responsable = models.ForeignKey(
+        Funcionario, on_delete=models.PROTECT, related_name="compromisos", verbose_name="responsable"
+    )
+    fecha_compromiso = models.DateField("fecha de compromiso")
+    area_apoyo = models.ForeignKey(
+        AreaApoyo, null=True, blank=True, on_delete=models.PROTECT,
+        related_name="compromisos", verbose_name="área de apoyo",
+    )
+    observaciones_avance = models.TextField("observaciones de avance", blank=True)
+    estado = models.CharField("estado", max_length=10, choices=Estado.choices, default=Estado.INGRESADO)
+    fecha_realizado = models.DateField("fecha en que se realizó", null=True, blank=True, editable=False)
+    organizacion = models.ForeignKey(
+        OrganizacionComunitaria, null=True, blank=True, on_delete=models.PROTECT,
+        related_name="compromisos", verbose_name="organización comunitaria",
+    )
+    periodo = models.ForeignKey(
+        "PeriodoMedicion", null=True, blank=True, on_delete=models.PROTECT,
+        related_name="compromisos", verbose_name="período",
+    )
+    creado_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="compromisos_creados",
+        verbose_name="ingresado por",
+    )
+    creado_en = models.DateTimeField("ingresado en", auto_now_add=True)
+    version = models.PositiveIntegerField("versión", default=1)
+
+    class Meta:
+        ordering = ["fecha_compromiso", "numero"]
+        verbose_name = "compromiso"
+        verbose_name_plural = "compromisos"
+        constraints = [
+            models.UniqueConstraint(fields=["delegacion", "numero"], name="uniq_compromiso_numero_delegacion"),
+        ]
+
+    def __str__(self):
+        return f"N° {self.numero} · {self.actividad_solicitud_problema[:60]}"
+
+    @property
+    def realizado(self):
+        return self.estado == self.Estado.REALIZADO
+
+    def clean(self):
+        errores = {}
+        if self.responsable_id and self.delegacion_id and self.responsable.delegacion_id != self.delegacion_id:
+            errores["responsable"] = "El responsable debe pertenecer a la delegación del compromiso."
+        if self.fecha_solicitud and self.fecha_compromiso and self.fecha_compromiso < self.fecha_solicitud:
+            errores["fecha_compromiso"] = "La fecha de compromiso no puede ser anterior a la solicitud."
+        if errores:
+            raise ValidationError(errores)
+
+    def save(self, *args, **kwargs):
+        if not self.numero:
+            from django.db.models import Max
+
+            ultimo = Compromiso.objects.filter(delegacion_id=self.delegacion_id).aggregate(m=Max("numero"))["m"]
+            self.numero = (ultimo or 0) + 1
+        super().save(*args, **kwargs)
+
+
+class CompromisoHistorial(models.Model):
+    compromiso = models.ForeignKey(Compromiso, on_delete=models.CASCADE, related_name="historial")
+    estado_anterior = models.CharField("estado anterior", max_length=10, blank=True)
+    estado_nuevo = models.CharField("estado nuevo", max_length=10)
+    autor = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, verbose_name="autor")
+    fecha = models.DateTimeField("fecha", auto_now_add=True)
+    observacion = models.TextField("observación", blank=True)
+
+    class Meta:
+        ordering = ["fecha", "pk"]
+        verbose_name = "historial de compromiso"
+        verbose_name_plural = "historial de compromisos"

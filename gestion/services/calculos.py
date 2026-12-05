@@ -72,6 +72,10 @@ def gestiones_que_suman(funcionario, indicador_periodo, periodo):
 
 def avance_item(funcionario, indicador_periodo, periodo):
     """Avance del ítem según su tipo de cálculo."""
+    if indicador_periodo.tipo_calculo == TipoCalculo.PORCENTAJE_TUBO:
+        from gestion.services.tubo import porcentaje_tubo
+
+        return porcentaje_tubo(funcionario, periodo)
     cantidad = gestiones_que_suman(funcionario, indicador_periodo, periodo).count()
     if indicador_periodo.tipo_calculo == TipoCalculo.CUMPLIMIENTO_DIRECTO:
         return 1 if cantidad else 0
@@ -90,6 +94,8 @@ def filas_funcionario(funcionario, periodo, hoy=None):
         meta_base = metas_propias.get(ip.indicador_id, ip.meta)
         if ip.tipo_calculo == TipoCalculo.CONTEO:
             meta = meta_ajustada(meta_base, totales, disponibles)
+        elif ip.tipo_calculo == TipoCalculo.PORCENTAJE_TUBO:
+            meta = periodo.umbral_colectivo_pct
         else:
             meta = meta_base
         if ip.tipo_calculo == TipoCalculo.CUMPLIMIENTO_DIRECTO:
