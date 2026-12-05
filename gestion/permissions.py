@@ -35,7 +35,7 @@ def funcionarios_visibles(user):
     funcionarios = Funcionario.objects.select_related("usuario", "cargo", "delegacion")
     if not user.is_authenticated:
         return funcionarios.none()
-    if usuario_es_admin(user):
+    if usuario_es_admin(user) or user.groups.filter(name="COORDINADOR").exists():
         return funcionarios
     if user.groups.filter(name__in=GRUPOS_AMBITO_DELEGACION).exists():
         delegacion_id = delegacion_id_de_usuario(user)

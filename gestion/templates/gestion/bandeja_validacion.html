@@ -1,0 +1,53 @@
+{% extends "gestion/base.html" %}
+{% block title %}Bandeja de validación · SGR La Serena{% endblock %}
+{% block content %}
+<section aria-labelledby="page-title">
+    {% include "gestion/_banner.html" with titulo="Bandeja de validación" subtitulo="Revisa la evidencia de las gestiones de tu ámbito. Solo una gestión aprobada suma avance; una aprobada ya no se puede modificar." %}
+    <form method="get" class="ls-acciones items-end">
+        <div class="form-control gap-1">
+            <label for="estado" class="text-sm font-semibold">Estado</label>
+            <select id="estado" name="estado" class="select">
+                {% for valor, nombre in estados %}<option value="{{ valor }}" {% if valor == estado %}selected{% endif %}>{{ nombre }}</option>{% endfor %}
+            </select>
+        </div>
+        <button type="submit" class="btn btn-outline">Filtrar</button>
+        <a class="btn btn-ghost" href="{% url 'gestion:buscar_gestion' %}">Buscar por código</a>
+    </form>
+
+    <div class="space-y-4">
+    {% for g in gestiones %}
+        <article class="ls-panel">
+            <div class="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                    <h2 class="text-lg font-bold"><a class="link" href="{% url 'gestion:gestion_detalle' g.pk %}?volver={{ request.get_full_path|urlencode }}">{{ g.codigo_evidencia }}</a> · {{ g.titulo }}</h2>
+                    <p class="text-sm text-base-content/70">{{ g.funcionario.nombre }} ({{ g.funcionario.cargo.nombre }}, {{ g.funcionario.delegacion.nombre }}) · {{ g.fecha|date:"d-m-Y" }} · {{ g.indicador.nombre|default:"sin ítem" }}</p>
+                    <p class="text-sm">Usuario: {{ g.usuario_nombre|default:"—" }} {% if g.usuario_telefono %}· {{ g.usuario_telefono }}{% endif %} {% if not g.contabilizable %}<span class="badge badge-ghost">No contabilizable</span>{% endif %}</p>
+                    {% if g.observacion_validacion %}<p class="mt-1 text-sm text-warning-content/80">Observación anterior: {{ g.observacion_validacion }}</p>{% endif %}
+                </div>
+                <div class="flex items-center gap-3">
+                    {% include "gestion/_estado_validacion.html" %}
+                    {% if g.foto_evidencia %}<a href="{{ g.foto_evidencia.url }}" target="_blank" rel="noopener"><img src="{{ g.foto_evidencia.url }}" alt="Foto de evidencia {{ g.codigo_evidencia }}" class="size-20 rounded-box border border-base-300 object-cover"></a>{% else %}<span class="text-xs text-base-content/60">Sin foto</span>{% endif %}
+                </div>
+            </div>
+            {% if g.estado_validacion != "APROBADA" %}
+            <form method="post" action="{% url 'gestion:validar_gestion' g.pk %}" class="mt-3 grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
+                {% csrf_token %}
+                <input type="hidden" name="version" value="{{ g.version }}">
+                <div class="form-control gap-1">
+                    <label for="obs-{{ g.pk }}" class="text-sm font-semibold">Observación <span class="font-normal text-base-content/65">(obligatoria para rechazar o pedir corrección)</span></label>
+                    <input id="obs-{{ g.pk }}" name="observacion" class="input w-full">
+                </div>
+                <div class="flex flex-wrap gap-2">
+                    <button class="btn btn-success btn-sm" name="accion" value="aprobar" type="submit">Aprobar</button>
+                    <button class="btn btn-warning btn-sm" name="accion" value="correccion" type="submit">Pedir corrección</button>
+                    <button class="btn btn-error btn-sm" name="accion" value="rechazar" type="submit">Rechazar</button>
+                </div>
+            </form>
+            {% endif %}
+        </article>
+    {% empty %}
+        <p class="ls-vacio">No hay gestiones en este estado dentro de tu ámbito.</p>
+    {% endfor %}
+    </div>
+</section>
+{% endblock %}

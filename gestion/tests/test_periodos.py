@@ -104,6 +104,7 @@ class CierreReaperturaTests(PeriodoBase):
         Gestion.objects.create(
             funcionario=self.funcionario, indicador=self.ind_a, fecha=date(2026, 11, 18),
             titulo="Atención", usuario_nombre="Vecino", usuario_telefono="+56900000000", creado_por=self.func_user,
+            estado_validacion=Gestion.EstadoValidacion.APROBADA,
         )
 
     def test_cierre_guarda_snapshot_y_auditoria(self):

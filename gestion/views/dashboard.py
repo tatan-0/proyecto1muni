@@ -14,6 +14,7 @@ from gestion.models import (
     Ausencia, Delegacion, Funcionario, Gestion, Indicador, Servicio,
 )
 from gestion.services import calculos
+from gestion.services import gestiones as servicio_gestiones
 from gestion.services.periodos import periodo_vigente
 from gestion.permissions import (
     es_solo_lectura, funcionarios_visibles, roles_de, usuario_es_admin, usuario_tiene_acceso_sgr,
@@ -256,16 +257,15 @@ def registrar_gestion(request):
         return HttpResponseForbidden("El perfil de funcionario está inactivo.")
 
     if request.method == "POST":
-        form = GestionForm(request.POST, funcionario=funcionario)
+        form = GestionForm(request.POST, request.FILES, funcionario=funcionario)
         if form.is_valid():
-            gestion = form.save(commit=False)
-            gestion.creado_por = request.user
-            gestion.save()
+            gestion = servicio_gestiones.registrar(form.save(commit=False), request.user, request=request)
             messages.success(
                 request,
-                "Gestión registrada. Solo las acciones realizadas con datos completos de usuario aportan avance.",
+                f"Gestión registrada con el código {gestion.codigo_evidencia}. Sumará avance cuando "
+                "sea aprobada por la persona verificadora.",
             )
-            return redirect(f"{reverse('gestion:ficha')}?funcionario={funcionario.pk}")
+            return redirect("gestion:gestion_detalle", pk=gestion.pk)
     else:
         form = GestionForm(funcionario=funcionario)
     return render(request, "gestion/registrar_gestion.html", {"form": form, "funcionario": funcionario})

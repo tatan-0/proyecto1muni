@@ -1,0 +1,68 @@
+{% extends "gestion/base.html" %}
+{% block title %}Gestión {{ gestion.codigo_evidencia }} · SGR La Serena{% endblock %}
+{% block content %}
+<section aria-labelledby="page-title">
+    {% include "gestion/_banner.html" with titulo=gestion.codigo_evidencia subtitulo=gestion.titulo %}
+    <div class="ls-acciones">
+        {% if volver %}<a class="btn btn-ghost" href="{{ volver }}">← Volver</a>{% else %}<a class="btn btn-ghost" href="{% url 'gestion:ficha' %}?funcionario={{ gestion.funcionario_id }}">← Ficha de {{ gestion.funcionario.nombre }}</a>{% endif %}
+        {% if puede_corregir %}<a class="btn btn-primary" href="{% url 'gestion:gestion_corregir' gestion.pk %}">Corregir gestión</a>{% endif %}
+    </div>
+
+    <div class="grid gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+        <div class="ls-panel">
+            <h2 class="ls-h2">Datos de la gestión</h2>
+            <dl class="grid gap-3 sm:grid-cols-2">
+                <div><dt class="text-sm text-base-content/70">Estado de validación</dt><dd>{% include "gestion/_estado_validacion.html" with g=gestion %}</dd></div>
+                <div><dt class="text-sm text-base-content/70">¿Suma avance?</dt><dd class="font-semibold">{% if gestion.suma_avance %}Sí{% elif gestion.contabilizable %}Cuando sea aprobada{% else %}No (no cumple las reglas de registro){% endif %}</dd></div>
+                <div><dt class="text-sm text-base-content/70">Funcionario</dt><dd class="font-semibold">{{ gestion.funcionario.nombre }} · {{ gestion.funcionario.cargo.nombre }}</dd></div>
+                <div><dt class="text-sm text-base-content/70">Delegación</dt><dd>{{ gestion.funcionario.delegacion.nombre }}</dd></div>
+                <div><dt class="text-sm text-base-content/70">Fecha de realización</dt><dd>{{ gestion.fecha|date:"d-m-Y" }}</dd></div>
+                <div><dt class="text-sm text-base-content/70">Ingresada</dt><dd>{{ gestion.creado_en|date:"d-m-Y H:i" }} por {{ gestion.creado_por }}</dd></div>
+                <div><dt class="text-sm text-base-content/70">Tipo · acción</dt><dd>{{ gestion.get_tipo_display }} · {{ gestion.get_accion_display }}</dd></div>
+                <div><dt class="text-sm text-base-content/70">Ítem</dt><dd>{{ gestion.indicador.nombre|default:"—" }}</dd></div>
+                <div><dt class="text-sm text-base-content/70">Usuario atendido</dt><dd>{{ gestion.usuario_nombre|default:"—" }} {% if gestion.usuario_telefono %}· {{ gestion.usuario_telefono }}{% endif %}</dd></div>
+                <div><dt class="text-sm text-base-content/70">Organización</dt><dd>{{ gestion.organizacion.nombre|default:"—" }}</dd></div>
+                <div><dt class="text-sm text-base-content/70">Ingresa al tubo</dt><dd>{{ gestion.ingreso_a_tubo|yesno:"Sí,No" }}</dd></div>
+                {% if gestion.tarea_id %}<div><dt class="text-sm text-base-content/70">Tarea de origen</dt><dd><a class="link" href="{% url 'gestion:detalle_tarea' gestion.tarea_id %}">Ver tarea</a></dd></div>{% endif %}
+                <div class="sm:col-span-2"><dt class="text-sm text-base-content/70">Detalle</dt><dd>{{ gestion.descripcion|default:"—"|linebreaksbr }}</dd></div>
+                {% if gestion.observacion_validacion %}<div class="sm:col-span-2"><dt class="text-sm text-base-content/70">Observación de validación</dt><dd class="rounded-box border border-warning/30 bg-warning/5 p-3">{{ gestion.observacion_validacion }}{% if gestion.validada_por %}<span class="block text-xs text-base-content/60">— {{ gestion.validada_por }}, {{ gestion.validada_en|date:"d-m-Y H:i" }}</span>{% endif %}</dd></div>{% endif %}
+            </dl>
+        </div>
+        <div class="ls-panel">
+            <h2 class="ls-h2">Foto de evidencia</h2>
+            {% if gestion.foto_evidencia %}
+                <a href="{{ gestion.foto_evidencia.url }}" target="_blank" rel="noopener"><img src="{{ gestion.foto_evidencia.url }}" alt="Foto de evidencia de la gestión {{ gestion.codigo_evidencia }}" class="w-full rounded-box border border-base-300"></a>
+            {% else %}
+                <p class="ls-vacio">Sin foto adjunta.</p>
+            {% endif %}
+        </div>
+    </div>
+
+    {% if puede_validar %}
+    <form method="post" action="{% url 'gestion:validar_gestion' gestion.pk %}" class="ls-panel mt-6 grid gap-3">
+        {% csrf_token %}
+        <input type="hidden" name="version" value="{{ gestion.version }}">
+        <input type="hidden" name="siguiente" value="detalle">
+        <h2 class="ls-h2">Validar gestión</h2>
+        <label for="observacion" class="text-sm font-semibold">Observación (obligatoria para rechazar o pedir corrección)</label>
+        <textarea id="observacion" name="observacion" rows="2" class="textarea w-full"></textarea>
+        <div class="flex flex-wrap gap-2">
+            <button class="btn btn-success" name="accion" value="aprobar" type="submit">Aprobar</button>
+            <button class="btn btn-warning" name="accion" value="correccion" type="submit">Pedir corrección</button>
+            <button class="btn btn-error" name="accion" value="rechazar" type="submit">Rechazar</button>
+        </div>
+    </form>
+    {% endif %}
+
+    <div class="ls-panel mt-6">
+        <h2 class="ls-h2">Historial</h2>
+        <ol class="space-y-2 text-sm">
+            {% for h in historial %}
+                <li><strong>{{ h.fecha|date:"d-m-Y H:i" }}</strong> · {{ h.usuario|default:"sistema" }} · {{ h.accion }}{% if h.detalle %} ({{ h.detalle }}){% endif %}{% if h.valor_nuevo.estado_validacion %} → {{ h.valor_nuevo.estado_validacion }}{% endif %}</li>
+            {% empty %}
+                <li class="text-base-content/65">Sin movimientos registrados.</li>
+            {% endfor %}
+        </ol>
+    </div>
+</section>
+{% endblock %}

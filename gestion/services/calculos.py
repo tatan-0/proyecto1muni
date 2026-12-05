@@ -62,7 +62,7 @@ def dias_computables(funcionario, periodo):
 
 
 def gestiones_que_suman(funcionario, indicador_periodo, periodo):
-    return Gestion.objects.contabilizables().filter(
+    return Gestion.objects.que_suman().filter(
         funcionario=funcionario,
         indicador_id=indicador_periodo.indicador_id,
         fecha__gte=periodo.fecha_inicio,

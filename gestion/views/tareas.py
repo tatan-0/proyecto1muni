@@ -1,14 +1,14 @@
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
-from django.core.exceptions import PermissionDenied
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.db.models import Q
 from django.shortcuts import get_object_or_404, redirect, render
-from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from ..forms import EvidenciaForm, TareaForm
 from ..models import Funcionario, PerfilUsuario, Tarea
 from ..permissions import roles_de, sector_id_de_usuario
+from ..services import gestiones as servicio_gestiones
 
 
 def tareas_visibles(user):
@@ -173,29 +173,15 @@ def revisar_tarea(request, pk):
     solo_roles(request.user, "delegado", "coordinador", "admin")
     tarea = get_object_or_404(Tarea, pk=pk, delegado=request.user, estado="en_revision")
     if request.method == "POST":
-        accion = request.POST.get("accion")
-        observaciones = request.POST.get("observaciones", "").strip()
-        if accion not in ("aprobar", "rechazar", "antecedentes"):
-            messages.error(request, "Acción no válida.")
-        elif accion != "aprobar" and not observaciones:
-            messages.error(request, "Explica al profesional qué debe corregir o qué antecedentes faltan.")
+        try:
+            mensaje = servicio_gestiones.revisar_tarea(
+                tarea, request.user, request.POST.get("accion"),
+                request.POST.get("observaciones", "").strip(),
+            )
+        except ValidationError as error:
+            for texto in error.messages:
+                messages.error(request, texto)
         else:
-            if accion == "aprobar":
-                tarea.estado = Tarea.Estado.APROBADA
-                tarea.cumplida = True
-                tarea.validada_por = request.user
-                tarea.validada_en = timezone.now()
-                mensaje = "Tarea aprobada."
-            elif accion == "rechazar":
-                tarea.estado = Tarea.Estado.RECHAZADA
-                tarea.cumplida = False
-                mensaje = "Tarea rechazada y devuelta al profesional."
-            else:
-                tarea.estado = Tarea.Estado.MAS_ANTECEDENTES
-                tarea.cumplida = False
-                mensaje = "Se pidieron más antecedentes al profesional."
-            tarea.observaciones_revision = observaciones
-            tarea.save()
             messages.success(request, mensaje)
             return redirect("gestion:detalle_tarea", pk=tarea.pk)
     return render(request, "gestion/revisar_tarea.html", {

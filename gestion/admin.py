@@ -116,7 +116,7 @@ class DelegacionAdmin(admin.ModelAdmin):
 
 @admin.register(Cargo)
 class CargoAdmin(admin.ModelAdmin):
-    list_display = ("nombre", "area", "activo")
+    list_display = ("nombre", "area", "prefijo", "activo")
     list_filter = ("activo", "area")
     search_fields = ("nombre", "area", "funciones")
 
@@ -162,11 +162,24 @@ class OrganizacionComunitariaAdmin(admin.ModelAdmin):
 
 @admin.register(Gestion)
 class GestionAdmin(admin.ModelAdmin):
-    list_display = ("titulo", "tipo", "fecha", "funcionario", "indicador", "usuario_es_delegado")
-    list_filter = ("tipo", "accion", "fecha", "funcionario__delegacion")
-    search_fields = ("titulo", "usuario_nombre", "usuario_telefono", "funcionario__nombre")
+    list_display = ("codigo_evidencia", "titulo", "fecha", "funcionario", "indicador", "estado_validacion")
+    list_filter = ("estado_validacion", "tipo", "accion", "fecha", "funcionario__delegacion")
+    search_fields = ("codigo_evidencia", "titulo", "usuario_nombre", "usuario_telefono", "funcionario__nombre")
     list_select_related = ("funcionario", "indicador", "organizacion", "creado_por")
-    readonly_fields = ("creado_por", "creado_en")
+    readonly_fields = (
+        "codigo_evidencia", "creado_por", "creado_en", "estado_validacion", "validada_por",
+        "validada_en", "observacion_validacion", "tarea", "version",
+    )
+
+    def has_change_permission(self, request, obj=None):
+        if obj is not None and obj.aprobada:
+            return False
+        return super().has_change_permission(request, obj)
+
+    def has_delete_permission(self, request, obj=None):
+        if obj is not None and obj.aprobada:
+            return False
+        return super().has_delete_permission(request, obj)
 
 
 @admin.register(Ausencia)

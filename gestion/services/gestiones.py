@@ -1,0 +1,153 @@
+"""Registro, corrección y validación de gestiones (RF-009 a RF-014, RN-009, RN-010)."""
+from django.core.exceptions import PermissionDenied, ValidationError
+from django.db import transaction
+from django.utils import timezone
+
+from gestion.models import Gestion, Tarea
+from gestion.permissions import funcionarios_visibles, puede_verificar
+from gestion.services.auditoria import auditar, instantanea
+from gestion.services.periodos import exigir_fecha_editable
+
+CAMPOS_AUDITADOS = (
+    "funcionario", "indicador", "organizacion", "tipo", "accion", "fecha", "titulo", "descripcion",
+    "usuario_nombre", "usuario_telefono", "usuario_es_delegado", "foto_evidencia",
+    "estado_validacion", "observacion_validacion", "ingreso_a_tubo", "version",
+)
+
+ACCIONES_VALIDACION = {
+    "aprobar": Gestion.EstadoValidacion.APROBADA,
+    "rechazar": Gestion.EstadoValidacion.RECHAZADA,
+    "correccion": Gestion.EstadoValidacion.CORRECCION,
+}
+
+
+def _foto(gestion):
+    return instantanea(gestion, CAMPOS_AUDITADOS)
+
+
+def gestiones_visibles(user):
+    return Gestion.objects.filter(funcionario__in=funcionarios_visibles(user)).select_related(
+        "funcionario__cargo", "funcionario__delegacion", "indicador", "organizacion", "validada_por",
+    )
+
+
+def bandeja_validacion(user):
+    """Gestiones que el usuario puede validar: su ámbito, nunca las propias."""
+    if not puede_verificar(user):
+        return Gestion.objects.none()
+    return gestiones_visibles(user).exclude(funcionario__usuario=user)
+
+
+@transaction.atomic
+def registrar(gestion, usuario, request=None):
+    gestion.creado_por = usuario
+    gestion.estado_validacion = Gestion.EstadoValidacion.PENDIENTE
+    gestion.save()
+    auditar(usuario, "crear", gestion, despues=_foto(gestion), request=request)
+    return gestion
+
+
+@transaction.atomic
+def corregir(form, version_enviada, usuario, request=None):
+    """Guarda la edición del funcionario si nadie la cambió antes (RNF-003 / CA-08)."""
+    actual = Gestion.objects.select_for_update().get(pk=form.instance.pk)
+    if actual.version != version_enviada:
+        raise ValidationError(
+            "Otra persona modificó esta gestión mientras la editabas. Revisa los datos actuales "
+            "y vuelve a aplicar tus cambios."
+        )
+    if not actual.editable:
+        raise ValidationError("Esta gestión ya fue aprobada y no se puede modificar.")
+    antes = _foto(actual)
+    gestion = form.save(commit=False)
+    gestion.version = actual.version + 1
+    gestion.estado_validacion = Gestion.EstadoValidacion.PENDIENTE
+    gestion.save()
+    auditar(usuario, "editar", gestion, antes=antes, despues=_foto(gestion), request=request)
+    return gestion
+
+
+@transaction.atomic
+def validar(gestion_id, usuario, accion, observacion="", version_enviada=None, request=None):
+    """Aprueba, rechaza o pide corrección. Observación obligatoria salvo al aprobar."""
+    if accion not in ACCIONES_VALIDACION:
+        raise ValidationError("Acción de validación no válida.")
+    observacion = (observacion or "").strip()
+    if accion != "aprobar" and not observacion:
+        raise ValidationError("Explica al funcionario el motivo del rechazo o qué debe corregir.")
+    if not bandeja_validacion(usuario).filter(pk=gestion_id).exists():
+        raise PermissionDenied("No puedes validar esta gestión.")
+    gestion = Gestion.objects.select_for_update().get(pk=gestion_id)
+    if version_enviada is not None and gestion.version != version_enviada:
+        raise ValidationError("La gestión cambió desde que la abriste. Revísala de nuevo antes de validar.")
+    if gestion.aprobada:
+        raise ValidationError("La gestión ya está aprobada.")
+    exigir_fecha_editable(gestion.fecha)
+    antes = _foto(gestion)
+    gestion.estado_validacion = ACCIONES_VALIDACION[accion]
+    gestion.validada_por = usuario
+    gestion.validada_en = timezone.now()
+    if observacion:
+        gestion.observacion_validacion = observacion
+    gestion.version += 1
+    gestion.save()
+    auditar(usuario, "validar", gestion, antes=antes, despues=_foto(gestion), detalle=accion, request=request)
+    return gestion
+
+
+def gestion_desde_tarea(tarea, usuario):
+    """Una tarea aprobada con indicador genera una sola gestión APROBADA (sin doble conteo)."""
+    if not tarea.indicador_id or not tarea.profesional_id:
+        return None
+    existente = Gestion.objects.filter(tarea=tarea).first()
+    if existente:
+        return existente
+    try:
+        funcionario = tarea.profesional.perfil_sgr
+    except Exception:
+        return None
+    hoy = timezone.localdate()
+    gestion = Gestion(
+        funcionario=funcionario, indicador=tarea.indicador, tipo=Gestion.Tipo.ACTIVIDAD,
+        accion=Gestion.Accion.REALIZACION, fecha=hoy, titulo=tarea.titulo[:180],
+        descripcion=tarea.descripcion, creado_por=tarea.profesional, tarea=tarea,
+        estado_validacion=Gestion.EstadoValidacion.APROBADA, validada_por=usuario,
+        validada_en=timezone.now(), observacion_validacion="Generada al aprobar la tarea.",
+    )
+    evidencia = tarea.evidencias.order_by("-subida_en").first()
+    if evidencia:
+        gestion.foto_evidencia.name = evidencia.imagen.name
+    gestion.save()
+    auditar(usuario, "crear", gestion, despues=_foto(gestion), detalle=f"Desde tarea {tarea.pk}")
+    return gestion
+
+
+@transaction.atomic
+def revisar_tarea(tarea, usuario, accion, observaciones=""):
+    """Revisión de tarea; al aprobar crea su gestión vinculada. Devuelve el mensaje para el usuario."""
+    if accion not in ("aprobar", "rechazar", "antecedentes"):
+        raise ValidationError("Acción no válida.")
+    if accion != "aprobar" and not observaciones:
+        raise ValidationError("Explica al profesional qué debe corregir o qué antecedentes faltan.")
+    if accion == "aprobar":
+        if tarea.indicador_id:
+            exigir_fecha_editable(timezone.localdate())
+        tarea.estado = Tarea.Estado.APROBADA
+        tarea.cumplida = True
+        tarea.validada_por = usuario
+        tarea.validada_en = timezone.now()
+        mensaje = "Tarea aprobada."
+    elif accion == "rechazar":
+        tarea.estado = Tarea.Estado.RECHAZADA
+        tarea.cumplida = False
+        mensaje = "Tarea rechazada y devuelta al profesional."
+    else:
+        tarea.estado = Tarea.Estado.MAS_ANTECEDENTES
+        tarea.cumplida = False
+        mensaje = "Se pidieron más antecedentes al profesional."
+    tarea.observaciones_revision = observaciones
+    tarea.save()
+    if accion == "aprobar" and gestion_desde_tarea(tarea, usuario):
+        mensaje += " Se registró su gestión aprobada en el indicador."
+    return mensaje
+

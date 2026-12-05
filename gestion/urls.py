@@ -5,6 +5,7 @@ from gestion.views import (
     logout_view, mis_tareas, panel_cumplimiento, registrar_gestion, resumen, tomar_tarea,
     revisar_tarea, semaforo, subir_evidencia, tubo,
 )
+from gestion.views import gestiones as gestiones_views
 from gestion.views import periodos as periodos_views
 from gestion.views.metas import metas_crear, metas_editar, metas_eliminar, metas_lista
 from gestion.views.usuarios import usuario_clave, usuario_crear, usuario_editar, usuarios_lista
@@ -18,6 +19,11 @@ urlpatterns = [
     path("", dashboard, name="dashboard"),
     path("ficha/", ficha, name="ficha"),
     path("gestiones/nueva/", registrar_gestion, name="registrar_gestion"),
+    path("gestiones/buscar/", gestiones_views.buscar_gestion, name="buscar_gestion"),
+    path("gestiones/<int:pk>/", gestiones_views.gestion_detalle, name="gestion_detalle"),
+    path("gestiones/<int:pk>/corregir/", gestiones_views.gestion_corregir, name="gestion_corregir"),
+    path("gestiones/<int:pk>/validar/", gestiones_views.validar_gestion, name="validar_gestion"),
+    path("validacion/", gestiones_views.bandeja_validacion, name="bandeja_validacion"),
     path("agenda/", tubo, name="tubo"),
     path("semaforo/", semaforo, name="semaforo"),
     path("resumen/", resumen, name="resumen"),

@@ -68,11 +68,11 @@
                     <tbody>
                         {% for actividad in actividades %}
                             <tr>
-                                <th scope="row">{{ actividad.titulo }}</th>
+                                <th scope="row"><a class="link" href="{% url 'gestion:gestion_detalle' actividad.pk %}">{{ actividad.codigo_evidencia }}</a> · {{ actividad.titulo }}</th>
                                 <td>{{ actividad.fecha|date:"d M Y" }}</td>
                                 <td>{{ actividad.get_tipo_display }} · {{ actividad.get_accion_display }}</td>
                                 <td>{{ actividad.indicador.nombre|default:"—" }}</td>
-                                <td>{% if actividad.contabilizable %}<span class="badge badge-success badge-soft">Aporta avance</span>{% else %}<span class="badge badge-ghost">No contabilizable</span>{% endif %}</td>
+                                <td>{% include "gestion/_estado_validacion.html" with g=actividad %} {% if not actividad.contabilizable %}<span class="badge badge-ghost">No contabilizable</span>{% endif %}</td>
                             </tr>
                         {% empty %}<tr><td colspan="5" class="py-8 text-center text-base-content/70">Aún no hay actividades registradas.</td></tr>{% endfor %}
                     </tbody>

@@ -1,0 +1,14 @@
+{% extends "gestion/base.html" %}
+{% block title %}Buscar por código · SGR La Serena{% endblock %}
+{% block content %}
+<section aria-labelledby="page-title">
+    {% include "gestion/_banner.html" with titulo="Buscar gestión por código" subtitulo="Ingresa el código de evidencia (por ejemplo PYG0708-0001). Solo verás gestiones de tu ámbito." %}
+    <form method="get" class="ls-panel ls-form" role="search">
+        <div class="form-control gap-2">
+            <label for="codigo" class="text-sm font-semibold">Código de evidencia</label>
+            <input id="codigo" name="codigo" value="{{ codigo }}" class="input w-full uppercase" autocomplete="off" required placeholder="PYG0708-0001">
+        </div>
+        <div class="ls-form-pie"><button class="btn btn-primary" type="submit">Buscar</button></div>
+    </form>
+</section>
+{% endblock %}

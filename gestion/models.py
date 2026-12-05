@@ -3,7 +3,7 @@ from datetime import timedelta
 
 from django.conf import settings
 from django.core.exceptions import ValidationError
-from django.core.validators import MaxValueValidator, MinValueValidator
+from django.core.validators import MaxValueValidator, MinValueValidator, RegexValidator
 from django.db import models
 from django.db.models import Sum
 from django.utils import timezone
@@ -145,6 +145,11 @@ class Cargo(models.Model):
     nombre = models.CharField("nombre", max_length=120, unique=True)
     area = models.CharField("área", max_length=120, blank=True)
     funciones = models.TextField("funciones y responsabilidades", blank=True)
+    prefijo = models.CharField(
+        "prefijo de código de evidencia", max_length=4, unique=True, null=True, blank=True,
+        validators=[RegexValidator(r"^[A-Z]{3,4}$", "Usa de 3 a 4 letras mayúsculas, sin tildes.")],
+        help_text="Ej.: PYG. Se antepone al código de cada gestión (PYG0708-0001).",
+    )
     activo = models.BooleanField("activo", default=True)
 
     class Meta:
@@ -215,21 +220,6 @@ class Indicador(models.Model):
     def porcentaje_ponderadores(cls, cargo_id):
         total = cls.objects.filter(cargo_id=cargo_id, activo=True).aggregate(total=Sum("ponderador"))["total"]
         return total if total is not None else Decimal("0.00")
-
-    def aprobadas(self, desde, hasta, usuario=None):
-        """Tareas aprobadas que aportan a este indicador en un rango de fechas."""
-        from datetime import datetime, time, timedelta
-
-        from django.utils import timezone
-
-        inicio = timezone.make_aware(datetime.combine(desde, time.min))
-        fin = timezone.make_aware(datetime.combine(hasta + timedelta(days=1), time.min))
-        qs = self.tareas.filter(
-            estado="aprobada", validada_en__gte=inicio, validada_en__lt=fin
-        )
-        if usuario is not None:
-            qs = qs.filter(profesional=usuario)
-        return qs.count()
 
 
 class Servicio(models.Model):
@@ -359,13 +349,45 @@ class GestionQuerySet(models.QuerySet):
                 indicador__cargo_id=models.F("funcionario__cargo_id"),
                 usuario_es_delegado=False,
             )
-            .exclude(usuario_nombre="")
-            .exclude(usuario_telefono="")
+            .filter(
+                models.Q(tarea__isnull=False)
+                | (~models.Q(usuario_nombre="") & ~models.Q(usuario_telefono=""))
+            )
         )
+
+    def aprobadas(self):
+        return self.filter(estado_validacion=Gestion.EstadoValidacion.APROBADA)
+
+    def que_suman(self):
+        """Solo una gestión APROBADA y contabilizable suma avance."""
+        return self.contabilizables().aprobadas()
+
+
+PREFIJO_CODIGO_POR_DEFECTO = "GES"
+EXTENSIONES_FOTO = {"image/jpeg": "jpg", "image/png": "png", "image/webp": "webp"}
+
+
+def ruta_foto_gestion(instance, filename):
+    """Nombre seguro: nunca se usa el nombre original subido, solo el código de evidencia."""
+    import secrets
+
+    extension = filename.rsplit(".", 1)[-1].lower() if "." in filename else "jpg"
+    if extension not in {"jpg", "jpeg", "png", "webp"}:
+        extension = "jpg"
+    fecha = instance.fecha or timezone.localdate()
+    return f"gestiones/{fecha:%Y/%m}/{instance.codigo_evidencia}-{secrets.token_hex(4)}.{extension}"
 
 
 class Gestion(models.Model):
     objects = GestionQuerySet.as_manager()
+
+    class EstadoValidacion(models.TextChoices):
+        PENDIENTE = "PENDIENTE", "Pendiente de validación"
+        APROBADA = "APROBADA", "Aprobada"
+        RECHAZADA = "RECHAZADA", "Rechazada"
+        CORRECCION = "CORRECCION", "Requiere corrección"
+
+    ESTADOS_EDITABLES = (EstadoValidacion.PENDIENTE, EstadoValidacion.RECHAZADA, EstadoValidacion.CORRECCION)
 
     class Tipo(models.TextChoices):
         ACTIVIDAD = "actividad", "Actividad"
@@ -411,24 +433,100 @@ class Gestion(models.Model):
     )
     creado_en = models.DateTimeField("fecha de ingreso", auto_now_add=True)
 
+    codigo_evidencia = models.CharField(
+        "código de evidencia", max_length=24, unique=True, null=True, blank=True, editable=False,
+    )
+    foto_evidencia = models.ImageField("foto de evidencia", upload_to=ruta_foto_gestion, blank=True)
+    estado_validacion = models.CharField(
+        "estado de validación", max_length=10, choices=EstadoValidacion.choices,
+        default=EstadoValidacion.PENDIENTE, db_index=True,
+    )
+    validada_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL,
+        related_name="gestiones_validadas", verbose_name="validada por",
+    )
+    validada_en = models.DateTimeField("validada en", null=True, blank=True)
+    observacion_validacion = models.TextField("observación de validación", blank=True)
+    ingreso_a_tubo = models.BooleanField("ingresa al tubo de trabajo", default=False)
+    tarea = models.OneToOneField(
+        "Tarea", null=True, blank=True, on_delete=models.PROTECT,
+        related_name="gestion", verbose_name="tarea de origen",
+    )
+    version = models.PositiveIntegerField("versión", default=1)
+
     class Meta:
         ordering = ["-fecha", "-creado_en"]
         verbose_name = "gestión"
         verbose_name_plural = "gestiones"
 
     def __str__(self):
-        return f"{self.get_tipo_display()}: {self.titulo} ({self.fecha})"
+        return f"{self.codigo_evidencia or 'sin código'} · {self.titulo} ({self.fecha})"
+
+    @property
+    def aprobada(self):
+        return self.estado_validacion == self.EstadoValidacion.APROBADA
+
+    @property
+    def editable(self):
+        return self.estado_validacion in self.ESTADOS_EDITABLES
+
+    @property
+    def suma_avance(self):
+        return self.aprobada and self.contabilizable
+
+    def _estado_guardado(self):
+        if not self.pk:
+            return None
+        return Gestion.objects.filter(pk=self.pk).values_list("estado_validacion", flat=True).first()
+
+    def _generar_codigo(self):
+        prefijo = (self.funcionario.cargo.prefijo if self.funcionario_id else None) or PREFIJO_CODIGO_POR_DEFECTO
+        fecha = self.fecha or timezone.localdate()
+        codigos = Gestion.objects.filter(codigo_evidencia__startswith=prefijo).values_list(
+            "codigo_evidencia", flat=True
+        )
+        correlativo = max(
+            (int(c.rsplit("-", 1)[1]) for c in codigos if c and c.rsplit("-", 1)[-1].isdigit()), default=0
+        ) + 1
+        return f"{prefijo}{fecha:%m%d}-{correlativo:04d}"
+
+    def save(self, *args, **kwargs):
+        if self._estado_guardado() == self.EstadoValidacion.APROBADA:
+            raise ValidationError("Una gestión aprobada no se puede modificar.")
+        if not self.codigo_evidencia:
+            from django.db import IntegrityError, transaction
+
+            for _ in range(5):
+                self.codigo_evidencia = self._generar_codigo()
+                try:
+                    with transaction.atomic():
+                        return super().save(*args, **kwargs)
+                except IntegrityError:
+                    if Gestion.objects.filter(codigo_evidencia=self.codigo_evidencia).exists():
+                        self.codigo_evidencia = None
+                        continue
+                    raise
+            raise ValidationError("No se pudo generar un código de evidencia único; intenta nuevamente.")
+        return super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        if self._estado_guardado() == self.EstadoValidacion.APROBADA:
+            raise ValidationError("Una gestión aprobada no se puede eliminar.")
+        return super().delete(*args, **kwargs)
 
     @property
     def contabilizable(self):
+        """Cumple las reglas de Octubre 1-5 (no depende de la validación)."""
+        datos_usuario = bool(self.tarea_id) or bool(
+            self.usuario_nombre.strip() and self.usuario_telefono.strip()
+        )
         return bool(
             self.tipo != self.Tipo.OTRA
             and self.accion == self.Accion.REALIZACION
             and self.indicador_id
             and self.funcionario_id
             and self.indicador.cargo_id == self.funcionario.cargo_id
-            and self.usuario_nombre.strip()
-            and self.usuario_telefono.strip()
+            and datos_usuario
             and not self.usuario_es_delegado
         )
 

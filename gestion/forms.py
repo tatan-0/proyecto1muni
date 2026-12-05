@@ -18,6 +18,7 @@ from gestion.models import (
     TipoCalculo,
 )
 from gestion.services.periodos import exigir_fecha_editable, parametro
+from gestion.validators import validar_foto
 
 
 class SGRModelForm(forms.ModelForm):
@@ -47,12 +48,18 @@ class DelegacionForm(SGRModelForm):
 class CargoForm(SGRModelForm):
     class Meta:
         model = Cargo
-        fields = ("nombre", "area", "funciones", "activo")
+        fields = ("nombre", "area", "prefijo", "funciones", "activo")
         labels = {"funciones": "Funciones principales"}
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields["funciones"].help_text = "Responsabilidades del cargo según el Descriptor de Funciones 2026."
+        # Se acepta en minúsculas: se convierte a mayúsculas y el modelo valida el formato final.
+        self.fields["prefijo"].validators = []
+
+    def clean_prefijo(self):
+        prefijo = (self.cleaned_data.get("prefijo") or "").strip().upper()
+        return prefijo or None
 
 
 class FuncionarioForm(SGRModelForm):
@@ -141,9 +148,12 @@ class GestionForm(SGRModelForm):
             "usuario_nombre",
             "usuario_telefono",
             "usuario_es_delegado",
+            "foto_evidencia",
+            "ingreso_a_tubo",
         )
         widgets = {
-            "fecha": forms.DateInput(attrs={"type": "date"}),
+            "foto_evidencia": forms.ClearableFileInput(attrs={"accept": "image/jpeg,image/png,image/webp", "capture": "environment"}),
+            "fecha": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
             "descripcion": forms.Textarea(attrs={"rows": 3}),
         }
         labels = {
@@ -157,6 +167,8 @@ class GestionForm(SGRModelForm):
             "usuario_nombre": "Nombre del usuario",
             "usuario_telefono": "Teléfono del usuario",
             "usuario_es_delegado": "El usuario es delegado",
+            "foto_evidencia": "Foto de evidencia (opcional)",
+            "ingreso_a_tubo": "La solicitud ingresa al tubo de trabajo",
         }
 
     def __init__(self, *args, funcionario, **kwargs):
@@ -180,6 +192,12 @@ class GestionForm(SGRModelForm):
         self.fields["usuario_telefono"].widget.attrs.update(
             {"autocomplete": "tel", "inputmode": "tel", "placeholder": "+56 9 1234 5678"}
         )
+
+    def clean_foto_evidencia(self):
+        foto = self.cleaned_data.get("foto_evidencia")
+        if foto and hasattr(foto, "content_type"):
+            validar_foto(foto)
+        return foto
 
     def clean(self):
         cleaned_data = super().clean()
@@ -216,6 +234,17 @@ class GestionForm(SGRModelForm):
             gestion.save()
             self.save_m2m()
         return gestion
+
+
+class GestionCorregirForm(GestionForm):
+    """Edición por el propio funcionario; `version` detecta ediciones concurrentes (CA-08)."""
+
+    version = forms.IntegerField(widget=forms.HiddenInput)
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        if not self.is_bound:
+            self.fields["version"].initial = self.instance.version
 
 
 class AusenciaForm(SGRModelForm):
@@ -344,10 +373,4 @@ class EvidenciaForm(SGRModelForm):
         widgets = {"imagen": forms.ClearableFileInput(attrs={"accept": "image/*", "capture": "environment"})}
 
     def clean_imagen(self):
-        img = self.cleaned_data["imagen"]
-        if img.size > 5 * 1024 * 1024:
-            raise forms.ValidationError("La foto no puede superar 5 MB.")
-        tipo = getattr(img, "content_type", "")
-        if tipo not in ("image/jpeg", "image/png", "image/webp"):
-            raise forms.ValidationError("Solo se aceptan fotos JPG, PNG o WebP.")
-        return img
+        return validar_foto(self.cleaned_data["imagen"])

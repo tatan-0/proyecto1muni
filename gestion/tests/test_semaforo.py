@@ -50,7 +50,7 @@ class SemaforoTests(TestCase):
             Gestion.objects.create(
                 funcionario=self.funcionario, indicador=self.indicador, fecha=desde,
                 titulo=f"Atención {i}", usuario_nombre="Vecina", usuario_telefono="+56911111111",
-                creado_por=self.admin_user,
+                creado_por=self.admin_user, estado_validacion=Gestion.EstadoValidacion.APROBADA,
             )
         contexto = self._contexto()
         self.assertEqual(contexto["trimestre_desde"], desde)
