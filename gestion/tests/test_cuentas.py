@@ -1,8 +1,11 @@
+from django.contrib.auth.models import Group
 from django.contrib.auth import get_user_model
 from django.core import mail
 from django.test import TestCase
 from django.urls import reverse
 
+from gestion.forms import TareaForm
+from gestion.forms_usuarios import UsuarioCrearForm
 from gestion.models import PerfilUsuario
 
 User = get_user_model()
@@ -55,3 +58,54 @@ class AccionClaveTemporalTests(TestCase):
         objetivo.refresh_from_db()
         self.assertFalse(objetivo.check_password("x12345678"))
         self.assertTrue(PerfilUsuario.objects.get(usuario=objetivo).debe_cambiar_clave)
+
+
+class RolesUsuariosTests(TestCase):
+    def setUp(self):
+        self.admin = User.objects.create_superuser("admin", "admin@example.com", "Clave123!")
+        self.client.login(username="admin", password="Clave123!")
+
+    def test_formulario_tarea_identifica_al_campo_como_funcionario(self):
+        form = TareaForm()
+
+        self.assertEqual(form.fields["profesional"].label, "Funcionario")
+
+    def test_formulario_tarea_incluye_datos_del_responsable(self):
+        form = TareaForm()
+
+        self.assertIn("responsable_nombre", form.fields)
+        self.assertIn("responsable_telefono", form.fields)
+        self.assertIn("responsable_correo", form.fields)
+        self.assertTrue(form.fields["responsable_nombre"].required)
+        self.assertTrue(form.fields["responsable_telefono"].required)
+        self.assertFalse(form.fields["responsable_correo"].required)
+        self.assertEqual(form.fields["responsable_correo"].label, "Correo del responsable (opcional)")
+        self.assertEqual(form.fields["responsable_nombre"].widget.attrs["autocomplete"], "off")
+        self.assertEqual(form.fields["responsable_nombre"].widget.attrs["placeholder"], "Nombre y apellido")
+        self.assertEqual(form.fields["responsable_telefono"].widget.attrs["inputmode"], "tel")
+        self.assertEqual(form.fields["responsable_telefono"].widget.attrs["placeholder"], "+56 9 1234 5678")
+
+    def test_profesional_muestra_etiqueta_funcionario_y_exige_sector(self):
+        form = UsuarioCrearForm(data={
+            "username": "nuevo",
+            "first_name": "Nuevo",
+            "last_name": "Usuario",
+            "email": "",
+            "rol": "PROFESIONAL",
+            "sector": "",
+            "password1": "ClaveNueva123!",
+            "password2": "ClaveNueva123!",
+        })
+
+        self.assertIn("Funcionario", dict(form.fields["rol"].choices)["PROFESIONAL"])
+        self.assertIn("sector", form.errors)
+        self.assertIn("Un funcionario debe tener un sector asignado.", form.errors["sector"])
+
+    def test_lista_muestra_funcionario_en_lugar_del_nombre_interno(self):
+        usuario = User.objects.create_user("funcionario", password="Clave123!")
+        usuario.groups.add(Group.objects.create(name="PROFESIONAL"))
+
+        response = self.client.get(reverse("gestion:usuarios_lista"))
+
+        self.assertContains(response, "Funcionario")
+        self.assertNotContains(response, "PROFESIONAL")

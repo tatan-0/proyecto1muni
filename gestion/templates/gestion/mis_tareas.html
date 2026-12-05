@@ -24,14 +24,14 @@
         <div class="ls-stat ls-stat--ok"><dt>Cumplidas</dt><dd>{{ cumplidas }}</dd></div>
     </dl>
 
-    {% if "coordinador" in roles or "admin" in roles or "profesional" in roles %}
+    {% if "profesional" in roles %}
         <div class="ls-acciones">
-            <a class="btn btn-primary" href="{% url 'gestion:crear_tarea' %}">
-                {% if "profesional" in roles %}
-                    {% if "coordinador" in roles or "admin" in roles %}+ Nueva tarea{% else %}+ Crear tarea y asignármela{% endif %}
-                {% else %}+ Nueva tarea{% endif %}
-            </a>
-            {% if "coordinador" in roles or "admin" in roles %}<a class="btn btn-outline" href="{% url 'gestion:panel_cumplimiento' %}">Panel de cumplimiento</a>{% endif %}
+            <a class="btn btn-primary" href="{% url 'gestion:crear_tarea' %}">+ Nueva tarea</a>
+        </div>
+    {% endif %}
+    {% if "coordinador" in roles or "admin" in roles %}
+        <div class="ls-acciones">
+            <a class="btn btn-outline" href="{% url 'gestion:panel_cumplimiento' %}">Panel de cumplimiento</a>
         </div>
     {% endif %}
 

@@ -24,6 +24,9 @@
             <div><dt>Fecha límite</dt><dd>{{ tarea.fecha_limite|date:"d/m/Y" }}</dd></div>
             <div><dt>Funcionario asignado</dt><dd>{% if tarea.profesional %}{{ tarea.profesional.get_full_name|default:tarea.profesional.username }}{% else %}Disponible para asignación{% endif %}</dd></div>
             <div><dt>Revisor responsable</dt><dd>{{ tarea.delegado.get_full_name|default:tarea.delegado.username }}</dd></div>
+            <div><dt>Responsable a cumplir la petición</dt><dd>{{ tarea.responsable_nombre|default:"—" }}</dd></div>
+            <div><dt>Teléfono del responsable</dt><dd>{{ tarea.responsable_telefono|default:"—" }}</dd></div>
+            <div><dt>Correo del responsable</dt><dd>{{ tarea.responsable_correo|default:"—" }}</dd></div>
         </dl>
 
         {% if tarea.cumplida %}

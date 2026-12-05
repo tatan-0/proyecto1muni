@@ -10,6 +10,8 @@ from django.urls import reverse
 from PIL import Image
 
 from gestion.models import Cargo, Evidencia, Indicador, Tarea
+from gestion.periodos import rango_trimestre
+from gestion.views.tareas import tareas_visibles
 
 User = get_user_model()
 MEDIA = tempfile.mkdtemp()
@@ -39,6 +41,86 @@ class AprobacionTests(TestCase):
             creada_por=self.coord, profesional=self.prof, delegado=self.deleg,
             estado="en_revision",
         )
+
+    def test_funcionario_ve_asignadas_y_creadas_por_el_mismo_usuario(self):
+        creada_por_funcionario = Tarea.objects.create(
+            titulo="Creada por funcionario", descripcion="d", fecha_limite="2026-12-31",
+            creada_por=self.prof, profesional=self.prof, delegado=self.deleg,
+        )
+        otra = Tarea.objects.create(
+            titulo="Otra", descripcion="d", fecha_limite="2026-12-31",
+            creada_por=self.coord, profesional=usuario("otro_prof", "PROFESIONAL"),
+            delegado=self.deleg,
+        )
+
+        visibles = tareas_visibles(self.prof)
+
+        self.assertIn(self.tarea, visibles)
+        self.assertIn(creada_por_funcionario, visibles)
+        self.assertNotIn(otra, visibles)
+
+    def test_coordinador_ve_todas_las_tareas(self):
+        otra = Tarea.objects.create(
+            titulo="Otra", descripcion="d", fecha_limite="2026-12-31",
+            creada_por=self.prof, profesional=self.prof, delegado=self.deleg,
+        )
+
+        visibles = tareas_visibles(self.coord)
+
+        self.assertIn(self.tarea, visibles)
+        self.assertIn(otra, visibles)
+
+    def test_funcionario_puede_abrir_el_formulario_de_creacion(self):
+        from gestion.models import Delegacion, PerfilUsuario
+        PerfilUsuario.objects.create(usuario=self.prof, sector=Delegacion.objects.create(nombre="Sector prueba"))
+        self.client.login(username="prof", password=CLAVE)
+
+        response = self.client.get(reverse("gestion:crear_tarea"))
+
+        self.assertEqual(response.status_code, 200)
+
+    def test_coordinador_no_puede_abrir_el_formulario_de_creacion(self):
+        self.client.login(username="coord", password=CLAVE)
+
+        response = self.client.get(reverse("gestion:crear_tarea"))
+
+        self.assertEqual(response.status_code, 403)
+
+    def test_funcionario_ve_boton_nueva_tarea_sin_panel_cumplimiento(self):
+        self.client.login(username="prof", password=CLAVE)
+
+        response = self.client.get(reverse("gestion:mis_tareas"))
+
+        self.assertContains(response, "+ Nueva tarea")
+        self.assertNotContains(response, "Panel de cumplimiento")
+
+    def test_administrador_no_puede_abrir_el_formulario_de_creacion(self):
+        usuario("adm", "ADMINISTRADOR")
+        self.client.login(username="adm", password=CLAVE)
+
+        response = self.client.get(reverse("gestion:crear_tarea"))
+
+        self.assertEqual(response.status_code, 403)
+
+    def test_administrador_ve_todas_las_tareas(self):
+        adm = usuario("adm", "ADMINISTRADOR")
+
+        self.assertIn(self.tarea, tareas_visibles(adm))
+
+    def test_funcionario_recibe_403_en_panel_cumplimiento(self):
+        self.client.login(username="prof", password=CLAVE)
+
+        response = self.client.get(reverse("gestion:panel_cumplimiento"))
+
+        self.assertEqual(response.status_code, 403)
+
+    def test_coordinador_ve_panel_y_no_ve_boton_nueva_tarea(self):
+        self.client.login(username="coord", password=CLAVE)
+
+        response = self.client.get(reverse("gestion:mis_tareas"))
+
+        self.assertContains(response, "Panel de cumplimiento")
+        self.assertNotContains(response, "+ Nueva tarea")
 
     def test_mas_antecedentes_exige_observacion(self):
         self.client.login(username="deleg", password=CLAVE)

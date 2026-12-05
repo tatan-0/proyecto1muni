@@ -14,7 +14,7 @@ from ..services import gestiones as servicio_gestiones
 def tareas_visibles(user):
     """Cada rol ve solo lo que le corresponde (se combinan si tiene varios)."""
     roles = roles_de(user)
-    if "admin" in roles:
+    if "admin" in roles or "coordinador" in roles:
         return Tarea.objects.all()
     condiciones = Q(pk__in=[])
     if "coordinador" in roles:
@@ -22,7 +22,7 @@ def tareas_visibles(user):
     if "delegado" in roles:
         condiciones |= Q(delegado=user)
     if "profesional" in roles:
-        condiciones |= Q(profesional=user)
+        condiciones |= Q(profesional=user) | Q(creada_por=user)
         sector_id = sector_id_de_usuario(user)
         if sector_id:
             condiciones |= Q(
@@ -65,28 +65,21 @@ def mis_tareas(request):
 
 @login_required
 def crear_tarea(request):
-    roles = roles_de(request.user)
-    es_funcionario = "profesional" in roles and not roles.intersection({"coordinador", "admin"})
-    solo_roles(request.user, "coordinador", "admin", "profesional")
-    sector_funcionario_id = sector_id_de_usuario(request.user) if es_funcionario else None
-    if es_funcionario and not sector_funcionario_id:
+    solo_roles(request.user, "profesional")  # solo el funcionario crea tareas; coordinación y admin las ven (D-051)
+    sector_funcionario_id = sector_id_de_usuario(request.user)
+    if not sector_funcionario_id:
         messages.error(request, "Tu cuenta no tiene un sector asignado. Contacta a administración.")
         return redirect("gestion:mis_tareas")
 
-    form = TareaForm(request.POST or None, funcionario=request.user if es_funcionario else None)
+    roles = roles_de(request.user)
+    form = TareaForm(request.POST or None, funcionario=request.user)
     if request.method == "POST" and form.is_valid():
         tarea = form.save(commit=False)
         tarea.creada_por = request.user
-        if es_funcionario:
-            tarea.sector_id = sector_funcionario_id
-            tarea.profesional = request.user
+        tarea.sector_id = sector_funcionario_id
+        tarea.profesional = request.user
         tarea.save()
-        if es_funcionario:
-            messages.success(request, "Tarea creada y asignada a tu cuenta.")
-        elif tarea.profesional_id:
-            messages.success(request, "Tarea creada y asignada al funcionario seleccionado.")
-        else:
-            messages.success(request, "Tarea publicada como disponible para funcionarios del sector.")
+        messages.success(request, "Tarea creada y asignada a tu cuenta.")
         return redirect("gestion:detalle_tarea", pk=tarea.pk)
     calles = {}
     for sector_id, calle in (
@@ -103,7 +96,7 @@ def crear_tarea(request):
         if usuario_id not in usuarios_con_sector:
             por_sector.setdefault(str(sector_id), []).append(usuario_id)
     return render(request, "gestion/tarea_form.html", {
-        "form": form, "roles": roles, "es_funcionario": es_funcionario, "calles_por_sector": calles,
+        "form": form, "roles": roles, "es_funcionario": True, "calles_por_sector": calles,
         "profesionales_por_sector": por_sector,
     })
 

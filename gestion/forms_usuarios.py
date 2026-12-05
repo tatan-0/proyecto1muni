@@ -12,7 +12,7 @@ ROLES = (
     ("VERIFICADOR", "Verificador de evidencias"),
     ("CONSULTA", "Consulta (solo lectura)"),
     ("FUNCIONARIO", "Funcionario"),
-    ("PROFESIONAL", "Profesional"),
+    ("PROFESIONAL", "Funcionario (profesional)"),
 )
 NOMBRES_ROL = [r[0] for r in ROLES]
 User = get_user_model()
@@ -46,7 +46,10 @@ ROLES_CON_DELEGACION = {"DELEGADO", "VERIFICADOR", "CONSULTA", "FUNCIONARIO", "P
 
 def _validar_sector(form, data):
     if data.get("rol") in ROLES_CON_DELEGACION and not data.get("sector"):
-        form.add_error("sector", "Este rol trabaja dentro de una delegación: asígnale un sector.")
+        if data.get("rol") in ("FUNCIONARIO", "PROFESIONAL"):
+            form.add_error("sector", "Un funcionario debe tener un sector asignado.")
+        else:
+            form.add_error("sector", "Este rol trabaja dentro de una delegación: asígnale un sector.")
 
 
 def asignar_rol(user, rol):
