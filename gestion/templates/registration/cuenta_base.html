@@ -5,34 +5,71 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>{% block title %}Cuenta{% endblock %} · SGR La Serena</title>
+    <link rel="icon" type="image/png" href="{% static 'gestion/img/favicon.png' %}">
+    <link rel="apple-touch-icon" href="{% static 'gestion/img/apple-touch-icon.png' %}">
     <link rel="stylesheet" href="{% static 'gestion/css/styles.css' %}">
     <link rel="stylesheet" href="{% static 'gestion/css/serena.css' %}">
     <link rel="stylesheet" href="{% static 'gestion/css/sgr-pro.css' %}">
     <meta name="theme-color" content="#800000">
     <script src="{% static 'gestion/js/sgr-ui.js' %}" defer></script>
 </head>
-<body class="sgr-auth min-h-screen bg-base-200 text-base-content">
-    <main class="mx-auto flex min-h-screen w-full max-w-6xl items-center justify-center px-4 py-8 sm:px-8 sm:py-12">
-        <section class="grid w-full overflow-hidden rounded-box border border-base-300 bg-base-100 shadow-xl md:grid-cols-[1fr_0.9fr]">
-            <div class="relative hidden flex-col justify-between border-b-8 border-warning bg-primary p-10 text-primary-content md:flex lg:p-12">
-                <div>
-                    <div class="flex items-center gap-4">
-                        <span aria-hidden="true" class="grid size-14 place-items-center rounded-full border-2 border-warning bg-white text-xl font-black text-primary shadow-md">LS</span>
-                        <p class="max-w-xs text-sm font-bold uppercase leading-relaxed tracking-wider">Ilustre Municipalidad de La Serena</p>
-                    </div>
-                    <div class="mt-12 h-1 w-20 rounded-full bg-warning"></div>
-                    <h1 class="mt-6 max-w-sm text-4xl font-bold leading-tight lg:text-5xl">{% block lema %}Recupera el acceso a tu cuenta.{% endblock %}</h1>
-                    <p class="mt-5 max-w-sm text-lg leading-relaxed text-primary-content/85">{% block sublema %}Te enviaremos un enlace seguro al correo de tu cuenta municipal.{% endblock %}</p>
-                </div>
-                <div class="border-t border-primary-content/30 pt-5">
-                    <p class="text-xs font-bold uppercase tracking-widest text-primary-content/70">SGR · La Serena</p>
-                </div>
+<body class="sgr-auth sgr-acceso">
+    <main class="sgr-acceso-grid">
+        <section class="sgr-acceso-marca" aria-labelledby="acceso-lema">
+            <div class="sgr-acceso-cabecera">
+                <img class="sgr-acceso-logo" src="{% static 'gestion/img/logo-laserena-blanco.png' %}" alt="Ilustre Municipalidad de La Serena" width="294" height="246">
+                <span class="sgr-acceso-sello">Sistema de Gestión de Resultados</span>
             </div>
-            <div class="card">
-                <div class="card-body justify-center p-6 sm:p-10 lg:p-12">
-                    {% block contenido %}{% endblock %}
-                </div>
+
+            <div class="sgr-acceso-texto">
+                <span class="sgr-acceso-linea" aria-hidden="true"></span>
+                <h1 id="acceso-lema">{% block lema %}Recupera el acceso a tu cuenta.{% endblock %}</h1>
+                <p>{% block sublema %}Te enviaremos un enlace seguro al correo de tu cuenta municipal.{% endblock %}</p>
+                <ul class="sgr-acceso-puntos">
+                    <li><span aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18"><path d="M9 12l2 2 4-4M7 3h10l4 4v10l-4 4H7l-4-4V7z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/></svg></span>Gestiones con evidencia y código verificable</li>
+                    <li><span aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18"><circle cx="12" cy="6" r="2.5" fill="currentColor"/><circle cx="12" cy="12" r="2.5" fill="currentColor" opacity=".7"/><circle cx="12" cy="18" r="2.5" fill="currentColor" opacity=".45"/><rect x="7" y="2" width="10" height="20" rx="4" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></span>Semáforo de cumplimiento al día</li>
+                    <li><span aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18"><path d="M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3zM9 3v15m6-12v15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg></span>Trabajo territorial de cada delegación</li>
+                </ul>
             </div>
+
+            <svg class="sgr-acceso-ciudad" viewBox="0 0 1200 220" preserveAspectRatio="xMidYMax slice" aria-hidden="true" focusable="false">
+                <defs>
+                    <linearGradient id="sgr-haz-grad" x1="0" x2="1" y1="0" y2="0">
+                        <stop offset="0" stop-color="#f6d27a" stop-opacity=".55"/>
+                        <stop offset="1" stop-color="#f6d27a" stop-opacity="0"/>
+                    </linearGradient>
+                </defs>
+                <polygon class="sgr-haz" points="825,77 1500,0 1500,150" fill="url(#sgr-haz-grad)"/>
+                <g fill="rgba(255,255,255,.10)">
+                    <rect x="60" y="120" width="44" height="100"/><path d="M60 120 Q82 88 104 120 Z"/>
+                    <rect x="250" y="138" width="26" height="82"/><rect x="330" y="138" width="26" height="82"/>
+                    <path d="M250 138 L263 114 L276 138 Z"/><path d="M330 138 L343 114 L356 138 Z"/>
+                    <path d="M278 156 L303 132 L328 156 V220 H278 Z"/>
+                    <rect x="430" y="168" width="230" height="52"/>
+                    <rect x="1010" y="130" width="34" height="90"/><path d="M1010 130 L1027 106 L1044 130 Z"/>
+                </g>
+                <g fill="rgba(61,10,16,.55)">
+                    <path d="M440 220 V194 a12 12 0 0 1 24 0 V220 Z"/><path d="M476 220 V194 a12 12 0 0 1 24 0 V220 Z"/>
+                    <path d="M512 220 V194 a12 12 0 0 1 24 0 V220 Z"/><path d="M548 220 V194 a12 12 0 0 1 24 0 V220 Z"/>
+                    <path d="M584 220 V194 a12 12 0 0 1 24 0 V220 Z"/><path d="M620 220 V194 a12 12 0 0 1 24 0 V220 Z"/>
+                </g>
+                <g fill="rgba(255,255,255,.22)">
+                    <polygon points="800,220 808,98 842,98 850,220"/>
+                    <rect x="804" y="88" width="8" height="10"/><rect x="816" y="88" width="8" height="10"/><rect x="828" y="88" width="8" height="10"/><rect x="840" y="88" width="6" height="10"/>
+                    <rect x="814" y="66" width="22" height="22"/><path d="M810 66 L825 50 L840 66 Z"/>
+                </g>
+                <circle class="sgr-faro-luz" cx="825" cy="77" r="6" fill="#f6d27a"/>
+                <path class="sgr-ola sgr-ola-1" d="M-100 196 C50 176 200 216 350 196 S650 176 800 196 S1100 216 1300 196 V220 H-100 Z" fill="rgba(31,111,139,.45)"/>
+                <path class="sgr-ola sgr-ola-2" d="M-100 206 C60 190 220 222 380 206 S700 190 860 206 S1150 222 1300 206 V220 H-100 Z" fill="rgba(255,255,255,.16)"/>
+            </svg>
+        </section>
+
+        <section class="sgr-acceso-lado">
+            <div class="sgr-acceso-caja">
+                <img class="sgr-acceso-logo-movil" src="{% static 'gestion/img/logo-laserena-rojo.png' %}" alt="Ilustre Municipalidad de La Serena" width="294" height="246">
+                {% block contenido %}{% endblock %}
+            </div>
+            <p class="sgr-acceso-pie">© {% now "Y" %} Ilustre Municipalidad de La Serena · Uso exclusivo de funcionarios municipales</p>
         </section>
     </main>
 </body>

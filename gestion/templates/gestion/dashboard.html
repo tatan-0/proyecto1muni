@@ -2,10 +2,9 @@
 {% block title %}Resumen de gestión · SGR La Serena{% endblock %}
 {% block content %}
 <section aria-labelledby="page-title">
-    {% include "gestion/_banner.html" with titulo="Resumen de gestión" subtitulo="Lo que requiere tu atención hoy en el Sistema de Gestión de Resultados." %}
+    {% include "gestion/_banner.html" with titulo="Resumen de gestión" subtitulo=saludo %}
     <p class="mb-4 text-sm text-base-content/70">{% if periodo %}Período {{ periodo.nombre }} · cálculo al {{ hoy|date:"d-m-Y" }}{% else %}Sin período de medición vigente.{% endif %}</p>
 
-    {% include "gestion/_alertas.html" %}
 
     {% if mi_resultado %}
     <section class="ls-panel mb-6" aria-labelledby="mi-semaforo">
@@ -18,6 +17,17 @@
         </div>
     </section>
     {% endif %}
+
+    {% if pendientes_validar is not None or vencidos is not None %}
+    <dl class="ls-stats">
+        {% if pendientes_validar is not None %}<div class="ls-stat ls-stat--rev"><dt><a class="link" href="{% url 'gestion:bandeja_validacion' %}">Evidencias por validar</a></dt><dd>{{ pendientes_validar }}</dd></div>{% endif %}
+        {% if vencidos is not None %}<div class="ls-stat ls-stat--rojo"><dt><a class="link" href="{% url 'gestion:tubo' %}?situacion=vencidos">Compromisos vencidos</a></dt><dd>{{ vencidos|length }}</dd></div>{% endif %}
+        {% if rezagados is not None %}<div class="ls-stat ls-stat--ambar"><dt><a class="link" href="{% url 'gestion:rezagados' %}">Rezagados</a></dt><dd>{{ rezagados|length }}</dd></div>{% endif %}
+        <div class="ls-stat"><dt>Funcionarios visibles</dt><dd>{{ cantidad_funcionarios }}</dd></div>
+    </dl>
+    {% endif %}
+
+    {% include "gestion/_alertas.html" with limite=5 ver_todas=True %}
 
     {% if por_corregir or mis_compromisos or mis_tareas_pendientes %}
     <div class="mb-6 grid gap-6 lg:grid-cols-2">
@@ -33,14 +43,6 @@
     </div>
     {% endif %}
 
-    {% if pendientes_validar is not None or vencidos is not None %}
-    <dl class="ls-stats">
-        {% if pendientes_validar is not None %}<div class="ls-stat ls-stat--rev"><dt><a class="link" href="{% url 'gestion:bandeja_validacion' %}">Evidencias por validar</a></dt><dd>{{ pendientes_validar }}</dd></div>{% endif %}
-        {% if vencidos is not None %}<div class="ls-stat ls-stat--rojo"><dt><a class="link" href="{% url 'gestion:tubo' %}?situacion=vencidos">Compromisos vencidos</a></dt><dd>{{ vencidos|length }}</dd></div>{% endif %}
-        {% if rezagados is not None %}<div class="ls-stat ls-stat--ambar"><dt><a class="link" href="{% url 'gestion:rezagados' %}">Rezagados</a></dt><dd>{{ rezagados|length }}</dd></div>{% endif %}
-        <div class="ls-stat"><dt>Funcionarios visibles</dt><dd>{{ cantidad_funcionarios }}</dd></div>
-    </dl>
-    {% endif %}
 
     {% if rezagados %}
     <section class="ls-panel mb-6" aria-labelledby="rezagados-heading">

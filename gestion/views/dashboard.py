@@ -113,6 +113,10 @@ def dashboard(request):
             filas.append({"delegacion": delegacion, **{k: r[k] for k in ("promedio", "pct_tubo", "cumple_colectivo", "semaforos")},
                           "funcionarios": len(r["filas"])})
         contexto["por_delegacion"] = filas
+    hora = timezone.localtime().hour
+    saludo = "Buenos días" if 5 <= hora < 12 else "Buenas tardes" if 12 <= hora < 20 else "Buenas noches"
+    nombre = user.first_name or user.get_username()
+    contexto["saludo"] = f"{saludo}, {nombre}. Esto es lo que requiere tu atención hoy."
     return render(request, "gestion/dashboard.html", contexto)
 
 

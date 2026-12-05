@@ -10,6 +10,8 @@
     <link rel="stylesheet" href="{% static 'gestion/css/serena.css' %}">
     <link rel="stylesheet" href="{% static 'gestion/css/sgr-pro.css' %}">
     <meta name="theme-color" content="#800000">
+    <link rel="icon" type="image/png" href="{% static 'gestion/img/favicon.png' %}">
+    <link rel="apple-touch-icon" href="{% static 'gestion/img/apple-touch-icon.png' %}">
 </head>
 <body class="min-h-screen bg-base-200 text-base-content">
     <svg class="sr-only" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
@@ -27,7 +29,7 @@
             <div class="navbar-start">
                 {% if request.user.is_authenticated %}<button type="button" class="sgr-menu-btn mr-2" aria-expanded="false" aria-controls="menu-principal" aria-label="Abrir o cerrar el menú"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>{% endif %}
                 <a href="{% url 'gestion:dashboard' %}" class="sgr-marca flex items-center gap-3 rounded-field focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary-content">
-                    <span aria-hidden="true" class="sgr-escudo grid size-11 place-items-center rounded-full border-2 border-warning bg-white font-black text-primary shadow-sm">LS</span>
+                    <img class="sgr-escudo-img" src="{% static 'gestion/img/escudo-blanco.png' %}" alt="" width="145" height="184">
                     <span>
                         <span class="block text-xs font-bold uppercase tracking-wider sm:text-sm">Ilustre Municipalidad de La Serena</span>
                         <span class="block text-xs text-primary-content/80 sm:text-sm">Sistema de Gestión de Resultados</span>
@@ -132,7 +134,14 @@
 (function () {
     document.querySelectorAll("details[data-grupo]").forEach(function (d) {
         var k = "sgr-menu-" + d.dataset.grupo;
-        try { if (localStorage.getItem(k) === "cerrado") d.removeAttribute("open"); } catch (e) {}
+        var guardado = null;
+        try { guardado = localStorage.getItem(k); } catch (e) {}
+        var contieneActual = Array.prototype.some.call(d.querySelectorAll("a[href]"), function (a) {
+            var ruta = new URL(a.href, location.href).pathname;
+            return ruta !== "/" && location.pathname.indexOf(ruta) === 0;
+        });
+        if (guardado === "cerrado" && !contieneActual) d.removeAttribute("open");
+        if (d.dataset.grupo === "admin" && guardado !== "abierto" && !contieneActual) d.removeAttribute("open");
         d.addEventListener("toggle", function () {
             try { localStorage.setItem(k, d.open ? "abierto" : "cerrado"); } catch (e) {}
         });
