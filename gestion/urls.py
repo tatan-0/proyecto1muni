@@ -9,6 +9,7 @@ from gestion.views import ajustes as ajustes_views
 from gestion.views.dashboard import resumen_cargos, rezagados
 from gestion.views import gestiones as gestiones_views
 from gestion.views import periodos as periodos_views
+from gestion.views import social as social_views
 from gestion.views import tubo as tubo_views
 from gestion.views.metas import metas_crear, metas_editar, metas_eliminar, metas_lista
 from gestion.views.usuarios import usuario_clave, usuario_crear, usuario_editar, usuarios_lista
@@ -28,6 +29,12 @@ urlpatterns = [
     path("gestiones/<int:pk>/corregir/", gestiones_views.gestion_corregir, name="gestion_corregir"),
     path("gestiones/<int:pk>/validar/", gestiones_views.validar_gestion, name="validar_gestion"),
     path("validacion/", gestiones_views.bandeja_validacion, name="bandeja_validacion"),
+    path("social/", social_views.casos_lista, name="casos"),
+    path("social/nuevo/", social_views.caso_crear, name="caso_crear"),
+    path("social/<int:pk>/", social_views.caso_detalle, name="caso_detalle"),
+    path("social/<int:pk>/editar/", social_views.caso_editar, name="caso_editar"),
+    path("social/<int:pk>/gestiones/nueva/", social_views.gestion_caso_crear, name="gestion_caso_crear"),
+    path("social/<int:pk>/gestiones/<int:orden>/", social_views.gestion_caso_editar, name="gestion_caso_editar"),
     path("agenda/", tubo_views.agenda, name="tubo"),
     path("agenda/nuevo/", tubo_views.compromiso_crear, name="compromiso_crear"),
     path("agenda/<int:pk>/", tubo_views.compromiso_detalle, name="compromiso_detalle"),

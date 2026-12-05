@@ -1,0 +1,47 @@
+{% extends "gestion/base.html" %}
+{% block title %}Atención social · SGR La Serena{% endblock %}
+{% block content %}
+<section aria-labelledby="page-title">
+    {% include "gestion/_banner.html" with titulo="Atención social" subtitulo="Casos sociales y sus gestiones (máximo 3 por caso). El identificador del usuario se muestra enmascarado salvo para el gestor, el delegado y el administrador." %}
+    <div class="ls-acciones">
+        {% if puede_crear %}<a class="btn btn-primary" href="{% url 'gestion:caso_crear' %}">Registrar caso</a>{% endif %}
+    </div>
+    <form method="get" class="ls-panel ls-filtros mb-6" aria-label="Filtros de casos">
+        <div class="form-control gap-1">
+            <label for="f-tipo" class="text-sm font-semibold">Tipo de atención</label>
+            <select id="f-tipo" name="tipo" class="select w-full">
+                <option value="">Todos</option>
+                {% for t in tipos %}<option value="{{ t.pk }}" {% if filtro_tipo == t.pk|stringformat:"s" %}selected{% endif %}>{{ t.nombre }}</option>{% endfor %}
+            </select>
+        </div>
+        <div class="form-control gap-1">
+            <label for="f-q" class="text-sm font-semibold">Nombre del usuario</label>
+            <input id="f-q" name="q" value="{{ filtro_q }}" class="input w-full">
+        </div>
+        <label class="flex items-center gap-2 self-end"><input type="checkbox" name="visita" value="1" class="checkbox" {% if filtro_visita %}checked{% endif %}> Solo con visita</label>
+        <div class="self-end"><button class="btn btn-neutral" type="submit">Filtrar</button></div>
+    </form>
+    <div class="ls-panel overflow-x-auto">
+        <table class="table table-zebra">
+            <caption class="sr-only">Casos sociales</caption>
+            <thead><tr><th scope="col">N°</th><th scope="col">Ingreso</th><th scope="col">Gestor</th><th scope="col">Tipo</th><th scope="col">Usuario</th><th scope="col">Identificador</th><th scope="col">Visita</th><th scope="col">Gestiones</th></tr></thead>
+            <tbody>
+            {% for caso in casos %}
+                <tr>
+                    <th scope="row"><a class="link" href="{% url 'gestion:caso_detalle' caso.pk %}">{{ caso.pk }}</a></th>
+                    <td>{{ caso.fecha_ingreso|date:"d-m-Y" }}</td>
+                    <td>{{ caso.funcionario.nombre }}</td>
+                    <td>{{ caso.tipo.nombre }}{% if caso.subatencion %}<span class="block text-xs text-base-content/70">{{ caso.subatencion.nombre }}</span>{% endif %}</td>
+                    <td>{{ caso.usuario_nombre }}</td>
+                    <td>{{ caso.identificador_visible|default:"—" }}</td>
+                    <td>{% if caso.requiere_visita %}Sí{% else %}No{% endif %}</td>
+                    <td>{{ caso.gestiones_caso.all|length }} de 3</td>
+                </tr>
+            {% empty %}
+                <tr><td colspan="8" class="py-8 text-center text-base-content/70">No hay casos sociales en tu ámbito con estos filtros.</td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+{% endblock %}

@@ -1,0 +1,51 @@
+{% extends "gestion/base.html" %}
+{% block title %}Caso social N° {{ caso.pk }} · SGR La Serena{% endblock %}
+{% block content %}
+<section aria-labelledby="page-title">
+    {% include "gestion/_banner.html" with titulo="Caso social" subtitulo=caso.tipo.nombre %}
+    <div class="ls-acciones">
+        <a class="btn btn-ghost" href="{% url 'gestion:casos' %}">← Volver a atención social</a>
+        {% if puede_editar %}<a class="btn btn-outline" href="{% url 'gestion:caso_editar' caso.pk %}">Editar caso</a>{% endif %}
+        {% if puede_agregar %}<a class="btn btn-primary" href="{% url 'gestion:gestion_caso_crear' caso.pk %}">Agregar gestión</a>{% endif %}
+        {% if caso.ingreso_a_tubo and puede_editar %}<a class="btn btn-outline" href="{% url 'gestion:compromiso_crear' %}?caso={{ caso.pk }}">Ingresar al tubo</a>{% endif %}
+    </div>
+    <div class="ls-panel mb-6">
+        <h2 class="ls-h2">Caso N° {{ caso.pk }} · {{ caso.funcionario.delegacion.nombre }}</h2>
+        <dl class="grid gap-3 sm:grid-cols-3">
+            <div><dt class="text-sm text-base-content/70">Gestor social</dt><dd class="font-semibold">{{ caso.funcionario.nombre }}</dd></div>
+            <div><dt class="text-sm text-base-content/70">Fecha de ingreso</dt><dd>{{ caso.fecha_ingreso|date:"d-m-Y" }}</dd></div>
+            <div><dt class="text-sm text-base-content/70">Tipo / subatención</dt><dd>{{ caso.tipo.nombre }}{% if caso.subatencion %} · {{ caso.subatencion.nombre }}{% endif %}</dd></div>
+            <div><dt class="text-sm text-base-content/70">Usuario</dt><dd>{{ caso.usuario_nombre }}</dd></div>
+            <div><dt class="text-sm text-base-content/70">Teléfono</dt><dd>{{ caso.usuario_telefono|default:"—" }}</dd></div>
+            <div><dt class="text-sm text-base-content/70">Identificador</dt><dd>{{ identificador|default:"—" }}</dd></div>
+            <div><dt class="text-sm text-base-content/70">Requiere visita</dt><dd>{% if caso.requiere_visita %}Sí{% else %}No{% endif %}</dd></div>
+            <div><dt class="text-sm text-base-content/70">Ingresa al tubo</dt><dd>{% if caso.ingreso_a_tubo %}Sí{% else %}No{% endif %}</dd></div>
+            <div class="sm:col-span-3"><dt class="text-sm text-base-content/70">Observaciones</dt><dd>{{ caso.observaciones|default:"—"|linebreaksbr }}</dd></div>
+        </dl>
+    </div>
+    <div class="ls-panel overflow-x-auto">
+        <h2 class="ls-h2">Gestiones del caso ({{ gestiones|length }} de {{ maximo }})</h2>
+        <table class="table">
+            <caption class="sr-only">Gestiones del caso</caption>
+            <thead><tr><th scope="col">N°</th><th scope="col">Tipo</th><th scope="col">Unidad</th><th scope="col">Visita programada</th><th scope="col">Realizada</th><th scope="col">Diferencia (días)</th><th scope="col">Resultado</th><th scope="col">Gestión que suma</th><th scope="col"><span class="sr-only">Acciones</span></th></tr></thead>
+            <tbody>
+            {% for g in gestiones %}
+                <tr>
+                    <th scope="row">{{ g.orden }}</th>
+                    <td>{{ g.get_tipo_display }}</td>
+                    <td>{{ g.unidad|default:"—" }}</td>
+                    <td>{{ g.fecha_programada_visita|date:"d-m-Y"|default:"—" }}</td>
+                    <td>{{ g.fecha_realizada|date:"d-m-Y"|default:"Pendiente" }}</td>
+                    <td>{% if g.diferencia_dias is not None %}{{ g.diferencia_dias }}{% else %}—{% endif %}</td>
+                    <td>{{ g.resultado|default:"—"|truncatechars:80 }}</td>
+                    <td>{% if g.gestion %}<a class="link" href="{% url 'gestion:gestion_detalle' g.gestion.pk %}">{{ g.gestion.codigo_evidencia }}</a> {% include "gestion/_estado_validacion.html" with g=g.gestion %}{% else %}No suma{% endif %}</td>
+                    <td>{% if puede_editar and not g.gestion.aprobada %}<a class="btn btn-ghost btn-sm" href="{% url 'gestion:gestion_caso_editar' caso.pk g.orden %}">Editar</a>{% endif %}</td>
+                </tr>
+            {% empty %}
+                <tr><td colspan="9" class="py-6 text-center text-base-content/70">Aún no hay gestiones en este caso.</td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+{% endblock %}

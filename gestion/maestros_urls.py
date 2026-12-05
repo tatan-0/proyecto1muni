@@ -8,8 +8,20 @@ from gestion.forms import (
     IndicadorForm,
     OrganizacionComunitariaForm,
     ServicioForm,
+    SubAtencionForm,
+    TipoAtencionForm,
 )
-from gestion.models import AreaApoyo, Cargo, Delegacion, Funcionario, Indicador, OrganizacionComunitaria, Servicio
+from gestion.models import (
+    AreaApoyo,
+    Cargo,
+    Delegacion,
+    Funcionario,
+    Indicador,
+    OrganizacionComunitaria,
+    Servicio,
+    SubAtencion,
+    TipoAtencion,
+)
 from gestion.views.maestros import (
     DelegacionDetailView,
     MaestroCreateView,
@@ -56,6 +68,18 @@ MAESTROS = {
         "form_class": AreaApoyoForm,
         "label": "Áreas de apoyo",
         "description": "Unidades municipales que apoyan los compromisos del tubo (DISERCO, Tránsito, Alumbrado…).",
+    },
+    "tipos-atencion": {
+        "model": TipoAtencion,
+        "form_class": TipoAtencionForm,
+        "label": "Tipos de atención social",
+        "description": "Catálogo de atención social: informes, subsidios, derivaciones y otras gestiones.",
+    },
+    "subatenciones": {
+        "model": SubAtencion,
+        "form_class": SubAtencionForm,
+        "label": "Subatenciones sociales",
+        "description": "Detalle de cada tipo de atención social (por ejemplo IPS, PGU, SUF o SAP).",
     },
     "organizaciones": {
         "model": OrganizacionComunitaria,

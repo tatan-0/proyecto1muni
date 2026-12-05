@@ -14,6 +14,7 @@ from gestion.models import Compromiso, Delegacion, Funcionario
 from gestion.permissions import delegacion_id_de_usuario, usuario_tiene_acceso_sgr
 from gestion.services import tubo as servicio
 from gestion.services.gestiones import gestiones_visibles
+from gestion.services.social import casos_visibles
 from gestion.services.periodos import parametro
 
 
@@ -112,6 +113,21 @@ def compromiso_crear(request):
             "delegacion": gestion.funcionario.delegacion_id,
         })
         delegacion = gestion.funcionario.delegacion
+    elif (caso_id := _int(request.GET.get("caso"))) and (
+        caso := casos_visibles(request.user).filter(pk=caso_id, ingreso_a_tubo=True).first()
+    ):
+        inicial.update({
+            "fecha_solicitud": caso.fecha_ingreso,
+            "origen": Compromiso.Origen.EXTERNO,
+            "actividad_solicitud_problema": f"Caso social N° {caso.pk}: {caso.tipo}"
+            + (f" · {caso.subatencion.nombre}" if caso.subatencion_id else "")
+            + (f". {caso.observaciones}" if caso.observaciones else ""),
+            "solicitante": caso.usuario_nombre,
+            "telefono_solicitante": caso.usuario_telefono,
+            "responsable": caso.funcionario_id,
+        })
+        if not es_global:
+            delegacion = caso.funcionario.delegacion
     elif not es_global:
         try:
             inicial["responsable"] = request.user.perfil_sgr.pk

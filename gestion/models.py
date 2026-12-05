@@ -979,3 +979,120 @@ class AjusteDesempeno(models.Model):
 
     def __str__(self):
         return f"{self.get_tipo_display()} · {self.funcionario} · {self.fecha}"
+
+
+# --- Atención social (RF-015, RN-012, HU-03) ----------------------------------
+class TipoAtencion(models.Model):
+    nombre = models.CharField("nombre", max_length=80, unique=True)
+    activo = models.BooleanField("activo", default=True)
+
+    class Meta:
+        ordering = ["nombre"]
+        verbose_name = "tipo de atención social"
+        verbose_name_plural = "tipos de atención social"
+
+    def __str__(self):
+        return self.nombre
+
+
+class SubAtencion(models.Model):
+    tipo = models.ForeignKey(TipoAtencion, on_delete=models.PROTECT, related_name="subatenciones", verbose_name="tipo")
+    nombre = models.CharField("nombre", max_length=80)
+    activo = models.BooleanField("activo", default=True)
+
+    class Meta:
+        ordering = ["tipo__nombre", "nombre"]
+        verbose_name = "subatención"
+        verbose_name_plural = "subatenciones"
+        constraints = [models.UniqueConstraint(fields=["tipo", "nombre"], name="uniq_subatencion_tipo")]
+
+    def __str__(self):
+        return f"{self.tipo} · {self.nombre}"
+
+
+def enmascarar(valor):
+    """Muestra solo los 2 primeros y el último carácter: «12.345.678-5» → «12••••••••-5»."""
+    valor = (valor or "").strip()
+    if len(valor) <= 3:
+        return "•" * len(valor)
+    return valor[:2] + "•" * (len(valor) - 3) + valor[-1]
+
+
+class CasoSocial(models.Model):
+    funcionario = models.ForeignKey(
+        Funcionario, on_delete=models.PROTECT, related_name="casos_sociales", verbose_name="gestor social"
+    )
+    fecha_ingreso = models.DateField("fecha de ingreso")
+    tipo = models.ForeignKey(TipoAtencion, on_delete=models.PROTECT, related_name="casos", verbose_name="tipo de atención")
+    subatencion = models.ForeignKey(
+        SubAtencion, null=True, blank=True, on_delete=models.PROTECT, related_name="casos", verbose_name="subatención"
+    )
+    usuario_nombre = models.CharField("nombre del usuario", max_length=160)
+    usuario_telefono = models.CharField("teléfono del usuario", max_length=40, blank=True)
+    identificador_usuario = models.CharField(
+        "identificador del usuario (RUT u otro)", max_length=20, blank=True,
+        help_text="Opcional. Se muestra enmascarado; solo lo ven el gestor social, el delegado y el administrador.",
+    )
+    requiere_visita = models.BooleanField("requiere visita", default=False)
+    ingreso_a_tubo = models.BooleanField("ingresa al tubo de trabajo", default=False)
+    observaciones = models.TextField("observaciones", blank=True)
+    creado_por = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="casos_creados")
+    creado_en = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-fecha_ingreso", "-pk"]
+        verbose_name = "caso social"
+        verbose_name_plural = "casos sociales"
+
+    def __str__(self):
+        return f"Caso {self.pk} · {self.usuario_nombre}"
+
+    @property
+    def identificador_enmascarado(self):
+        return enmascarar(self.identificador_usuario)
+
+    def clean(self):
+        if self.subatencion_id and self.tipo_id and self.subatencion.tipo_id != self.tipo_id:
+            raise ValidationError({"subatencion": "La subatención no corresponde al tipo de atención elegido."})
+
+
+class GestionCaso(models.Model):
+    MAXIMO_POR_CASO = 3
+
+    class Tipo(models.TextChoices):
+        ATENCION = "ATENCION", "Atención social a usuario presencial"
+        VISITA = "VISITA", "Visita a terreno"
+        INFORME = "INFORME", "Entrega de informe"
+        BENEFICIO = "BENEFICIO", "Entrega de beneficio"
+        DERIVACION = "DERIVACION", "Derivación"
+        OTRA = "OTRA", "Otra gestión social"
+
+    caso = models.ForeignKey(CasoSocial, on_delete=models.CASCADE, related_name="gestiones_caso", verbose_name="caso")
+    orden = models.PositiveSmallIntegerField(
+        "orden", validators=[MinValueValidator(1), MaxValueValidator(MAXIMO_POR_CASO)], editable=False,
+    )
+    tipo = models.CharField("tipo de gestión", max_length=10, choices=Tipo.choices)
+    unidad = models.CharField("unidad", max_length=120, blank=True)
+    fecha_programada_visita = models.DateField("fecha programada de visita", null=True, blank=True)
+    fecha_realizada = models.DateField("fecha realizada", null=True, blank=True)
+    resultado = models.TextField("resultado", blank=True)
+    gestion = models.OneToOneField(
+        Gestion, null=True, blank=True, on_delete=models.PROTECT, related_name="gestion_caso",
+        verbose_name="gestión contabilizable",
+    )
+    creado_en = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["caso", "orden"]
+        verbose_name = "gestión del caso"
+        verbose_name_plural = "gestiones del caso"
+        constraints = [
+            models.UniqueConstraint(fields=["caso", "orden"], name="uniq_gestion_caso_orden"),
+            models.CheckConstraint(condition=models.Q(orden__gte=1, orden__lte=3), name="gestion_caso_orden_1_3"),
+        ]
+
+    @property
+    def diferencia_dias(self):
+        if self.fecha_programada_visita and self.fecha_realizada:
+            return (self.fecha_realizada - self.fecha_programada_visita).days
+        return None

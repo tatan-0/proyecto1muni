@@ -26,6 +26,10 @@ from .models import (
     ResultadoPeriodo,
     Servicio,
     Tarea,
+    CasoSocial,
+    GestionCaso,
+    SubAtencion,
+    TipoAtencion,
 )
 
 User = get_user_model()
@@ -287,3 +291,30 @@ class AjusteDesempenoAdmin(admin.ModelAdmin):
     list_display = ("funcionario", "periodo", "tipo", "fecha", "medio", "valor_pct", "ingresado_por")
     list_filter = ("tipo", "periodo")
     readonly_fields = ("valor_pct", "ingresado_por", "creado_en")
+
+
+@admin.register(TipoAtencion)
+class TipoAtencionAdmin(admin.ModelAdmin):
+    list_display = ("nombre", "activo")
+    list_filter = ("activo",)
+
+
+@admin.register(SubAtencion)
+class SubAtencionAdmin(admin.ModelAdmin):
+    list_display = ("nombre", "tipo", "activo")
+    list_filter = ("tipo", "activo")
+
+
+class GestionCasoInline(admin.TabularInline):
+    model = GestionCaso
+    extra = 0
+    readonly_fields = ("orden", "gestion")
+    can_delete = False
+
+
+@admin.register(CasoSocial)
+class CasoSocialAdmin(admin.ModelAdmin):
+    list_display = ("pk", "fecha_ingreso", "funcionario", "tipo", "usuario_nombre", "requiere_visita")
+    list_filter = ("tipo", "requiere_visita", "funcionario__delegacion")
+    search_fields = ("usuario_nombre",)
+    inlines = [GestionCasoInline]

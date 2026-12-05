@@ -4,6 +4,10 @@ from django.core.exceptions import ValidationError
 from django.db.models import Q
 
 from gestion.models import (
+    CasoSocial,
+    GestionCaso,
+    SubAtencion,
+    TipoAtencion,
     AjusteDesempeno,
     AreaApoyo,
     Ausencia,
@@ -470,3 +474,86 @@ class EvidenciaForm(SGRModelForm):
 
     def clean_imagen(self):
         return validar_foto(self.cleaned_data["imagen"])
+
+
+# --- Atención social -----------------------------------------------------------------
+class TipoAtencionForm(SGRModelForm):
+    class Meta:
+        model = TipoAtencion
+        fields = ("nombre", "activo")
+
+
+class SubAtencionForm(SGRModelForm):
+    class Meta:
+        model = SubAtencion
+        fields = ("tipo", "nombre", "activo")
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["tipo"].queryset = TipoAtencion.objects.filter(activo=True)
+
+
+class CasoSocialForm(SGRModelForm):
+    class Meta:
+        model = CasoSocial
+        fields = (
+            "funcionario", "fecha_ingreso", "tipo", "subatencion", "usuario_nombre", "usuario_telefono",
+            "identificador_usuario", "requiere_visita", "ingreso_a_tubo", "observaciones",
+        )
+        widgets = {
+            "fecha_ingreso": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
+            "observaciones": forms.Textarea(attrs={"rows": 3}),
+            "identificador_usuario": forms.TextInput(attrs={"autocomplete": "off"}),
+        }
+
+    def __init__(self, *args, funcionarios=None, mostrar_identificador=True, **kwargs):
+        super().__init__(*args, **kwargs)
+        if funcionarios is not None:
+            self.fields["funcionario"].queryset = funcionarios
+        self.fields["tipo"].queryset = TipoAtencion.objects.filter(activo=True)
+        self.fields["subatencion"].queryset = SubAtencion.objects.filter(activo=True).select_related("tipo")
+        self.fields["subatencion"].help_text = "Debe corresponder al tipo de atención elegido."
+        if not mostrar_identificador:
+            del self.fields["identificador_usuario"]
+        if self.instance.pk:
+            self.fields["funcionario"].disabled = True
+
+    def clean(self):
+        datos = super().clean()
+        tipo, sub = datos.get("tipo"), datos.get("subatencion")
+        if tipo and sub and sub.tipo_id != tipo.pk:
+            self.add_error("subatencion", "La subatención no corresponde al tipo de atención elegido.")
+        return datos
+
+
+class GestionCasoForm(SGRModelForm):
+    indicador = forms.ModelChoiceField(
+        label="ítem que suma (opcional)", queryset=None, required=False,
+        help_text="Si eliges un ítem de tu cargo y la gestión está realizada, se crea una gestión "
+        "contabilizable que pasa por validación. Se crea una sola por gestión del caso.",
+    )
+
+    class Meta:
+        model = GestionCaso
+        fields = ("tipo", "unidad", "fecha_programada_visita", "fecha_realizada", "resultado")
+        widgets = {
+            "fecha_programada_visita": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
+            "fecha_realizada": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
+            "resultado": forms.Textarea(attrs={"rows": 3}),
+        }
+
+    def __init__(self, *args, cargo=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["indicador"].queryset = Indicador.objects.filter(cargo=cargo, activo=True) if cargo else Indicador.objects.none()
+        self.fields["indicador"].widget.attrs["class"] = "select w-full"
+        if self.instance.pk and self.instance.gestion_id:
+            self.fields["indicador"].initial = self.instance.gestion.indicador_id
+
+    def clean(self):
+        datos = super().clean()
+        if datos.get("indicador") and not datos.get("fecha_realizada"):
+            self.add_error("fecha_realizada", "Para que sume avance, indica la fecha en que se realizó.")
+        programada, realizada = datos.get("fecha_programada_visita"), datos.get("fecha_realizada")
+        if datos.get("tipo") == GestionCaso.Tipo.VISITA and not (programada or realizada):
+            self.add_error("fecha_programada_visita", "Una visita necesita fecha programada o realizada.")
+        return datos
