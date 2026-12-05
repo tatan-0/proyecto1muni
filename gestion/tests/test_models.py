@@ -40,14 +40,7 @@ class CatalogNameTests(TestCase):
             },
         )
         self.assertEqual(Delegacion.objects.count(), 6)
-        self.assertEqual(
-            Cargo.objects.filter(
-                nombre__in=("Coordinación territorial", "Gestión comunitaria", "Atención municipal")
-            ).count(),
-            3,
-        )
-        self.assertEqual(Funcionario.objects.count(), 6)
-        self.assertEqual(Group.objects.count(), 3)
+        self.assertEqual(Funcionario.objects.count(), 12)
         self.assertTrue(
             all(not funcionario.usuario.has_usable_password() for funcionario in Funcionario.objects.select_related("usuario"))
         )

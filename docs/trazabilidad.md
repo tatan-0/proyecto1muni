@@ -1,0 +1,62 @@
+# Matriz de trazabilidad — SGR Etapa 3
+
+Relaciona cada historia de usuario con sus requisitos, el código y commit que la implementan, sus casos de prueba (IDs de [plan-pruebas-unitarias.md](plan-pruebas-unitarias.md)) y el resultado. Fecha de ejecución: **2026-12-05**, rama `feat/sgr-etapa-3`.
+
+**Commits por fase:** F1 `39102b7` roles · F2 `37adffe` períodos · F3 `42a37a2` evidencia y validación · F4 `e65b0ed` tubo · F5 `dcc63d4` cálculos · F6 `1958d28` tableros · F7 `d9bd222` atención social · F8 `206b64c` auditoría, exportación, comentarios y alertas · F9 datos demo, documentación y seguridad (commit de esta entrega).
+
+> **Nota:** el prompt de trabajo nombra explícitamente HU-01 a HU-03, HU-06, HU-08 a HU-21, HU-24 y HU-29 a HU-31. El texto de HU-04, HU-05, HU-07 y HU-22 a HU-28 **no está en el repositorio ni en el prompt**. Esas filas indican qué funcionalidad relacionada existe, pero **la QA del equipo debe contrastarlas con la Guía del Proyecto** antes de la entrega. No se inventó su contenido.
+
+| HU | Requisitos | Implementación (archivos · commit) | Casos de prueba | Resultado | Responsable |
+|---|---|---|---|---|---|
+| HU-01 Registrar gestión con evidencia | RF-009–RF-014, RN-009, RN-010 | `services/gestiones.py`, `views/dashboard.registrar_gestion`, `registrar_gestion.html` · F3 | CP-VAL-001…, CP-TAB (CA-01) | PASS | Desarrollo; revisión QA |
+| HU-02 Agenda colectiva / tubo | RF-016–RF-021 | `services/tubo.py`, `views/tubo.py`, `tubo.html` · F4 | CP-TUB-* | PASS | Desarrollo; revisión QA |
+| HU-03 Atención social | RF-015, RN-012, RNF-009 | `services/social.py`, `views/social.py`, modelos `CasoSocial`/`GestionCaso` · F7 | CP-SOC-* (CA-04) | PASS | Desarrollo; revisión QA |
+| HU-04 | Por confirmar con la Guía | Funcionalidad relacionada: roles y permisos por delegación (`permissions.py`) · F1 | CP-ROL-* | Por confirmar | QA del equipo |
+| HU-05 | Por confirmar con la Guía | Funcionalidad relacionada: períodos y parámetros (`services/periodos.py`) · F2 | CP-PER-* | Por confirmar | QA del equipo |
+| HU-06 Ficha personal | RF-008, RF-028 | `views/dashboard.ficha`, `ficha_funcionario.html` · F6 | CP-TAB-* | PASS | Desarrollo; revisión QA |
+| HU-07 | Por confirmar con la Guía | Funcionalidad relacionada: ausencias y meta ajustada (`calculos.meta_ajustada`) · F5 | CP-CAL-* | Por confirmar | QA del equipo |
+| HU-08 Tablero por rol | RF-029 | `views/dashboard.dashboard`, `dashboard.html` · F6 | CP-TAB-*, CP-ROL-* | PASS | Desarrollo; revisión QA |
+| HU-09 Validar evidencia | RF-012, RN-010 | `services/gestiones.validar`, `bandeja_validacion.html` · F3 | CP-VAL-* | PASS | Desarrollo; revisión QA |
+| HU-10 Buscar por código de evidencia | RF-011 | `views/gestiones.buscar_gestion` · F3 | CP-VAL-* | PASS | Desarrollo; revisión QA |
+| HU-11 Corregir evidencia rechazada | RF-013, CA-02, RNF-003 | `services/gestiones.corregir` · F3 | CP-VAL-* (CA-02, CA-08) | PASS | Desarrollo; revisión QA |
+| HU-12 Ingresar compromiso | RF-016, RF-017 | `services/tubo.crear`, `compromiso_form.html` · F4 | CP-TUB-* | PASS | Desarrollo; revisión QA |
+| HU-13 Cambiar estado del compromiso | RF-018 | `services/tubo.cambiar_estado` · F4 | CP-TUB-* | PASS | Desarrollo; revisión QA |
+| HU-14 Plazos y vencidos | RF-019, CA-03 | `services/tubo.situacion`, `services/alertas.py` · F4/F6 | CP-TUB-*, CP-CTL-* | PASS | Desarrollo; revisión QA |
+| HU-15 Reasignar responsable | RF-018 | `services/tubo.reasignar` · F4 | CP-TUB-* | PASS | Desarrollo; revisión QA |
+| HU-16 Resumen de delegación | RF-030, CA-06 | `services/resumen.py`, `resumen.html` · F6 | CP-TAB-* | PASS | Desarrollo; revisión QA |
+| HU-17 Resultado colectivo | RF-021, regla 10 | `services/resumen.resumen_delegacion` · F6 | CP-TAB-* | PASS | Desarrollo; revisión QA |
+| HU-18 Semáforo | RN-007, RN-008, CA-05 | `services/calculos.py`, `semaforo.html` · F5 | CP-CAL-* | PASS | Desarrollo; revisión QA |
+| HU-19 Felicitaciones y reclamos | RF-024–RF-026, regla 8 | `services/ajustes.py`, `ajuste_form.html` · F5 | CP-CAL-* | PASS | Desarrollo; revisión QA |
+| HU-20 Exportar informes | RF-033 | `services/exportacion.py`, `views/control.exportar` · F8 | CP-CTL-* | PASS | Desarrollo; revisión QA |
+| HU-21 Rezagados | RF-031 | `services/resumen.rezagados`, `rezagados.html` · F6 | CP-TAB-* | PASS | Desarrollo; revisión QA |
+| HU-22 | Por confirmar con la Guía | Funcionalidad relacionada: vista global por cargos (`resumen_cargos.html`) · F6 | CP-TAB-* | Por confirmar | QA del equipo |
+| HU-23 | Por confirmar con la Guía | Funcionalidad relacionada: metas individuales por período (`views/metas.py`) · F2/F8 | CP-CTL-* | Por confirmar | QA del equipo |
+| HU-24 Comentarios | RF-035 | `services/comentarios.py`, `_comentarios.html` · F8 | CP-CTL-* | PASS | Desarrollo; revisión QA |
+| HU-25 | Por confirmar con la Guía | Funcionalidad relacionada: cierre y reapertura de período (CA-10) · F2 | CP-PER-* | Por confirmar | QA del equipo |
+| HU-26 | Por confirmar con la Guía | Funcionalidad relacionada: catálogos con borrado lógico (maestros) · F1/F7 | CRUD-*, CP-SOC-* | Por confirmar | QA del equipo |
+| HU-27 | Por confirmar con la Guía | Funcionalidad relacionada: tareas con evidencia generan una gestión (D-017) · F3 | CP-VAL-* | Por confirmar | QA del equipo |
+| HU-28 | Por confirmar con la Guía | Sin funcionalidad relacionada identificada | — | Por confirmar | QA del equipo |
+| HU-29 Búsqueda y filtros | RF-032 | `services/gestiones.filtrar`, `views/tubo.filtrar`, `_filtros_gestiones.html` · F6/F8 | CP-TAB-*, CP-CTL-* | PASS | Desarrollo; revisión QA |
+| HU-30 Auditoría | RF-036, RNF-008, CA-09 | `services/auditoria.py`, `views/control.auditoria` · F2/F8 | CP-CTL-*, CP-PER-* | PASS | Desarrollo; revisión QA |
+| HU-31 Alertas | RF-037 | `services/alertas.py`, `alertas.html` · F6/F8 | CP-CTL-* | PASS | Desarrollo; revisión QA |
+
+## Funcionalidades opcionales no implementadas
+
+| Funcionalidad | Prioridad | Estado | Motivo |
+|---|---|---|---|
+| Tubo de cartas (`Carta`) | P2 | **No implementada** | Opcional "solo si queda tiempo" en el prompt y sin criterio de aceptación asociado (D-044). |
+
+## Criterios de aceptación globales
+
+| CA | Evidencia |
+|---|---|
+| CA-01 | `test_tableros` (gestión aprobada sube una sola vez en ficha, semáforo y resumen) |
+| CA-02 | `test_validacion` (rechazada conserva observación y no suma) |
+| CA-03 | `test_tubo` + `test_control.AlertasTests` (vencido destacado, historial y alerta) |
+| CA-04 | `test_social.CasoGestionesTests.test_ca04_caso_con_tres_gestiones_suma_sin_doble_conteo` |
+| CA-05 | `test_calculos` (cambiar fecha o avance recalcula esperado y semáforo) |
+| CA-06 | `test_tableros` (totales del resumen = suma del detalle) |
+| CA-07 | `test_seguridad.AccesoHorizontalTests`, `test_social`, `test_control` |
+| CA-08 | `test_validacion` (concurrencia: versión desactualizada da advertencia, no sobrescribe) |
+| CA-09 | `test_control.AuditoriaTests`, `test_periodos` |
+| CA-10 | `test_periodos` (cerrado inmutable; reabrir solo ADMINISTRADOR, auditado) |

@@ -96,13 +96,23 @@ class Tarea(models.Model):
         return self.titulo
 
 
+def ruta_evidencia_tarea(instance, filename):
+    """Nombre seguro y aleatorio: nunca se conserva el nombre original del archivo subido."""
+    import secrets
+
+    extension = filename.rsplit(".", 1)[-1].lower() if "." in filename else "jpg"
+    if extension not in {"jpg", "jpeg", "png", "webp", "gif"}:
+        extension = "jpg"
+    return f"evidencias/{timezone.localdate():%Y/%m}/{secrets.token_hex(12)}.{extension}"
+
+
 class Evidencia(models.Model):
     class Tipo(models.TextChoices):
         EJECUCION = "ejecucion", "Evidencia de ejecución"
         VERIFICACION = "verificacion", "Verificación del delegado"
 
     tarea = models.ForeignKey(Tarea, on_delete=models.CASCADE, related_name="evidencias")
-    imagen = models.ImageField(upload_to="evidencias/%Y/%m/")
+    imagen = models.ImageField(upload_to=ruta_evidencia_tarea)
     descripcion = models.CharField(max_length=200, blank=True)
     tipo = models.CharField(max_length=15, choices=Tipo.choices, default=Tipo.EJECUCION)
     subida_por = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)

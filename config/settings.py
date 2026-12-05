@@ -180,3 +180,10 @@ if os.environ.get("AWS_STORAGE_BUCKET_NAME"):
             "BACKEND": "whitenoise.storage.CompressedManifestStaticFilesStorage",
         },
     }
+
+
+# Limitación de intentos de inicio de sesión (por usuario + IP y por IP), en la caché de Django.
+# En producción con varios workers de Gunicorn conviene una caché compartida (ver README · Limitaciones).
+LOGIN_MAX_INTENTOS = int(os.environ.get("SGR_LOGIN_MAX_INTENTOS", "5"))
+LOGIN_MAX_INTENTOS_IP = int(os.environ.get("SGR_LOGIN_MAX_INTENTOS_IP", "20"))
+LOGIN_BLOQUEO_SEGUNDOS = int(os.environ.get("SGR_LOGIN_BLOQUEO_SEGUNDOS", "900"))

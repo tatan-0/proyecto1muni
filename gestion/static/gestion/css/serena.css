@@ -162,3 +162,16 @@
 .ls-barra { position: relative; height: .6rem; border-radius: 999px; background: var(--ls-arena); overflow: hidden; min-width: 6rem; }
 .ls-barra > span { position: absolute; inset: 0 auto 0 0; background: var(--ls-mar); border-radius: 999px; }
 .ls-barra > i { position: absolute; top: -2px; bottom: -2px; width: 2px; background: var(--ls-burdeos); }
+
+/* Respaldo de utilidades usadas en plantillas de la Etapa 3 que aún no están en styles.css
+   (este equipo no tenía Node para ejecutar `npm run build:css`). Son idénticas a las de
+   Tailwind/daisyUI; al recompilar el CSS quedan redundantes y se pueden quitar. */
+.self-end { align-self: flex-end; }
+.whitespace-pre-wrap { white-space: pre-wrap; }
+.space-y-2 > :not(:last-child) { margin-bottom: .5rem; }
+.py-6 { padding-top: 1.5rem; padding-bottom: 1.5rem; }
+.form-control { display: flex; flex-direction: column; }
+.btn.btn-xs { height: 1.5rem; min-height: 1.5rem; padding-inline: .5rem; font-size: .75rem; }
+@media (min-width: 64rem) {
+    .lg\:grid-cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

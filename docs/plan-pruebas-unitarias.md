@@ -20,7 +20,7 @@
 | MOD-02 `test_indicator_rejects_invalid_weight_and_target` | Validar ponderador y meta trimestral. | Existe un cargo. | Ponderador `100.01`; meta `0`. | Validar cada indicador con `full_clean()`. | Ambos indicadores son rechazados. | El campo que incumple recibe `ValidationError`. | Desarrollo; revisión QA del equipo | PASS — 2026-10-19 |
 | MOD-03 `test_indicator_requires_existing_cargo` | Mantener la relación obligatoria con un cargo existente. | Base temporal Django migrada. | Indicador con `cargo_id` inexistente. | Ejecutar `full_clean()`. | El indicador no puede validarse. | Se informa el error de relación. | Desarrollo; revisión QA del equipo | PASS — 2026-10-19 |
 | MOD-04 `test_weight_sum_is_calculated_per_cargo` | Calcular ponderadores activos por cargo. | Existen dos cargos. | Dos indicadores del mismo cargo (uno inactivo) y uno de otro cargo. | Consultar el total para cada cargo. | Se suman únicamente los activos del cargo solicitado. | Los totales coinciden con los ponderadores activos insertados. | Desarrollo; revisión QA del equipo | PASS — 2026-10-19 |
-| MOD-05 `test_demo_data_command_is_idempotent` | Cargar catálogos ficticios sin duplicados ni credenciales. | Base temporal Django migrada, incluidos los siete cargos de referencia del Descriptor 2026. | Ejecutar `load_demo_data` dos veces. | Comparar nombres y cantidades después de ambas ejecuciones. | Quedan seis delegaciones, los siete cargos del descriptor y tres cargos ficticios, seis funcionarios y tres grupos; las cuentas no tienen contraseña utilizable. | La segunda carga no duplica registros y se conservan los seis territorios. | Desarrollo; revisión QA del equipo | PASS — 2026-11-21 |
+| MOD-05 `test_demo_data_command_is_idempotent` | Cargar datos ficticios sin duplicados ni credenciales. | Base temporal Django migrada. | Ejecutar `load_demo_data` dos veces. | Comparar nombres y cantidades después de ambas ejecuciones. | Quedan seis delegaciones y doce funcionarios ficticios; ninguna cuenta cargada tiene contraseña utilizable. | La segunda carga no duplica registros. | Desarrollo; revisión QA del equipo | PASS — 2026-12-05 |
 | MOD-06 `test_descriptor_roles_are_loaded_with_responsibilities` | Cargar cargos y funciones del Descriptor 2026 mediante migración. | Base temporal Django migrada. | Consultar los siete perfiles de cargo. | Validar nombres y responsabilidades no vacías. | Están disponibles los siete cargos descritos y cada uno conserva sus funciones. | El administrador puede asignarlos a funcionarios y mantener sus responsabilidades. | Desarrollo; revisión QA del equipo | PASS — 2026-11-21 |
 | PER-01 `test_anonymous_user_cannot_open_dashboard` | Exigir inicio de sesión al resumen. | Cliente Django anónimo. | Solicitud GET a `/`. | Consultar el resumen. | Respuesta redirige a `/login/`. | El dashboard no responde como contenido público. | Desarrollo; revisión QA del equipo | PASS — 2026-10-19 |
 | PER-02 `test_user_without_sgr_group_has_no_dashboard_access` | Denegar cuentas sin rol SGR. | Usuario autenticado sin grupos SGR. | Solicitud GET al resumen. | Autenticar al usuario y consultar `/`. | Respuesta HTTP 403. | La cuenta no obtiene contenido del sistema. | Desarrollo; revisión QA del equipo | PASS — 2026-10-19 |
@@ -70,3 +70,145 @@ Para la entrega debe añadirse un protocolo funcional con prioridad, requerimien
 
 - python manage.py check: sin errores ni avisos.
 - python manage.py check --deploy con DJANGO_DEBUG=False, DJANGO_SECRET_KEY de prueba y DJANGO_ALLOWED_HOSTS=localhost,127.0.0.1: sin errores; un aviso security.W021 porque SECURE_HSTS_PRELOAD permanece desactivado hasta confirmar dominio propio y HTTPS de producción.
+
+## Casos de la Etapa 3 (fases 1 a 9)
+
+Identificador `CP-<MÓDULO>-NNN`. Módulos: ROL roles y permisos · PER períodos y parámetros · MIG migración de datos · VAL código de evidencia y validación · TUB agenda/tubo · CAL cálculos y semáforo · TAB ficha, tableros y resumen · SOC atención social · CTL auditoría, alertas, comentarios y exportación · DEM dataset demo · SEG seguridad.
+
+Todos se ejecutan con `python manage.py test` sobre la base temporal de Django, con datos ficticios creados en cada prueba. **Criterio de aprobación:** el test termina sin fallas ni errores. El objetivo se toma del docstring del test o de su nombre.
+
+| ID | Prueba | Objetivo | Responsable | Resultado de ejecución |
+|---|---|---|---|---|
+| CP-ROL-001 | `test_permissions.SGRPermissionTests.test_anonymous_user_cannot_open_dashboard` | Anonymous user cannot open dashboard | Desarrollo; revisión QA del equipo | PASS — 2026-12-05 |
+| CP-ROL-002 | `test_permissions.SGRPermissionTests.test_login_view_renders_username_and_password_inputs` | Login view renders username and password inputs | Desarrollo; revisión QA del equipo | PASS — 2026-12-05 |
+| CP-ROL-003 | `test_permissions.SGRPermissionTests.test_user_without_sgr_group_has_no_dashboard_access` | User without sgr group has no dashboard access | Desarrollo; revisión QA del equipo | PASS — 2026-12-05 |
+| CP-ROL-004 | `test_permissions.SGRPermissionTests.test_coordinator_sees_every_delegation_on_dashboard` | D-001: el coordinador tiene vista de todas las delegaciones. | Desarrollo; revisión QA del equipo | PASS — 2026-12-05 |
+| CP-ROL-005 | `test_permissions.SGRPermissionTests.test_admin_sees_all_staff` | Admin sees all staff | Desarrollo; revisión QA del equipo | PASS — 2026-12-05 |
+| CP-ROL-006 | `test_permissions.SGRPermissionTests.test_delegate_cannot_read_other_delegation_staff` | Delegate cannot read other delegation staff | Desarrollo; revisión QA del equipo | PASS — 2026-12-05 |
+| CP-ROL-007 | `test_permissions.SGRPermissionTests.test_dashboard_renders_only_current_delegation_staff` | Dashboard renders only current delegation staff | Desarrollo; revisión QA del equipo | PASS — 2026-12-05 |
+| CP-ROL-008 | `test_permissions.SGRPermissionTests.test_employee_sees_only_own_profile` | Employee sees only own profile | Desarrollo; revisión QA del equipo | PASS — 2026-12-05 |
+| CP-ROL-009 | `test_permissions.RolesVerificadorConsultaTests.test_roles_de_reconoce_verificador_y_consulta` | Roles de reconoce verificador y consulta | Desarrollo; revisión QA del equipo | PASS — 2026-12-05 |
+| CP-ROL-010 | `test_permissions.RolesVerificadorConsultaTests.test_verificador_y_consulta_solo_ven_su_delegacion` | Verificador y consulta solo ven su delegacion | Desarrollo; revisión QA del equipo | PASS — 2026-12-05 |
+| CP-ROL-011 | `test_permissions.RolesVerificadorConsultaTests.test_puede_verificar_incluye_delegado_y_verificador_pero_no_consulta` | Puede verificar incluye delegado y verificador pero no consulta | Desarrollo; revisión QA del equipo | PASS — 2026-12-05 |
+| CP-ROL-012 | `test_permissions.RolesVerificadorConsultaTests.test_consulta_lee_tableros_pero_no_registra_gestiones` | Consulta lee tableros pero no registra gestiones | Desarrollo; revisión QA del equipo | PASS — 2026-12-05 |
+| CP-ROL-013 | `test_permissions.RolesVerificadorConsultaTests.test_formulario_de_usuario_exige_sector_para_verificador` | Formulario de usuario exige sector para verificador | Desarrollo; revisión QA del equipo | PASS — 2026-12-05 |
+| CP-ROL-014 | `test_permissions.CrearUsuariosDemoTests.test_crea_una_cuenta_por_rol_con_delegacion` | Crea una cuenta por rol con delegacion | Desarrollo; revisión QA del equipo | PASS — 2026-12-05 |
+| CP-PER-001 | `test_periodos.PeriodoModeloTests.test_termino_anterior_al_inicio_es_error_de_validacion` | Termino anterior al inicio es error de validacion | Desarrollo; revisión QA del equipo | PASS — 2026-12-05 |
+| CP-PER-002 | `test_periodos.PeriodoModeloTests.test_periodos_no_se_cruzan` | Periodos no se cruzan | Desarrollo; revisión QA del equipo | PASS — 2026-12-05 |
+| CP-PER-003 | `test_periodos.PeriodoModeloTests.test_dias_computables_son_dias_habiles` | Dias computables son dias habiles | Desarrollo; revisión QA del equipo | PASS — 2026-12-05 |
+| CP-PER-004 | `test_periodos.PeriodoModeloTests.test_parametros_tienen_valores_iniciales` | Parametros tienen valores iniciales | Desarrollo; revisión QA del equipo | PASS — 2026-12-05 |
+| CP-PER-005 | `test_periodos.PeriodoModeloTests.test_crear_copia_indicadores_activos_y_cambios_de_catalogo_no_alteran_el_periodo` | Crear copia indicadores activos y cambios de catalogo no alteran el periodo | Desarrollo; revisión QA del equipo | PASS — 2026-12-05 |
+| CP-PER-006 | `test_periodos.PonderacionTests.test_rn001_suma_distinta_de_100_requiere_excepcion_con_motivo` | Rn001 suma distinta de 100 requiere excepcion con motivo | Desarrollo; revisión QA del equipo | PASS — 2026-12-05 |
+| CP-PER-007 | `test_periodos.CierreReaperturaTests.test_cierre_guarda_snapshot_y_auditoria` | Cierre guarda snapshot y auditoria | Desarrollo; revisión QA del equipo | PASS — 2026-12-05 |
+| CP-PER-008 | `test_periodos.CierreReaperturaTests.test_periodo_cerrado_no_admite_gestiones_ausencias_ni_indicadores` | Periodo cerrado no admite gestiones ausencias ni indicadores | Desarrollo; revisión QA del equipo | PASS — 2026-12-05 |
+| CP-PER-009 | `test_periodos.CierreReaperturaTests.test_solo_admin_reabre_con_motivo_y_queda_auditado` | Solo admin reabre con motivo y queda auditado | Desarrollo; revisión QA del equipo | PASS — 2026-12-05 |
+| CP-PER-010 | `test_periodos.CierreReaperturaTests.test_maximo_diario_sale_del_periodo` | Maximo diario sale del periodo | Desarrollo; revisión QA del equipo | PASS — 2026-12-05 |
+| CP-PER-011 | `test_periodos.PeriodoVistasTests.test_funcionario_no_accede_a_periodos` | Funcionario no accede a periodos | Desarrollo; revisión QA del equipo | PASS — 2026-12-05 |
+| CP-PER-012 | `test_periodos.PeriodoVistasTests.test_coordinador_crea_y_cierra_pero_no_reabre` | Coordinador crea y cierra pero no reabre | Desarrollo; revisión QA del equipo | PASS — 2026-12-05 |
+| CP-PER-013 | `test_periodos.PeriodoVistasTests.test_formulario_rechaza_termino_antes_de_inicio` | Formulario rechaza termino antes de inicio | Desarrollo; revisión QA del equipo | PASS — 2026-12-05 |
+| CP-PER-014 | `test_periodos.AuditoriaInmutableTests.test_registro_de_auditoria_no_se_modifica_ni_se_borra` | Registro de auditoria no se modifica ni se borra | Desarrollo; revisión QA del equipo | PASS — 2026-12-05 |
+| CP-MIG-001 | `test_migracion_periodos.MigracionMetasAPeriodoTests.test_crea_periodos_trimestrales_y_enlaza_metas` | Crea periodos trimestrales y enlaza metas | Desarrollo; revisión QA del equipo | PASS — 2026-12-05 |
+| CP-VAL-001 | `test_validacion.ValidacionTests.test_codigo_con_prefijo_mes_dia_y_correlativo_unico` | Codigo con prefijo mes dia y correlativo unico | Desarrollo; revisión QA del equipo | PASS — 2026-12-05 |
+| CP-VAL-002 | `test_validacion.ValidacionTests.test_codigo_es_inmutable_y_sin_prefijo_usa_ges` | Codigo es inmutable y sin prefijo usa ges | Desarrollo; revisión QA del equipo | PASS — 2026-12-05 |
+| CP-VAL-003 | `test_validacion.ValidacionTests.test_foto_se_guarda_con_nombre_seguro_y_valida_tipo` | Foto se guarda con nombre seguro y valida tipo | Desarrollo; revisión QA del equipo | PASS — 2026-12-05 |
+| CP-VAL-004 | `test_validacion.ValidacionTests.test_solo_aprobada_suma_y_rechazada_conserva_observacion_hasta_corregir` | Solo aprobada suma y rechazada conserva observacion hasta corregir | Desarrollo; revisión QA del equipo | PASS — 2026-12-05 |
+| CP-VAL-005 | `test_validacion.ValidacionTests.test_aprobada_es_inmutable` | Aprobada es inmutable | Desarrollo; revisión QA del equipo | PASS — 2026-12-05 |
+| CP-VAL-006 | `test_validacion.ValidacionTests.test_edicion_concurrente_avisa_y_no_sobrescribe` | Edicion concurrente avisa y no sobrescribe | Desarrollo; revisión QA del equipo | PASS — 2026-12-05 |
+| CP-VAL-007 | `test_validacion.ValidacionTests.test_bandeja_respeta_delegacion_y_no_permite_validar_otra` | Bandeja respeta delegacion y no permite validar otra | Desarrollo; revisión QA del equipo | PASS — 2026-12-05 |
+| CP-VAL-008 | `test_validacion.ValidacionTests.test_nadie_valida_su_propia_gestion` | Nadie valida su propia gestion | Desarrollo; revisión QA del equipo | PASS — 2026-12-05 |
+| CP-VAL-009 | `test_validacion.ValidacionTests.test_consulta_y_funcionario_no_acceden_a_la_bandeja` | Consulta y funcionario no acceden a la bandeja | Desarrollo; revisión QA del equipo | PASS — 2026-12-05 |
+| CP-VAL-010 | `test_validacion.ValidacionTests.test_busqueda_por_codigo_respeta_permisos` | Busqueda por codigo respeta permisos | Desarrollo; revisión QA del equipo | PASS — 2026-12-05 |
+| CP-VAL-011 | `test_validacion.ValidacionTests.test_no_se_valida_en_periodo_cerrado` | No se valida en periodo cerrado | Desarrollo; revisión QA del equipo | PASS — 2026-12-05 |
+| CP-TUB-001 | `test_tubo.CompromisoReglasTests.test_numero_correlativo_por_delegacion_e_historial_inicial` | Numero correlativo por delegacion e historial inicial | Desarrollo; revisión QA del equipo | PASS — 2026-12-05 |
+| CP-TUB-002 | `test_tubo.CompromisoReglasTests.test_responsable_debe_ser_de_la_delegacion` | Responsable debe ser de la delegacion | Desarrollo; revisión QA del equipo | PASS — 2026-12-05 |
+| CP-TUB-003 | `test_tubo.CompromisoReglasTests.test_transiciones_historial_y_reapertura_solo_delegado` | Transiciones historial y reapertura solo delegado | Desarrollo; revisión QA del equipo | PASS — 2026-12-05 |
+| CP-TUB-004 | `test_tubo.CompromisoReglasTests.test_solo_responsable_o_delegado_editan` | Solo responsable o delegado editan | Desarrollo; revisión QA del equipo | PASS — 2026-12-05 |
+| CP-TUB-005 | `test_tubo.CompromisoReglasTests.test_plazos_vencido_por_vencer_y_fuera_de_plazo` | Plazos vencido por vencer y fuera de plazo | Desarrollo; revisión QA del equipo | PASS — 2026-12-05 |
+| CP-TUB-006 | `test_tubo.CompromisoReglasTests.test_reasignacion_por_delegado_queda_en_historial` | Reasignacion por delegado queda en historial | Desarrollo; revisión QA del equipo | PASS — 2026-12-05 |
+| CP-TUB-007 | `test_tubo.CompromisoReglasTests.test_periodo_cerrado_bloquea_cambios` | Periodo cerrado bloquea cambios | Desarrollo; revisión QA del equipo | PASS — 2026-12-05 |
+| CP-TUB-008 | `test_tubo.ResumenYMedicionTests.test_resumen_coincide_con_el_detalle_filtrado` | Resumen coincide con el detalle filtrado | Desarrollo; revisión QA del equipo | PASS — 2026-12-05 |
+| CP-TUB-009 | `test_tubo.ResumenYMedicionTests.test_item_porcentaje_tubo_usa_umbral_colectivo_como_meta` | Item porcentaje tubo usa umbral colectivo como meta | Desarrollo; revisión QA del equipo | PASS — 2026-12-05 |
+| CP-TUB-010 | `test_tubo.TuboVistasTests.test_funcionario_ve_el_tubo_de_su_delegacion_y_no_el_de_otra` | Funcionario ve el tubo de su delegacion y no el de otra | Desarrollo; revisión QA del equipo | PASS — 2026-12-05 |
+| CP-TUB-011 | `test_tubo.TuboVistasTests.test_vencidos_se_destacan` | Vencidos se destacan | Desarrollo; revisión QA del equipo | PASS — 2026-12-05 |
+| CP-TUB-012 | `test_tubo.TuboVistasTests.test_filtros_por_estado_y_fechas` | Filtros por estado y fechas | Desarrollo; revisión QA del equipo | PASS — 2026-12-05 |
+| CP-TUB-013 | `test_tubo.TuboVistasTests.test_consulta_no_crea_compromisos` | Consulta no crea compromisos | Desarrollo; revisión QA del equipo | PASS — 2026-12-05 |
+| CP-TUB-014 | `test_tubo.TuboVistasTests.test_gestion_con_ingreso_a_tubo_ofrece_crear_y_vincula` | Gestion con ingreso a tubo ofrece crear y vincula | Desarrollo; revisión QA del equipo | PASS — 2026-12-05 |
+| CP-TUB-015 | `test_tubo.TuboVistasTests.test_edicion_concurrente_de_compromiso_avisa` | Edicion concurrente de compromiso avisa | Desarrollo; revisión QA del equipo | PASS — 2026-12-05 |
+| CP-CAL-001 | `test_calculos.FuncionesPurasTests.test_regla7_tope_por_item_120` | Regla7 tope por item 120 | Desarrollo; revisión QA del equipo | PASS — 2026-12-05 |
+| CP-CAL-002 | `test_calculos.FuncionesPurasTests.test_ponderado` | Ponderado | Desarrollo; revisión QA del equipo | PASS — 2026-12-05 |
+| CP-CAL-003 | `test_calculos.FuncionesPurasTests.test_tope_total_150_y_piso_cero_guardando_el_real` | Tope total 150 y piso cero guardando el real | Desarrollo; revisión QA del equipo | PASS — 2026-12-05 |
+| CP-CAL-004 | `test_calculos.FuncionesPurasTests.test_esperado_al_dia_no_supera_100` | Esperado al dia no supera 100 | Desarrollo; revisión QA del equipo | PASS — 2026-12-05 |
+| CP-CAL-005 | `test_calculos.FuncionesPurasTests.test_semaforo_tres_bandas` | Semaforo tres bandas | Desarrollo; revisión QA del equipo | PASS — 2026-12-05 |
+| CP-CAL-006 | `test_calculos.FuncionesPurasTests.test_regla9_meta_ajustada_por_ausencias` | Regla9 meta ajustada por ausencias | Desarrollo; revisión QA del equipo | PASS — 2026-12-05 |
+| CP-CAL-007 | `test_calculos.FuncionesPurasTests.test_caso_territorial_ooc_ilustrativo_con_tope` | Ponderadores y metas reales del cargo (matriz SGR); avances ILUSTRATIVOS (ver D-028). | Desarrollo; revisión QA del equipo | PASS — 2026-12-05 |
+| CP-CAL-008 | `test_calculos.ResultadoFuncionarioTests.test_emergencia_es_cumplimiento_directo` | Emergencia es cumplimiento directo | Desarrollo; revisión QA del equipo | PASS — 2026-12-05 |
+| CP-CAL-009 | `test_calculos.ResultadoFuncionarioTests.test_solo_gestiones_aprobadas_suman` | Solo gestiones aprobadas suman | Desarrollo; revisión QA del equipo | PASS — 2026-12-05 |
+| CP-CAL-010 | `test_calculos.ResultadoFuncionarioTests.test_semaforo_tres_bandas_con_fecha_fija_y_recalculo_al_cambiar_fecha` | Semaforo tres bandas con fecha fija y recalculo al cambiar fecha | Desarrollo; revisión QA del equipo | PASS — 2026-12-05 |
+| CP-CAL-011 | `test_calculos.ResultadoFuncionarioTests.test_ausencias_reducen_meta_y_objetivo_al_dia` | Ausencias reducen meta y objetivo al dia | Desarrollo; revisión QA del equipo | PASS — 2026-12-05 |
+| CP-CAL-012 | `test_calculos.ResultadoFuncionarioTests.test_tope_por_item_y_total` | Tope por item y total | Desarrollo; revisión QA del equipo | PASS — 2026-12-05 |
+| CP-CAL-013 | `test_calculos.FelicitacionesReclamosTests.test_regla8_felicitacion_numero_4_rechazada` | Regla8 felicitacion numero 4 rechazada | Desarrollo; revisión QA del equipo | PASS — 2026-12-05 |
+| CP-CAL-014 | `test_calculos.FelicitacionesReclamosTests.test_regla8_solo_delegado_de_la_delegacion_o_coordinador` | Regla8 solo delegado de la delegacion o coordinador | Desarrollo; revisión QA del equipo | PASS — 2026-12-05 |
+| CP-CAL-015 | `test_calculos.FelicitacionesReclamosTests.test_reclamo_descuenta_segun_cargo_y_exige_mala_atencion` | Reclamo descuenta segun cargo y exige mala atencion | Desarrollo; revisión QA del equipo | PASS — 2026-12-05 |
+| CP-CAL-016 | `test_calculos.FelicitacionesReclamosTests.test_reclamos_dos_periodos_seguidos_alertan_rrhh` | Reclamos dos periodos seguidos alertan rrhh | Desarrollo; revisión QA del equipo | PASS — 2026-12-05 |
+| CP-CAL-017 | `test_calculos.FelicitacionesReclamosTests.test_vista_solo_para_delegado_o_coordinador` | Vista solo para delegado o coordinador | Desarrollo; revisión QA del equipo | PASS — 2026-12-05 |
+| CP-CAL-018 | `test_calculos.SemaforoVistaTests.test_semaforo_muestra_color_y_texto` | Semaforo muestra color y texto | Desarrollo; revisión QA del equipo | PASS — 2026-12-05 |
+| CP-TAB-001 | `test_tableros.TablerosTests.test_ficha_muestra_items_totales_semaforo_y_enlace_al_detalle` | Ficha muestra items totales semaforo y enlace al detalle | Desarrollo; revisión QA del equipo | PASS — 2026-12-05 |
+| CP-TAB-002 | `test_tableros.TablerosTests.test_ficha_permite_ver_periodos_anteriores` | Ficha permite ver periodos anteriores | Desarrollo; revisión QA del equipo | PASS — 2026-12-05 |
+| CP-TAB-003 | `test_tableros.TablerosTests.test_resumen_delegacion_ingresos_promedios_y_colectivo` | Resumen delegacion ingresos promedios y colectivo | Desarrollo; revisión QA del equipo | PASS — 2026-12-05 |
+| CP-TAB-004 | `test_tableros.TablerosTests.test_resumen_de_delegado_no_incluye_otra_delegacion` | Resumen de delegado no incluye otra delegacion | Desarrollo; revisión QA del equipo | PASS — 2026-12-05 |
+| CP-TAB-005 | `test_tableros.TablerosTests.test_vista_por_cargos_solo_coordinacion` | Vista por cargos solo coordinacion | Desarrollo; revisión QA del equipo | PASS — 2026-12-05 |
+| CP-TAB-006 | `test_tableros.TablerosTests.test_rezagados_lista_a_quien_esta_en_rojo` | Rezagados lista a quien esta en rojo | Desarrollo; revisión QA del equipo | PASS — 2026-12-05 |
+| CP-TAB-007 | `test_tableros.TablerosTests.test_dashboard_por_rol` | Dashboard por rol | Desarrollo; revisión QA del equipo | PASS — 2026-12-05 |
+| CP-TAB-008 | `test_tableros.TablerosTests.test_lista_de_gestiones_filtra_y_respeta_ambito` | Lista de gestiones filtra y respeta ambito | Desarrollo; revisión QA del equipo | PASS — 2026-12-05 |
+| CP-TAB-009 | `test_tableros.CA01FlujoCompletoTests.test_flujo_completo` | Flujo completo | Desarrollo; revisión QA del equipo | PASS — 2026-12-05 |
+| CP-SOC-001 | `test_social.CatalogoTests.test_catalogo_sembrado_por_migracion` | Catalogo sembrado por migracion | Desarrollo; revisión QA del equipo | PASS — 2026-12-05 |
+| CP-SOC-002 | `test_social.CatalogoTests.test_mantenedor_solo_admin_y_borrado_logico` | Mantenedor solo admin y borrado logico | Desarrollo; revisión QA del equipo | PASS — 2026-12-05 |
+| CP-SOC-003 | `test_social.CatalogoTests.test_subatencion_debe_corresponder_al_tipo` | Subatencion debe corresponder al tipo | Desarrollo; revisión QA del equipo | PASS — 2026-12-05 |
+| CP-SOC-004 | `test_social.CasoGestionesTests.test_maximo_tres_gestiones_numeradas` | Maximo tres gestiones numeradas | Desarrollo; revisión QA del equipo | PASS — 2026-12-05 |
+| CP-SOC-005 | `test_social.CasoGestionesTests.test_diferencia_de_dias` | Diferencia de dias | Desarrollo; revisión QA del equipo | PASS — 2026-12-05 |
+| CP-SOC-006 | `test_social.CasoGestionesTests.test_ca04_caso_con_tres_gestiones_suma_sin_doble_conteo` | CA-04: el caso no suma por sí mismo; cada gestión vinculada suma una vez tras validarse. | Desarrollo; revisión QA del equipo | PASS — 2026-12-05 |
+| CP-SOC-007 | `test_social.CasoGestionesTests.test_gestion_generada_lleva_datos_del_caso` | Gestion generada lleva datos del caso | Desarrollo; revisión QA del equipo | PASS — 2026-12-05 |
+| CP-SOC-008 | `test_social.CasoGestionesTests.test_item_que_suma_exige_fecha_realizada` | Item que suma exige fecha realizada | Desarrollo; revisión QA del equipo | PASS — 2026-12-05 |
+| CP-SOC-009 | `test_social.CasoGestionesTests.test_registrar_realizacion_posterior_genera_una_sola_gestion` | Registrar realizacion posterior genera una sola gestion | Desarrollo; revisión QA del equipo | PASS — 2026-12-05 |
+| CP-SOC-010 | `test_social.CasoGestionesTests.test_gestion_aprobada_bloquea_edicion` | Gestion aprobada bloquea edicion | Desarrollo; revisión QA del equipo | PASS — 2026-12-05 |
+| CP-SOC-011 | `test_social.CasoGestionesTests.test_periodo_cerrado_bloquea_registro` | Periodo cerrado bloquea registro | Desarrollo; revisión QA del equipo | PASS — 2026-12-05 |
+| CP-SOC-012 | `test_social.PrivacidadYPermisosTests.test_enmascarar` | Enmascarar | Desarrollo; revisión QA del equipo | PASS — 2026-12-05 |
+| CP-SOC-013 | `test_social.PrivacidadYPermisosTests.test_identificador_visible_solo_para_gestor_delegado_y_admin` | Identificador visible solo para gestor delegado y admin | Desarrollo; revisión QA del equipo | PASS — 2026-12-05 |
+| CP-SOC-014 | `test_social.PrivacidadYPermisosTests.test_pantalla_enmascara_para_verificador` | Pantalla enmascara para verificador | Desarrollo; revisión QA del equipo | PASS — 2026-12-05 |
+| CP-SOC-015 | `test_social.PrivacidadYPermisosTests.test_acceso_horizontal_bloqueado` | Acceso horizontal bloqueado | Desarrollo; revisión QA del equipo | PASS — 2026-12-05 |
+| CP-SOC-016 | `test_social.PrivacidadYPermisosTests.test_consulta_y_verificador_no_editan` | Consulta y verificador no editan | Desarrollo; revisión QA del equipo | PASS — 2026-12-05 |
+| CP-SOC-017 | `test_social.PrivacidadYPermisosTests.test_funcionario_no_crea_casos_para_otro` | Funcionario no crea casos para otro | Desarrollo; revisión QA del equipo | PASS — 2026-12-05 |
+| CP-SOC-018 | `test_social.PrivacidadYPermisosTests.test_flujo_web_completo` | Flujo web completo | Desarrollo; revisión QA del equipo | PASS — 2026-12-05 |
+| CP-SOC-019 | `test_social.PrivacidadYPermisosTests.test_caso_con_tubo_redirige_a_compromiso_precargado` | Caso con tubo redirige a compromiso precargado | Desarrollo; revisión QA del equipo | PASS — 2026-12-05 |
+| CP-CTL-001 | `test_control.AuditoriaTests.test_solo_admin_y_coordinador_consultan` | Solo admin y coordinador consultan | Desarrollo; revisión QA del equipo | PASS — 2026-12-05 |
+| CP-CTL-002 | `test_control.AuditoriaTests.test_filtros_por_entidad_y_usuario` | Filtros por entidad y usuario | Desarrollo; revisión QA del equipo | PASS — 2026-12-05 |
+| CP-CTL-003 | `test_control.AuditoriaTests.test_registro_no_se_modifica_ni_borra` | Registro no se modifica ni borra | Desarrollo; revisión QA del equipo | PASS — 2026-12-05 |
+| CP-CTL-004 | `test_control.AuditoriaTests.test_operativo_no_modifica_auditoria_en_admin` | Operativo no modifica auditoria en admin | Desarrollo; revisión QA del equipo | PASS — 2026-12-05 |
+| CP-CTL-005 | `test_control.AuditoriaTests.test_metas_quedan_auditadas` | Metas quedan auditadas | Desarrollo; revisión QA del equipo | PASS — 2026-12-05 |
+| CP-CTL-006 | `test_control.AuditoriaTests.test_cambio_de_clave_auditado_sin_contrasena` | Cambio de clave auditado sin contrasena | Desarrollo; revisión QA del equipo | PASS — 2026-12-05 |
+| CP-CTL-007 | `test_control.AlertasTests.test_marcar_revisada_la_oculta_solo_para_ese_usuario` | Marcar revisada la oculta solo para ese usuario | Desarrollo; revisión QA del equipo | PASS — 2026-12-05 |
+| CP-CTL-008 | `test_control.AlertasTests.test_clave_inexistente_o_ajena_no_se_guarda` | Clave inexistente o ajena no se guarda | Desarrollo; revisión QA del equipo | PASS — 2026-12-05 |
+| CP-CTL-009 | `test_control.AlertasTests.test_consulta_no_marca_y_get_no_permitido` | Consulta no marca y get no permitido | Desarrollo; revisión QA del equipo | PASS — 2026-12-05 |
+| CP-CTL-010 | `test_control.AlertasTests.test_vista_de_alertas_y_csrf` | Vista de alertas y csrf | Desarrollo; revisión QA del equipo | PASS — 2026-12-05 |
+| CP-CTL-011 | `test_control.ComentariosTests.test_comentar_gestion_y_compromiso_visibles` | Comentar gestion y compromiso visibles | Desarrollo; revisión QA del equipo | PASS — 2026-12-05 |
+| CP-CTL-012 | `test_control.ComentariosTests.test_acceso_horizontal_y_solo_lectura` | Acceso horizontal y solo lectura | Desarrollo; revisión QA del equipo | PASS — 2026-12-05 |
+| CP-CTL-013 | `test_control.ComentariosTests.test_comentario_vacio_se_rechaza` | Comentario vacio se rechaza | Desarrollo; revisión QA del equipo | PASS — 2026-12-05 |
+| CP-CTL-014 | `test_control.ExportacionTests.test_gestiones_xlsx_solo_ambito_y_metadatos` | Gestiones xlsx solo ambito y metadatos | Desarrollo; revisión QA del equipo | PASS — 2026-12-05 |
+| CP-CTL-015 | `test_control.ExportacionTests.test_csv_con_filtros_y_sin_inyeccion_de_formulas` | Csv con filtros y sin inyeccion de formulas | Desarrollo; revisión QA del equipo | PASS — 2026-12-05 |
+| CP-CTL-016 | `test_control.ExportacionTests.test_ficha_de_otra_delegacion_404` | Ficha de otra delegacion 404 | Desarrollo; revisión QA del equipo | PASS — 2026-12-05 |
+| CP-CTL-017 | `test_control.ExportacionTests.test_resumen_tubo_y_formato_invalido` | Resumen tubo y formato invalido | Desarrollo; revisión QA del equipo | PASS — 2026-12-05 |
+| CP-CTL-018 | `test_control.ExportacionTests.test_casos_exportan_identificador_enmascarado` | Casos exportan identificador enmascarado | Desarrollo; revisión QA del equipo | PASS — 2026-12-05 |
+| CP-CTL-019 | `test_control.ExportacionTests.test_anonimo_redirigido` | Anonimo redirigido | Desarrollo; revisión QA del equipo | PASS — 2026-12-05 |
+| CP-DEM-001 | `test_demo.DemoDataTests.test_idempotente_y_matriz_real` | Idempotente y matriz real | Desarrollo; revisión QA del equipo | PASS — 2026-12-05 |
+| CP-DEM-002 | `test_demo.DemoDataTests.test_periodos_y_estados` | Periodos y estados | Desarrollo; revisión QA del equipo | PASS — 2026-12-05 |
+| CP-DEM-003 | `test_demo.DemoDataTests.test_calculo_verificable_territorial_demo` | Valor documentado en docs/reglas-negocio.md (ejemplo con el dataset demo). | Desarrollo; revisión QA del equipo | PASS — 2026-12-05 |
+| CP-SEG-001 | `test_seguridad.LimiteLoginTests.test_bloquea_tras_intentos_fallidos_incluso_con_clave_correcta` | Bloquea tras intentos fallidos incluso con clave correcta | Desarrollo; revisión QA del equipo | PASS — 2026-12-05 |
+| CP-SEG-002 | `test_seguridad.LimiteLoginTests.test_login_correcto_reinicia_el_contador` | Login correcto reinicia el contador | Desarrollo; revisión QA del equipo | PASS — 2026-12-05 |
+| CP-SEG-003 | `test_seguridad.LimiteLoginTests.test_limite_por_ip_frente_a_rociado_de_usuarios` | Limite por ip frente a rociado de usuarios | Desarrollo; revisión QA del equipo | PASS — 2026-12-05 |
+| CP-SEG-004 | `test_seguridad.AccesoHorizontalTests.test_no_ve_registros_de_otra_delegacion` | No ve registros de otra delegacion | Desarrollo; revisión QA del equipo | PASS — 2026-12-05 |
+| CP-SEG-005 | `test_seguridad.AccesoHorizontalTests.test_no_modifica_registros_de_otra_delegacion` | No modifica registros de otra delegacion | Desarrollo; revisión QA del equipo | PASS — 2026-12-05 |
+| CP-SEG-006 | `test_seguridad.AccesoHorizontalTests.test_listados_no_filtran_datos_ajenos` | Listados no filtran datos ajenos | Desarrollo; revisión QA del equipo | PASS — 2026-12-05 |
+| CP-SEG-007 | `test_seguridad.AccionesSoloPostTests.test_get_en_acciones_responde_405` | Get en acciones responde 405 | Desarrollo; revisión QA del equipo | PASS — 2026-12-05 |
+| CP-SEG-008 | `test_seguridad.ErroresYArchivosTests.test_404_sin_trazas_tecnicas` | 404 sin trazas tecnicas | Desarrollo; revisión QA del equipo | PASS — 2026-12-05 |
+| CP-SEG-009 | `test_seguridad.ErroresYArchivosTests.test_nombres_de_archivo_no_conservan_el_original` | Nombres de archivo no conservan el original | Desarrollo; revisión QA del equipo | PASS — 2026-12-05 |
+| CP-SEG-010 | `test_seguridad.ErroresYArchivosTests.test_rutas_nuevas_exigen_sesion` | Rutas nuevas exigen sesion | Desarrollo; revisión QA del equipo | PASS — 2026-12-05 |

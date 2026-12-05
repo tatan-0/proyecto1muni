@@ -30,6 +30,12 @@ if (Test-Path -LiteralPath $excelOrganizaciones) {
     Invoke-SgrPython -PythonArguments @("manage.py", "importar_organizaciones", $excelOrganizaciones)
 }
 
+if ($env:SGR_DEMO_PASSWORD) {
+    # Una cuenta por rol (admin_sgr, coord_sgr, delegado_sgr, verificador_sgr, prof_sgr, consulta_sgr).
+    Invoke-SgrPython -PythonArguments @("manage.py", "crear_usuarios_demo")
+    Write-Host "Cuentas demo por rol listas (contraseña: la de SGR_DEMO_PASSWORD)."
+}
+
 $hasAdmin = & $pythonPath manage.py shell -c "from django.contrib.auth import get_user_model; print(get_user_model().objects.filter(is_superuser=True).exists())"
 if ($LASTEXITCODE -ne 0) { throw "No se pudo comprobar la cuenta administradora." }
 if (($hasAdmin | Out-String).Trim() -notmatch "True$") {
