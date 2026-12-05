@@ -228,7 +228,8 @@ class TareaForm(SGRModelForm):
     class Meta:
         model = Tarea
         fields = ("titulo", "descripcion", "sector", "ubicacion", "prioridad",
-                  "fecha_limite", "profesional", "delegado", "indicador")
+                  "fecha_limite", "profesional", "delegado", "responsable_nombre",
+                  "responsable_telefono", "responsable_correo", "indicador")
         widgets = {
             "fecha_limite": forms.DateInput(attrs={"type": "date"}),
             "descripcion": forms.Textarea(attrs={"rows": 4}),
@@ -260,6 +261,15 @@ class TareaForm(SGRModelForm):
         self.fields["indicador"].queryset = Indicador.objects.filter(activo=True)
         self.fields["indicador"].required = False
         self.fields["indicador"].label = "Indicador al que aporta (opcional)"
+        self.fields["responsable_nombre"].required = True
+        self.fields["responsable_telefono"].required = True
+        self.fields["responsable_correo"].label = "Correo del responsable (opcional)"
+        self.fields["responsable_nombre"].widget.attrs.update(
+            {"autocomplete": "off", "placeholder": "Nombre y apellido"}
+        )
+        self.fields["responsable_telefono"].widget.attrs.update(
+            {"inputmode": "tel", "placeholder": "+56 9 1234 5678"}
+        )
 
     def clean(self):
         data = super().clean()

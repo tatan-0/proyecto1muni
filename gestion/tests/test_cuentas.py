@@ -70,6 +70,21 @@ class RolesUsuariosTests(TestCase):
 
         self.assertEqual(form.fields["profesional"].label, "Funcionario")
 
+    def test_formulario_tarea_incluye_datos_del_responsable(self):
+        form = TareaForm()
+
+        self.assertIn("responsable_nombre", form.fields)
+        self.assertIn("responsable_telefono", form.fields)
+        self.assertIn("responsable_correo", form.fields)
+        self.assertTrue(form.fields["responsable_nombre"].required)
+        self.assertTrue(form.fields["responsable_telefono"].required)
+        self.assertFalse(form.fields["responsable_correo"].required)
+        self.assertEqual(form.fields["responsable_correo"].label, "Correo del responsable (opcional)")
+        self.assertEqual(form.fields["responsable_nombre"].widget.attrs["autocomplete"], "off")
+        self.assertEqual(form.fields["responsable_nombre"].widget.attrs["placeholder"], "Nombre y apellido")
+        self.assertEqual(form.fields["responsable_telefono"].widget.attrs["inputmode"], "tel")
+        self.assertEqual(form.fields["responsable_telefono"].widget.attrs["placeholder"], "+56 9 1234 5678")
+
     def test_profesional_muestra_etiqueta_funcionario_y_exige_sector(self):
         form = UsuarioCrearForm(data={
             "username": "nuevo",

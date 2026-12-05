@@ -62,6 +62,9 @@ class Tarea(models.Model):
     )
     validada_en = models.DateTimeField(null=True, blank=True)
     observaciones_revision = models.TextField(blank=True)
+    responsable_nombre = models.CharField("Nombre del responsable a cumplir la petición", max_length=160, blank=True)
+    responsable_telefono = models.CharField("Teléfono del responsable", max_length=40, blank=True)
+    responsable_correo = models.EmailField("Correo del responsable", blank=True)
 
     class Meta:
         ordering = ["fecha_limite", "-creada_en"]
