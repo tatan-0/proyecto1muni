@@ -187,6 +187,26 @@ class CargoSinMatrizTests(ControlBase):
         self.assertContains(r, "ls-semaforo--SIN_MATRIZ")
 
 
+class MenuRegistrarGestionTests(ControlBase):
+    """D-054: "Registrar gestión" solo aparece a quien tiene perfil de funcionario activo."""
+
+    def test_menu_segun_perfil(self):
+        url = reverse("gestion:registrar_gestion")
+        for u, ve in ((self.ana, True), (self.admin, False), (self.coord, False), (self.delegado, False),
+                      (self.consulta, False)):
+            self.client.force_login(u)
+            r = self.client.get(reverse("gestion:dashboard"))
+            self.assertEqual(f'href="{url}"' in r.content.decode(), ve, u.username)
+
+    def test_funcionario_inactivo_no_lo_ve(self):
+        perfil = self.ana.perfil_sgr
+        perfil.activo = False
+        perfil.save()
+        self.client.force_login(self.ana)
+        r = self.client.get(reverse("gestion:dashboard"))
+        self.assertNotContains(r, f'href="{reverse("gestion:registrar_gestion")}"')
+
+
 class ComentariosTests(ControlBase):
     def test_comentar_gestion_y_compromiso_visibles(self):
         g = self.gestion(self.ana)

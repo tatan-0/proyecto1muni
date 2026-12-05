@@ -13,7 +13,7 @@
         <div class="flex flex-wrap items-center gap-6">
             {% include "gestion/_semaforo.html" with r=mi_resultado %}
             <p><span class="text-3xl font-extrabold tabular-nums">{{ mi_resultado.total|floatformat:1 }} %</span> <span class="text-sm text-base-content/70">de avance · objetivo al día {{ mi_resultado.esperado|floatformat:1 }} %</span></p>
-            <a class="btn btn-primary btn-sm" href="{% url 'gestion:registrar_gestion' %}">Registrar gestión</a>
+            {% if sgr_registra_gestiones %}<a class="btn btn-primary" href="{% url 'gestion:registrar_gestion' %}">+ Registrar gestión</a>{% endif %}
             <a class="btn btn-ghost btn-sm" href="{% url 'gestion:ficha' %}">Ver mi ficha</a>
         </div>
     </section>

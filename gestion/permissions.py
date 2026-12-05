@@ -74,6 +74,15 @@ def es_solo_lectura(user):
     return "consulta" in roles and not roles - {"consulta"}
 
 
+def puede_registrar_gestiones(user):
+    """Registra gestiones quien tiene un perfil de funcionario activo y no es solo de lectura (D-054)."""
+    if not user.is_authenticated or es_solo_lectura(user):
+        return False
+    from gestion.models import Funcionario
+
+    return Funcionario.objects.filter(usuario=user, activo=True).exists()
+
+
 def sector_id_de_usuario(user):
     """Obtiene el sector tanto del perfil de profesional como de la ficha SGR antigua."""
     try:
