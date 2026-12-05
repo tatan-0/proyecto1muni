@@ -151,3 +151,48 @@ def revisar_tarea(tarea, usuario, accion, observaciones=""):
         mensaje += " Se registró su gestión aprobada en el indicador."
     return mensaje
 
+
+
+def filtrar(qs, params):
+    """RF-032: delegación, funcionario, cargo, período, ítem, estado y rango de fechas.
+
+    Devuelve (queryset, filtros aplicados legibles). El queryset de entrada ya viene acotado al ámbito.
+    """
+    from django.utils.dateparse import parse_date
+
+    from gestion.models import Cargo, Delegacion, Funcionario, Indicador, PeriodoMedicion
+
+    def entero(nombre):
+        try:
+            return int(params.get(nombre))
+        except (TypeError, ValueError):
+            return None
+
+    aplicados = {}
+    if (valor := entero("delegacion")):
+        qs = qs.filter(funcionario__delegacion_id=valor)
+        aplicados["Delegación"] = Delegacion.objects.filter(pk=valor).first()
+    if (valor := entero("funcionario")):
+        qs = qs.filter(funcionario_id=valor)
+        aplicados["Funcionario"] = Funcionario.objects.filter(pk=valor).first()
+    if (valor := entero("cargo")):
+        qs = qs.filter(funcionario__cargo_id=valor)
+        aplicados["Cargo"] = Cargo.objects.filter(pk=valor).first()
+    if (valor := entero("periodo")):
+        periodo = PeriodoMedicion.objects.filter(pk=valor).first()
+        if periodo:
+            qs = qs.filter(fecha__gte=periodo.fecha_inicio, fecha__lte=periodo.fecha_termino)
+            aplicados["Período"] = periodo
+    if (valor := entero("indicador")):
+        qs = qs.filter(indicador_id=valor)
+        aplicados["Ítem"] = Indicador.objects.filter(pk=valor).first()
+    if (valor := params.get("estado")) in Gestion.EstadoValidacion.values:
+        qs = qs.filter(estado_validacion=valor)
+        aplicados["Estado"] = Gestion.EstadoValidacion(valor).label
+    if (valor := parse_date(params.get("desde") or "")):
+        qs = qs.filter(fecha__gte=valor)
+        aplicados["Desde"] = valor
+    if (valor := parse_date(params.get("hasta") or "")):
+        qs = qs.filter(fecha__lte=valor)
+        aplicados["Hasta"] = valor
+    return qs, aplicados

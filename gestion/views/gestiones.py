@@ -112,3 +112,27 @@ def buscar_gestion(request):
             return redirect("gestion:gestion_detalle", pk=gestion.pk)
         messages.warning(request, f"No se encontró una gestión con el código {codigo} dentro de tu ámbito.")
     return render(request, "gestion/buscar_gestion.html", {"codigo": codigo})
+
+
+@login_required
+@require_GET
+def gestiones_lista(request):
+    from gestion.models import Cargo, Delegacion, Indicador, PeriodoMedicion
+    from gestion.permissions import funcionarios_visibles
+
+    visibles = servicio.gestiones_visibles(request.user)
+    gestiones, aplicados = servicio.filtrar(visibles, request.GET)
+    equipo = funcionarios_visibles(request.user)
+    return render(request, "gestion/gestiones_lista.html", {
+        "gestiones": gestiones[:500],
+        "total": gestiones.count(),
+        "aplicados": aplicados,
+        "f": request.GET,
+        "filtros": request.GET.urlencode(),
+        "funcionarios": equipo.order_by("nombre"),
+        "delegaciones": Delegacion.objects.filter(pk__in=equipo.values("delegacion_id")),
+        "cargos": Cargo.objects.filter(pk__in=equipo.values("cargo_id")),
+        "indicadores": Indicador.objects.filter(cargo__in=equipo.values("cargo_id")).select_related("cargo"),
+        "periodos": PeriodoMedicion.objects.all(),
+        "estados": Gestion.EstadoValidacion.choices,
+    })

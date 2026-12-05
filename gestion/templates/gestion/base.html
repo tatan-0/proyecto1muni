@@ -47,7 +47,7 @@
         {% if request.user.is_authenticated %}
             <nav class="municipal-nav bg-secondary text-secondary-content shadow-inner" aria-label="Navegación principal">
                 <ul class="menu menu-horizontal w-full flex-nowrap gap-1 overflow-x-auto p-2 text-sm lg:menu-vertical lg:sticky lg:top-0 lg:min-h-[calc(100vh-5rem)] lg:flex-nowrap lg:overflow-visible lg:p-4">
-                    {% if 'admin' in sgr_roles or 'delegado' in sgr_roles or 'verificador' in sgr_roles or 'consulta' in sgr_roles or 'profesional' in sgr_roles %}
+                    {% if 'admin' in sgr_roles or 'coordinador' in sgr_roles or 'delegado' in sgr_roles or 'verificador' in sgr_roles or 'consulta' in sgr_roles or 'profesional' in sgr_roles %}
                     <li class="sgr-grupo">
                         <details open data-grupo="modulos">
                             <summary class="font-semibold text-secondary-content/80">Módulos del sistema</summary>
@@ -60,6 +60,9 @@
                             <li><a href="{% url 'gestion:tubo' %}"><svg class="size-5" aria-hidden="true"><use href="#icon-calendar"/></svg>Agenda de compromisos</a></li>
                             <li><a href="{% url 'gestion:semaforo' %}"><svg class="size-5" aria-hidden="true"><use href="#icon-target"/></svg>Metas e indicadores</a></li>
                             <li><a href="{% url 'gestion:resumen' %}"><svg class="size-5" aria-hidden="true"><use href="#icon-map"/></svg>Resumen territorial</a></li>
+                            <li><a href="{% url 'gestion:gestiones_lista' %}"><svg class="size-5" aria-hidden="true"><use href="#icon-overview"/></svg>Gestiones</a></li>
+                            {% if 'admin' in sgr_roles or 'coordinador' in sgr_roles %}<li><a href="{% url 'gestion:resumen_cargos' %}"><svg class="size-5" aria-hidden="true"><use href="#icon-briefcase"/></svg>Vista por cargos</a></li>{% endif %}
+                            {% if 'admin' in sgr_roles or 'coordinador' in sgr_roles or 'delegado' in sgr_roles or 'verificador' in sgr_roles or 'consulta' in sgr_roles %}<li><a href="{% url 'gestion:rezagados' %}"><svg class="size-5" aria-hidden="true"><use href="#icon-target"/></svg>Rezagados</a></li>{% endif %}
                             </ul>
                         </details>
                     </li>

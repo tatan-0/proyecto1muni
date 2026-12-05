@@ -6,6 +6,7 @@ from gestion.views import (
     revisar_tarea, semaforo, subir_evidencia,
 )
 from gestion.views import ajustes as ajustes_views
+from gestion.views.dashboard import resumen_cargos, rezagados
 from gestion.views import gestiones as gestiones_views
 from gestion.views import periodos as periodos_views
 from gestion.views import tubo as tubo_views
@@ -21,6 +22,7 @@ urlpatterns = [
     path("", dashboard, name="dashboard"),
     path("ficha/", ficha, name="ficha"),
     path("gestiones/nueva/", registrar_gestion, name="registrar_gestion"),
+    path("gestiones/", gestiones_views.gestiones_lista, name="gestiones_lista"),
     path("gestiones/buscar/", gestiones_views.buscar_gestion, name="buscar_gestion"),
     path("gestiones/<int:pk>/", gestiones_views.gestion_detalle, name="gestion_detalle"),
     path("gestiones/<int:pk>/corregir/", gestiones_views.gestion_corregir, name="gestion_corregir"),
@@ -35,6 +37,8 @@ urlpatterns = [
     path("semaforo/", semaforo, name="semaforo"),
     path("ajustes/nuevo/", ajustes_views.ajuste_crear, name="ajuste_crear"),
     path("resumen/", resumen, name="resumen"),
+    path("resumen/cargos/", resumen_cargos, name="resumen_cargos"),
+    path("rezagados/", rezagados, name="rezagados"),
     # Tareas y evidencias
     path("tareas/", mis_tareas, name="mis_tareas"),
     path("tareas/nueva/", crear_tarea, name="crear_tarea"),

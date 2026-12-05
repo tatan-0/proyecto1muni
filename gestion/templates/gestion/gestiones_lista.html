@@ -1,0 +1,20 @@
+{% extends "gestion/base.html" %}
+{% block title %}Gestiones · SGR La Serena{% endblock %}
+{% block content %}
+<section aria-labelledby="page-title">
+    {% include "gestion/_banner.html" with titulo="Gestiones registradas" subtitulo="Busca y filtra gestiones de tu ámbito. Los filtros se conservan al volver del detalle." %}
+    {% include "gestion/_filtros_gestiones.html" %}
+    <p class="mb-2 text-sm font-semibold" role="status">{{ total }} gestion{{ total|pluralize:"es" }}{% if total > 500 %} (se muestran 500){% endif %}.</p>
+    <div class="ls-panel" style="overflow-x:auto">
+        <table class="table table-zebra w-full">
+            <caption class="sr-only">Gestiones según los filtros aplicados</caption>
+            <thead><tr><th scope="col">Código</th><th scope="col">Fecha</th><th scope="col">Funcionario</th><th scope="col">Actividad</th><th scope="col">Ítem</th><th scope="col">Validación</th></tr></thead>
+            <tbody>
+            {% for g in gestiones %}
+                <tr><th scope="row"><a class="link" href="{% url 'gestion:gestion_detalle' g.pk %}?volver={{ request.get_full_path|urlencode }}">{{ g.codigo_evidencia }}</a></th><td>{{ g.fecha|date:"d-m-Y" }}</td><td>{{ g.funcionario.nombre }}<span class="block text-xs text-base-content/60">{{ g.funcionario.delegacion.nombre }}</span></td><td>{{ g.titulo }}</td><td>{{ g.indicador.nombre|default:"—" }}</td><td>{% include "gestion/_estado_validacion.html" %}</td></tr>
+            {% empty %}<tr><td colspan="6" class="py-8 text-center text-base-content/70">No hay gestiones para estos filtros.</td></tr>{% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+{% endblock %}
