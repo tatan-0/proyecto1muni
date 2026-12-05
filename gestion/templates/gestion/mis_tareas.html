@@ -11,10 +11,12 @@
         <div class="ls-stat ls-stat--ok"><dt>Cumplidas</dt><dd>{{ cumplidas }}</dd></div>
     </dl>
 
-    {% if "coordinador" in roles or "admin" in roles %}
+    {% if "coordinador" in roles or "admin" in roles or "profesional" in roles %}
         <div class="ls-acciones">
             <a class="btn btn-primary" href="{% url 'gestion:crear_tarea' %}">+ Nueva tarea</a>
-            <a class="btn btn-outline" href="{% url 'gestion:panel_cumplimiento' %}">Panel de cumplimiento</a>
+            {% if "coordinador" in roles or "admin" in roles %}
+                <a class="btn btn-outline" href="{% url 'gestion:panel_cumplimiento' %}">Panel de cumplimiento</a>
+            {% endif %}
         </div>
     {% endif %}
 
@@ -28,7 +30,7 @@
                     </div>
                     <h3><a href="{% url 'gestion:detalle_tarea' t.pk %}">{{ t.titulo }}</a></h3>
  {% if t.ubicacion %}<p class="ls-meta">Lugar: {{ t.ubicacion }}</p>{% endif %}
-                    <p class="ls-meta">Profesional: {{ t.profesional.get_full_name|default:t.profesional.username }}</p>
+                    <p class="ls-meta">Funcionario: {{ t.profesional.get_full_name|default:t.profesional.username }}</p>
                     <div class="ls-task-pie">
                         <span class="ls-meta">Límite {{ t.fecha_limite|date:"d/m/Y" }}</span>
                         <a class="btn btn-sm btn-primary" href="{% url 'gestion:detalle_tarea' t.pk %}">Ver tarea</a>

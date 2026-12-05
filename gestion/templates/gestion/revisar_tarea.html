@@ -6,7 +6,7 @@
 
     <div class="ls-panel">
         <p>{{ tarea.descripcion|linebreaksbr }}</p>
-        <p class="ls-meta" style="margin-top:.5rem">Profesional: {{ tarea.profesional.get_full_name|default:tarea.profesional.username }} · Límite {{ tarea.fecha_limite|date:"d/m/Y" }}</p>
+        <p class="ls-meta" style="margin-top:.5rem">Funcionario: {{ tarea.profesional.get_full_name|default:tarea.profesional.username }} · Límite {{ tarea.fecha_limite|date:"d/m/Y" }}</p>
     </div>
 
     <section class="ls-seccion" aria-labelledby="ev-titulo">
@@ -34,7 +34,7 @@
         </div>
         <div class="ls-form-pie">
             <a class="btn btn-ghost" href="{% url 'gestion:detalle_tarea' tarea.pk %}">Cancelar</a>
-            <button class="btn btn-error btn-outline" name="accion" value="rechazar" type="submit">✖ Devolver al profesional</button>
+            <button class="btn btn-error btn-outline" name="accion" value="rechazar" type="submit">✖ Devolver al funcionario</button>
             <button class="btn btn-outline" name="accion" value="antecedentes" type="submit">Pedir antecedentes</button>
             <button class="btn btn-primary" name="accion" value="aprobar" type="submit">✔ Aprobar</button>
         </div>

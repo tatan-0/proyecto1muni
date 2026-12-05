@@ -30,7 +30,7 @@ def funcionarios_visibles(user):
         return funcionarios.filter(usuario_id=user.pk)
     return funcionarios.none()
 def roles_de(user):
-    """Devuelve un conjunto con los roles del usuario: admin, coordinador, delegado, profesional."""
+    """Devuelve un conjunto con los roles del usuario: admin, coordinador, delegado, funcionario."""
     if not user.is_authenticated:
         return set()
     nombres = set(user.groups.values_list("name", flat=True))

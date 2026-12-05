@@ -252,6 +252,7 @@ class TareaForm(SGRModelForm):
             groups__name="PROFESIONAL",
             is_active=True,
         ).distinct()
+        self.fields["profesional"].label = "Funcionario"
         self.fields["delegado"].queryset = User.objects.filter(
             groups__name="DELEGADO",
             is_active=True,
@@ -266,7 +267,7 @@ class TareaForm(SGRModelForm):
         if sector and prof:
             perfil = getattr(prof, "perfil_sector", None)
             if perfil and perfil.sector_id and perfil.sector_id != sector.pk:
-                self.add_error("profesional", f"Este profesional pertenece a {perfil.sector}. Elige un profesional de {sector}.")
+                self.add_error("profesional", f"Este funcionario pertenece a {perfil.sector}. Elige un funcionario de {sector}.")
         return data
 
 

@@ -22,7 +22,7 @@
             <div><dt>Sector</dt><dd>{{ tarea.sector|default:"—" }}</dd></div>
             <div><dt>Calle o dirección</dt><dd>{{ tarea.ubicacion|default:"—" }}</dd></div>
             <div><dt>Fecha límite</dt><dd>{{ tarea.fecha_limite|date:"d/m/Y" }}</dd></div>
-            <div><dt>Profesional</dt><dd>{{ tarea.profesional.get_full_name|default:tarea.profesional.username }}</dd></div>
+            <div><dt>Funcionario</dt><dd>{{ tarea.profesional.get_full_name|default:tarea.profesional.username }}</dd></div>
             <div><dt>Delegado revisor</dt><dd>{{ tarea.delegado.get_full_name|default:tarea.delegado.username }}</dd></div>
         </dl>
 

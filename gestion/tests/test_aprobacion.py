@@ -12,6 +12,7 @@ from PIL import Image
 
 from gestion.models import Cargo, Evidencia, Indicador, Tarea
 from gestion.periodos import rango_trimestre
+from gestion.views.tareas import tareas_visibles
 
 User = get_user_model()
 MEDIA = tempfile.mkdtemp()
@@ -41,6 +42,38 @@ class AprobacionTests(TestCase):
             creada_por=self.coord, profesional=self.prof, delegado=self.deleg,
             estado="en_revision",
         )
+
+    def test_funcionario_ve_asignadas_y_creadas_por_el_mismo_usuario(self):
+        creada_por_funcionario = Tarea.objects.create(
+            titulo="Creada por funcionario", descripcion="d", fecha_limite="2026-12-31",
+            creada_por=self.prof, profesional=self.prof, delegado=self.deleg,
+        )
+        otra = Tarea.objects.create(
+            titulo="Otra", descripcion="d", fecha_limite="2026-12-31",
+            creada_por=self.coord, profesional=usuario("otro_prof", "PROFESIONAL"),
+            delegado=self.deleg,
+        )
+
+        visibles = tareas_visibles(self.prof)
+
+        self.assertIn(self.tarea, visibles)
+        self.assertIn(creada_por_funcionario, visibles)
+        self.assertNotIn(otra, visibles)
+
+    def test_funcionario_puede_abrir_el_formulario_de_creacion(self):
+        self.client.login(username="prof", password=CLAVE)
+
+        response = self.client.get(reverse("gestion:crear_tarea"))
+
+        self.assertEqual(response.status_code, 200)
+
+    def test_funcionario_ve_boton_nueva_tarea_sin_panel_cumplimiento(self):
+        self.client.login(username="prof", password=CLAVE)
+
+        response = self.client.get(reverse("gestion:mis_tareas"))
+
+        self.assertContains(response, "+ Nueva tarea")
+        self.assertNotContains(response, "Panel de cumplimiento")
 
     def test_mas_antecedentes_exige_observacion(self):
         self.client.login(username="deleg", password=CLAVE)

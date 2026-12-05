@@ -4,6 +4,7 @@ from django.core import mail
 from django.test import TestCase
 from django.urls import reverse
 
+from gestion.forms import TareaForm
 from gestion.forms_usuarios import UsuarioCrearForm
 from gestion.models import PerfilUsuario
 
@@ -63,6 +64,11 @@ class RolesUsuariosTests(TestCase):
     def setUp(self):
         self.admin = User.objects.create_superuser("admin", "admin@example.com", "Clave123!")
         self.client.login(username="admin", password="Clave123!")
+
+    def test_formulario_tarea_identifica_al_campo_como_funcionario(self):
+        form = TareaForm()
+
+        self.assertEqual(form.fields["profesional"].label, "Funcionario")
 
     def test_profesional_muestra_etiqueta_funcionario_y_exige_sector(self):
         form = UsuarioCrearForm(data={

@@ -21,7 +21,7 @@ def tareas_visibles(user):
     if "delegado" in roles:
         condiciones |= Q(delegado=user)
     if "profesional" in roles:
-        condiciones |= Q(profesional=user)
+        condiciones |= Q(profesional=user) | Q(creada_por=user)
     return Tarea.objects.filter(condiciones).distinct()
 
 
@@ -47,7 +47,7 @@ def mis_tareas(request):
 
 @login_required
 def crear_tarea(request):
-    solo_roles(request.user, "coordinador", "admin")
+    solo_roles(request.user, "coordinador", "admin", "profesional")
     form = TareaForm(request.POST or None)
     if request.method == "POST" and form.is_valid():
         tarea = form.save(commit=False)
@@ -110,7 +110,7 @@ def revisar_tarea(request, pk):
         if accion not in ("aprobar", "rechazar", "antecedentes"):
             messages.error(request, "Acción no válida.")
         elif accion != "aprobar" and not observaciones:
-            messages.error(request, "Explica al profesional qué debe corregir o qué antecedentes faltan.")
+            messages.error(request, "Explica al funcionario qué debe corregir o qué antecedentes faltan.")
         else:
             if accion == "aprobar":
                 tarea.estado = Tarea.Estado.APROBADA
@@ -121,11 +121,11 @@ def revisar_tarea(request, pk):
             elif accion == "rechazar":
                 tarea.estado = Tarea.Estado.RECHAZADA
                 tarea.cumplida = False
-                mensaje = "Tarea rechazada y devuelta al profesional."
+                mensaje = "Tarea rechazada y devuelta al funcionario."
             else:
                 tarea.estado = Tarea.Estado.MAS_ANTECEDENTES
                 tarea.cumplida = False
-                mensaje = "Se pidieron más antecedentes al profesional."
+                mensaje = "Se pidieron más antecedentes al funcionario."
             tarea.observaciones_revision = observaciones
             tarea.save()
             messages.success(request, mensaje)

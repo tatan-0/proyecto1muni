@@ -233,7 +233,7 @@ class Servicio(models.Model):
 
 
 class PerfilUsuario(models.Model):
-    """Sector (delegación) al que pertenece una cuenta; sirve para asignar profesionales por sector."""
+    """Sector (delegación) al que pertenece una cuenta; sirve para asignar funcionarios por sector."""
 
     usuario = models.OneToOneField(
         settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="perfil_sector",
