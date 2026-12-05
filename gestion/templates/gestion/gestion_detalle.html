@@ -64,5 +64,6 @@
             {% endfor %}
         </ol>
     </div>
+{% url 'gestion:comentar_gestion' gestion.pk as url_comentar %}{% include "gestion/_comentarios.html" with comentarios=gestion.comentarios.all url_comentar=url_comentar %}
 </section>
 {% endblock %}

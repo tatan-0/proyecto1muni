@@ -1,0 +1,5 @@
+<div class="flex flex-wrap items-center gap-2" role="group" aria-label="Exportar">
+    <span class="text-sm font-semibold">Exportar:</span>
+    <a class="btn btn-outline btn-sm" href="{% url 'gestion:exportar' que %}?{{ filtros }}{% if filtros %}&{% endif %}formato=xlsx">Excel (XLSX)</a>
+    <a class="btn btn-outline btn-sm" href="{% url 'gestion:exportar' que %}?{{ filtros }}{% if filtros %}&{% endif %}formato=csv">CSV</a>
+</div>

@@ -5,7 +5,7 @@ from django.db.models import Max
 from django.urls import reverse
 from django.utils import timezone
 
-from gestion.models import Compromiso, Gestion
+from gestion.models import AlertaRevisada, Compromiso, Gestion
 from gestion.permissions import funcionarios_visibles, puede_verificar, roles_de
 from gestion.services import calculos
 from gestion.services.ajustes import alerta_rrhh
@@ -88,10 +88,21 @@ def alertas_para(user, hoy=None, incluir_revisadas=False):
 
 
 def filtrar_revisadas(user, alertas):
-    """Se reemplaza en la fase 8 por el modelo AlertaRevisada."""
-    try:
-        from gestion.models import AlertaRevisada
-    except ImportError:
-        return alertas
     revisadas = set(AlertaRevisada.objects.filter(usuario=user).values_list("clave", flat=True))
     return [a for a in alertas if a["clave"] not in revisadas]
+
+
+def puede_marcar(user):
+    """Marcan alertas como revisadas los roles de supervisión (no CONSULTA ni el funcionario)."""
+    return bool(roles_de(user) & SUPERVISION)
+
+
+def marcar_revisada(user, clave, hoy=None):
+    """Solo se puede marcar una alerta que hoy existe para ese usuario (evita claves arbitrarias)."""
+    if not puede_marcar(user):
+        return False
+    vigentes = {a["clave"] for a in alertas_para(user, hoy=hoy, incluir_revisadas=True)}
+    if clave not in vigentes:
+        return False
+    AlertaRevisada.objects.get_or_create(usuario=user, clave=clave)
+    return True

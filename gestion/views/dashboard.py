@@ -80,6 +80,7 @@ def dashboard(request):
         "cantidad_indicadores": Indicador.objects.filter(activo=True, cargo__funcionarios__in=visible_staff).distinct().count(),
         "fecha_consulta": timezone.localdate(),
         "alertas": alertas_servicio.alertas_para(user, hoy=timezone.localdate()),
+        "puede_marcar_alertas": alertas_servicio.puede_marcar(user),
     }
     perfil = _profile(user)
     if perfil is not None and "profesional" in roles:

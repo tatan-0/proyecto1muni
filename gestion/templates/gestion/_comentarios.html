@@ -1,0 +1,18 @@
+<section class="ls-panel mt-6" aria-labelledby="comentarios-heading">
+    <h2 id="comentarios-heading" class="ls-h2">Comentarios ({{ comentarios|length }})</h2>
+    <ol class="space-y-3 text-sm">
+    {% for c in comentarios %}
+        <li class="rounded-box border border-base-300 p-3"><p class="text-xs text-base-content/70"><strong>{{ c.autor.get_full_name|default:c.autor.username }}</strong> · {{ c.creado_en|date:"d-m-Y H:i" }}</p><p class="mt-1">{{ c.texto|linebreaksbr }}</p></li>
+    {% empty %}
+        <li class="text-base-content/65">Aún no hay comentarios.</li>
+    {% endfor %}
+    </ol>
+    {% if not sgr_solo_lectura %}
+    <form method="post" action="{{ url_comentar }}" class="mt-4 grid gap-2">
+        {% csrf_token %}
+        <label for="texto-comentario" class="text-sm font-semibold">Nuevo comentario</label>
+        <textarea id="texto-comentario" name="texto" rows="2" maxlength="1000" required class="textarea w-full"></textarea>
+        <div><button class="btn btn-outline btn-sm" type="submit">Comentar</button></div>
+    </form>
+    {% endif %}
+</section>

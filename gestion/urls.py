@@ -9,6 +9,7 @@ from gestion.views import ajustes as ajustes_views
 from gestion.views.dashboard import resumen_cargos, rezagados
 from gestion.views import gestiones as gestiones_views
 from gestion.views import periodos as periodos_views
+from gestion.views import control as control_views
 from gestion.views import social as social_views
 from gestion.views import tubo as tubo_views
 from gestion.views.metas import metas_crear, metas_editar, metas_eliminar, metas_lista
@@ -29,6 +30,12 @@ urlpatterns = [
     path("gestiones/<int:pk>/corregir/", gestiones_views.gestion_corregir, name="gestion_corregir"),
     path("gestiones/<int:pk>/validar/", gestiones_views.validar_gestion, name="validar_gestion"),
     path("validacion/", gestiones_views.bandeja_validacion, name="bandeja_validacion"),
+    path("auditoria/", control_views.auditoria, name="auditoria"),
+    path("alertas/", control_views.alertas, name="alertas"),
+    path("alertas/revisada/", control_views.alerta_revisada, name="alerta_revisada"),
+    path("gestiones/<int:pk>/comentar/", control_views.comentar_gestion, name="comentar_gestion"),
+    path("agenda/<int:pk>/comentar/", control_views.comentar_compromiso, name="comentar_compromiso"),
+    path("exportar/<slug:que>/", control_views.exportar, name="exportar"),
     path("social/", social_views.casos_lista, name="casos"),
     path("social/nuevo/", social_views.caso_crear, name="caso_crear"),
     path("social/<int:pk>/", social_views.caso_detalle, name="caso_detalle"),

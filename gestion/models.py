@@ -1096,3 +1096,49 @@ class GestionCaso(models.Model):
         if self.fecha_programada_visita and self.fecha_realizada:
             return (self.fecha_realizada - self.fecha_programada_visita).days
         return None
+
+
+# --- Alertas revisadas y comentarios (RF-037, RF-038) --------------------------------
+class AlertaRevisada(models.Model):
+    """Una alerta calculada que el usuario marcó como revisada (por usuario, no global)."""
+
+    usuario = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="alertas_revisadas")
+    clave = models.CharField("clave de la alerta", max_length=120)
+    revisada_en = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = "alerta revisada"
+        verbose_name_plural = "alertas revisadas"
+        constraints = [models.UniqueConstraint(fields=["usuario", "clave"], name="uniq_alerta_revisada")]
+
+    def __str__(self):
+        return f"{self.usuario} · {self.clave}"
+
+
+class Comentario(models.Model):
+    """Comentario sobre una gestión o un compromiso. No se edita ni se borra (trazabilidad)."""
+
+    gestion = models.ForeignKey(Gestion, null=True, blank=True, on_delete=models.CASCADE, related_name="comentarios")
+    compromiso = models.ForeignKey(
+        Compromiso, null=True, blank=True, on_delete=models.CASCADE, related_name="comentarios"
+    )
+    autor = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="comentarios_sgr")
+    texto = models.TextField("comentario", max_length=1000)
+    creado_en = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["creado_en", "pk"]
+        verbose_name = "comentario"
+        verbose_name_plural = "comentarios"
+        constraints = [
+            models.CheckConstraint(
+                condition=(
+                    models.Q(gestion__isnull=False, compromiso__isnull=True)
+                    | models.Q(gestion__isnull=True, compromiso__isnull=False)
+                ),
+                name="comentario_un_solo_objeto",
+            )
+        ]
+
+    def __str__(self):
+        return f"Comentario de {self.autor} ({self.creado_en:%d-%m-%Y})"

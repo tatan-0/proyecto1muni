@@ -3,6 +3,7 @@
 {% block content %}
 <section aria-labelledby="page-title">
     {% include "gestion/_banner.html" with titulo="Ficha del funcionario" subtitulo="Ítems, metas, avance, felicitaciones, reclamos y semáforo del período." %}
+    {% if funcionario and periodo %}<div class="mb-4 flex flex-wrap items-center gap-2" role="group" aria-label="Exportar ficha"><span class="text-sm font-semibold">Exportar:</span><a class="btn btn-outline btn-sm" href="{% url 'gestion:exportar' 'ficha' %}?funcionario={{ funcionario.pk }}&periodo={{ periodo.pk }}&formato=xlsx">Excel (XLSX)</a><a class="btn btn-outline btn-sm" href="{% url 'gestion:exportar' 'ficha' %}?funcionario={{ funcionario.pk }}&periodo={{ periodo.pk }}&formato=csv">CSV</a></div>{% endif %}
 
     {% if funcionario %}
         <form method="get" class="ls-panel mb-6 flex flex-wrap items-end gap-3">

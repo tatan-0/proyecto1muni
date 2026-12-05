@@ -3,6 +3,7 @@
 {% block content %}
 <section aria-labelledby="page-title">
     {% include "gestion/_banner.html" with titulo="Agenda de compromisos" subtitulo="Tubo de trabajo colectivo de la delegación: solicitudes, responsables, plazos y avance." %}
+    <div class="mb-4">{% include "gestion/_exportar.html" with que="tubo" filtros=request.GET.urlencode %}</div>
     <div class="ls-acciones">
         {% if puede_crear %}<a class="btn btn-primary" href="{% url 'gestion:compromiso_crear' %}">+ Nuevo compromiso</a>{% endif %}
         <a class="btn btn-outline" href="?situacion=vencidos">Ver vencidos ({{ vencidos }})</a>

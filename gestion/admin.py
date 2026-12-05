@@ -26,7 +26,9 @@ from .models import (
     ResultadoPeriodo,
     Servicio,
     Tarea,
+    AlertaRevisada,
     CasoSocial,
+    Comentario,
     GestionCaso,
     SubAtencion,
     TipoAtencion,
@@ -318,3 +320,17 @@ class CasoSocialAdmin(admin.ModelAdmin):
     list_filter = ("tipo", "requiere_visita", "funcionario__delegacion")
     search_fields = ("usuario_nombre",)
     inlines = [GestionCasoInline]
+
+
+@admin.register(Comentario)
+class ComentarioAdmin(admin.ModelAdmin):
+    list_display = ("creado_en", "autor", "gestion", "compromiso")
+    readonly_fields = ("gestion", "compromiso", "autor", "texto", "creado_en")
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(AlertaRevisada)
+class AlertaRevisadaAdmin(admin.ModelAdmin):
+    list_display = ("usuario", "clave", "revisada_en")

@@ -3,6 +3,7 @@
 {% block content %}
 <section aria-labelledby="page-title">
     {% include "gestion/_banner.html" with titulo="Atención social" subtitulo="Casos sociales y sus gestiones (máximo 3 por caso). El identificador del usuario se muestra enmascarado salvo para el gestor, el delegado y el administrador." %}
+    <div class="mb-4">{% include "gestion/_exportar.html" with que="casos" filtros=request.GET.urlencode %}</div>
     <div class="ls-acciones">
         {% if puede_crear %}<a class="btn btn-primary" href="{% url 'gestion:caso_crear' %}">Registrar caso</a>{% endif %}
     </div>

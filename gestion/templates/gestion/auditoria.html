@@ -1,0 +1,49 @@
+{% extends "gestion/base.html" %}
+{% block title %}Auditoría · SGR La Serena{% endblock %}
+{% block content %}
+<section aria-labelledby="page-title">
+    {% include "gestion/_banner.html" with titulo="Auditoría" subtitulo="Registro inmutable de cambios: quién, qué, cuándo y con qué valores. Solo lectura." %}
+    <form method="get" class="ls-panel ls-filtros mb-6" aria-label="Filtros de auditoría">
+        <div class="form-control gap-1"><label for="a-usuario" class="text-sm font-semibold">Usuario</label>
+            <select id="a-usuario" name="usuario" class="select w-full"><option value="">Todos</option>{% for u in usuarios %}<option value="{{ u.pk }}" {% if f.usuario == u.pk|stringformat:"s" %}selected{% endif %}>{{ u.username }}</option>{% endfor %}</select></div>
+        <div class="form-control gap-1"><label for="a-entidad" class="text-sm font-semibold">Entidad</label>
+            <select id="a-entidad" name="entidad" class="select w-full"><option value="">Todas</option>{% for e in entidades %}<option value="{{ e }}" {% if f.entidad == e %}selected{% endif %}>{{ e }}</option>{% endfor %}</select></div>
+        <div class="form-control gap-1"><label for="a-accion" class="text-sm font-semibold">Acción</label>
+            <select id="a-accion" name="accion" class="select w-full"><option value="">Todas</option>{% for a in acciones %}<option value="{{ a }}" {% if f.accion == a %}selected{% endif %}>{{ a }}</option>{% endfor %}</select></div>
+        <div class="form-control gap-1"><label for="a-id" class="text-sm font-semibold">ID del registro</label><input id="a-id" name="entidad_id" value="{{ f.entidad_id }}" class="input w-full"></div>
+        <div class="form-control gap-1"><label for="a-desde" class="text-sm font-semibold">Desde</label><input id="a-desde" type="date" name="desde" value="{{ f.desde }}" class="input w-full"></div>
+        <div class="form-control gap-1"><label for="a-hasta" class="text-sm font-semibold">Hasta</label><input id="a-hasta" type="date" name="hasta" value="{{ f.hasta }}" class="input w-full"></div>
+        <div class="flex items-end gap-2"><button class="btn btn-neutral" type="submit">Filtrar</button><a class="btn btn-ghost" href="{% url 'gestion:auditoria' %}">Limpiar</a></div>
+    </form>
+    <p class="mb-3 text-sm font-semibold text-base-content/70" role="status">{{ pagina.paginator.count }} registro{{ pagina.paginator.count|pluralize }}.</p>
+    <div class="ls-panel overflow-x-auto">
+        <table class="table table-zebra text-sm">
+            <caption class="sr-only">Registros de auditoría</caption>
+            <thead><tr><th scope="col">Fecha</th><th scope="col">Usuario</th><th scope="col">Acción</th><th scope="col">Entidad</th><th scope="col">Detalle</th><th scope="col">Valor anterior</th><th scope="col">Valor nuevo</th><th scope="col">IP</th></tr></thead>
+            <tbody>
+            {% for r in pagina %}
+                <tr>
+                    <td class="whitespace-nowrap">{{ r.fecha|date:"d-m-Y H:i" }}</td>
+                    <td>{{ r.usuario|default:"sistema" }}</td>
+                    <td>{{ r.accion }}</td>
+                    <td>{{ r.entidad }} {{ r.entidad_id }}</td>
+                    <td>{{ r.detalle|truncatechars:120 }}</td>
+                    <td>{% if r.valor_anterior %}<details><summary class="cursor-pointer">Ver</summary><pre class="whitespace-pre-wrap text-xs">{{ r.valor_anterior|pprint }}</pre></details>{% else %}—{% endif %}</td>
+                    <td>{% if r.valor_nuevo %}<details><summary class="cursor-pointer">Ver</summary><pre class="whitespace-pre-wrap text-xs">{{ r.valor_nuevo|pprint }}</pre></details>{% else %}—{% endif %}</td>
+                    <td>{{ r.ip|default:"—" }}</td>
+                </tr>
+            {% empty %}
+                <tr><td colspan="8" class="py-8 text-center text-base-content/70">No hay registros con esos filtros.</td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% if pagina.has_other_pages %}
+    <nav class="mt-4 flex items-center gap-3" aria-label="Paginación">
+        {% if pagina.has_previous %}<a class="btn btn-ghost btn-sm" href="?{{ params }}&pagina={{ pagina.previous_page_number }}">← Anterior</a>{% endif %}
+        <span class="text-sm">Página {{ pagina.number }} de {{ pagina.paginator.num_pages }}</span>
+        {% if pagina.has_next %}<a class="btn btn-ghost btn-sm" href="?{{ params }}&pagina={{ pagina.next_page_number }}">Siguiente →</a>{% endif %}
+    </nav>
+    {% endif %}
+</section>
+{% endblock %}

@@ -63,5 +63,6 @@
         {% empty %}<li>Sin movimientos.</li>{% endfor %}
         </ol>
     </div>
+{% url 'gestion:comentar_compromiso' c.pk as url_comentar %}{% include "gestion/_comentarios.html" with comentarios=c.comentarios.all url_comentar=url_comentar %}
 </section>
 {% endblock %}

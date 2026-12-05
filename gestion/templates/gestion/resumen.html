@@ -3,6 +3,7 @@
 {% block content %}
 <section aria-labelledby="page-title">
     {% include "gestion/_banner.html" with titulo="Resumen territorial" subtitulo="Resultado de la delegación: avance individual, ingresos y resultado colectivo del equipo." %}
+    <div class="mb-4">{% include "gestion/_exportar.html" with que="resumen" filtros=request.GET.urlencode %}</div>
     <form method="get" class="ls-panel mb-6 flex flex-wrap items-end gap-3">
         {% if delegaciones|length > 1 %}
         <div class="form-control gap-1"><label for="delegacion" class="text-sm font-semibold">Delegación</label>

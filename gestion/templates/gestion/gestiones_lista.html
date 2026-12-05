@@ -3,6 +3,7 @@
 {% block content %}
 <section aria-labelledby="page-title">
     {% include "gestion/_banner.html" with titulo="Gestiones registradas" subtitulo="Busca y filtra gestiones de tu ámbito. Los filtros se conservan al volver del detalle." %}
+    <div class="mb-4">{% include "gestion/_exportar.html" with que="gestiones" filtros=request.GET.urlencode %}</div>
     {% include "gestion/_filtros_gestiones.html" %}
     <p class="mb-2 text-sm font-semibold" role="status">{{ total }} gestion{{ total|pluralize:"es" }}{% if total > 500 %} (se muestran 500){% endif %}.</p>
     <div class="ls-panel" style="overflow-x:auto">
