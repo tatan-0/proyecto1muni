@@ -66,18 +66,16 @@ def usuario_editar(request, pk):
         "first_name": user.first_name, "last_name": user.last_name, "email": user.email,
         # Una cuenta antigua con PROFESIONAL aparece como Funcionario; al guardar queda en FUNCIONARIO.
         "rol": {"PROFESIONAL": "FUNCIONARIO", "": "FUNCIONARIO"}.get(_rol_de(user), _rol_de(user)),
-        "is_active": user.is_active,
         "sector": getattr(getattr(user, "perfil_sector", None), "sector_id", None),
     }
     form = UsuarioEditarForm(request.POST or None, initial=inicial)
     if request.method == "POST" and form.is_valid():
         d = form.cleaned_data
-        if user.pk == request.user.pk and (not d["is_active"] or d["rol"] != "ADMINISTRADOR"):
-            messages.error(request, "No puedes desactivarte ni quitarte el rol de administrador a ti mismo.")
+        if user.pk == request.user.pk and d["rol"] != "ADMINISTRADOR":
+            messages.error(request, "No puedes quitarte el rol de administrador a ti mismo.")
         else:
             antes = _foto_usuario(user)
             user.first_name, user.last_name, user.email = d["first_name"], d["last_name"], d["email"]
-            user.is_active = d["is_active"]
             user.save()
             asignar_rol(user, d["rol"])
             guardar_sector(user, d["sector"])

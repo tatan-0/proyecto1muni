@@ -138,3 +138,12 @@ class RolProfesionalLegadoTests(TestCase):
         })
         grupos = set(self.antiguo.groups.values_list("name", flat=True))
         self.assertEqual(grupos, {"FUNCIONARIO"})
+
+    def test_editar_no_cambia_el_estado_de_la_cuenta(self):
+        """D-053: el formulario ya no tiene "Cuenta activa"; guardar no desactiva la cuenta."""
+        url = reverse("gestion:usuario_editar", args=[self.antiguo.pk])
+        self.assertNotIn("is_active", self.client.get(url).context["form"].fields)
+        self.client.post(url, {"first_name": "Ana", "last_name": "Antigua", "email": "", "rol": "FUNCIONARIO",
+                               "sector": self.sector.pk})
+        self.antiguo.refresh_from_db()
+        self.assertTrue(self.antiguo.is_active)

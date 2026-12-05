@@ -115,7 +115,6 @@ class UsuarioEditarForm(forms.Form):
     email = forms.EmailField(label="Correo (opcional)", required=False)
     rol = forms.ChoiceField(label="Rol", choices=ROLES)
     sector = _campo_sector()
-    is_active = forms.BooleanField(label="Cuenta activa", required=False)
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
