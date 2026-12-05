@@ -60,7 +60,7 @@
                 <li>Cumplimiento por ítem = avance ÷ meta ajustada × 100, con tope de {{ periodo.tope_item_pct }} %. Solo suman gestiones aprobadas.</li>
                 <li>Avance = suma de (ponderador × cumplimiento ÷ 100) + {{ periodo.valor_felicitacion_pct }} por felicitación (máximo {{ periodo.max_felicitaciones }}) − reclamos; se muestra entre 0 y {{ periodo.tope_total_pct }} %.</li>
                 <li>Objetivo al día = días computables transcurridos ÷ días computables del funcionario × 100 (descontando ausencias).</li>
-                <li><span class="ls-semaforo ls-semaforo--VERDE">En meta</span> avance ≥ objetivo · <span class="ls-semaforo ls-semaforo--AMBAR">En riesgo</span> avance ≥ {{ periodo.umbral_ambar_pct }} % del objetivo · <span class="ls-semaforo ls-semaforo--ROJO">Bajo lo esperado</span> menor que eso.</li>
+                <li><span class="ls-semaforo ls-semaforo--VERDE">En meta</span> avance ≥ objetivo · <span class="ls-semaforo ls-semaforo--AMBAR">En riesgo</span> avance ≥ {{ periodo.umbral_ambar_pct }} % del objetivo · <span class="ls-semaforo ls-semaforo--ROJO">Bajo lo esperado</span> menor que eso. · <span class="ls-semaforo ls-semaforo--SIN_MATRIZ">Sin matriz SGR</span> cargo sin indicadores en el período: no se evalúa.</li>
             </ul>
         </details>
     </section>

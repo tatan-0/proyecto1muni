@@ -116,7 +116,8 @@ def filas_funcionario(funcionario, periodo, hoy=None):
 
 # --- Total, meta esperada y semáforo (RN-003 a RN-008) -------------------------------
 VERDE, AMBAR, ROJO = "VERDE", "AMBAR", "ROJO"
-ETIQUETAS_SEMAFORO = {VERDE: "En meta", AMBAR: "En riesgo", ROJO: "Bajo lo esperado"}
+SIN_MATRIZ = "SIN_MATRIZ"  # cargo sin indicadores en el período: no se evalúa (D-050)
+ETIQUETAS_SEMAFORO = {VERDE: "En meta", AMBAR: "En riesgo", ROJO: "Bajo lo esperado", SIN_MATRIZ: "Sin matriz SGR"}
 
 
 def cumplimiento_total(gestion, felicitaciones_pct, reclamos_pct, tope_total_pct):
@@ -172,7 +173,8 @@ def resultado_funcionario(funcionario, periodo, hoy=None):
     transcurridos, totales_disp = dias_al_dia(funcionario, periodo, hoy)
     dias_totales, disponibles = dias_computables(funcionario, periodo)
     esperado = esperado_al_dia(transcurridos, totales_disp)
-    color = semaforo(mostrado, esperado, periodo.umbral_ambar_pct)
+    con_matriz = bool(filas)
+    color = semaforo(mostrado, esperado, periodo.umbral_ambar_pct) if con_matriz else SIN_MATRIZ
     return {
         "funcionario": funcionario,
         "periodo": periodo,
@@ -189,6 +191,7 @@ def resultado_funcionario(funcionario, periodo, hoy=None):
         "dias_disponibles": disponibles,
         "dias_transcurridos": transcurridos,
         "esperado": esperado,
+        "con_matriz": con_matriz,
         "semaforo": color,
         "semaforo_txt": ETIQUETAS_SEMAFORO[color],
     }

@@ -62,6 +62,9 @@ def alertas_para(user, hoy=None, incluir_revisadas=False):
             .annotate(u=Max("creado_en")).values_list("funcionario_id", "u")
         )
         for f in equipo:
+            resultado = calculos.resultado_funcionario(f, periodo, hoy=hoy)
+            if not resultado["con_matriz"]:
+                continue  # cargo sin matriz SGR: no tiene ítems que registrar ni avance que medir (D-050)
             ultimo = ultimos.get(f.pk)
             dias = (hoy - ultimo.date()).days if ultimo else None
             if dias is None or dias > dias_sin:
@@ -70,7 +73,6 @@ def alertas_para(user, hoy=None, incluir_revisadas=False):
                     f"Sin ingresos hace más de {dias_sin} días" + ("" if dias is not None else " (nunca ha registrado)"),
                     f.nombre, ultimo.date() if ultimo else None, f"{reverse('gestion:ficha')}?funcionario={f.pk}",
                 ))
-            resultado = calculos.resultado_funcionario(f, periodo, hoy=hoy)
             if resultado["semaforo"] == calculos.ROJO:
                 alertas.append(_alerta(
                     "avance_bajo", f"{f.pk}:{periodo.pk}",

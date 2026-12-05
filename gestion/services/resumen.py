@@ -46,8 +46,9 @@ def resumen_delegacion(funcionarios, periodo, hoy, compromisos=None):
         r.update(datos_ingreso[f.pk])
         r["alerta_rrhh"] = alerta_rrhh(f, periodo)
         filas.append(r)
+    evaluados = [r for r in filas if r["con_matriz"]]  # sin matriz SGR no entran al promedio (D-050)
     promedio = (
-        calculos.redondear(sum((r["total"] for r in filas), CERO) / len(filas)) if filas else CERO
+        calculos.redondear(sum((r["total"] for r in evaluados), CERO) / len(evaluados)) if evaluados else CERO
     )
     compromisos = compromisos if compromisos is not None else Compromiso.objects.filter(
         responsable__in=funcionarios, periodo=periodo
@@ -58,7 +59,7 @@ def resumen_delegacion(funcionarios, periodo, hoy, compromisos=None):
     return {
         "filas": filas,
         "promedio": promedio,
-        "esperado": filas[0]["esperado"] if filas else CERO,
+        "esperado": evaluados[0]["esperado"] if evaluados else CERO,
         "tubo": total_tubo,
         "pct_tubo": pct_tubo,
         "umbral_colectivo": umbral,
@@ -90,7 +91,7 @@ def vista_por_cargos(funcionarios, periodo, hoy):
                 item["meta"] = calculos.redondear(item["meta"] / item["n"])
                 item["logrado"] = calculos.redondear(item["logrado"] / item["n"])
             item["pct"] = calculos.cumplimiento_item(item["logrado"], item["meta"], 10**6)
-        totales = [r["total"] for r in bloque["funcionarios"]]
+        totales = [r["total"] for r in bloque["funcionarios"] if r["con_matriz"]]
         bloques.append({
             "cargo": bloque["cargo"],
             "funcionarios": bloque["funcionarios"],

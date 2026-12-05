@@ -151,6 +151,42 @@ class AlertasTests(ControlBase):
         self.assertEqual(csrf.post(reverse("gestion:alerta_revisada"), {"clave": self.clave}).status_code, 403)
 
 
+class CargoSinMatrizTests(ControlBase):
+    """D-050: un cargo sin indicadores en el período no genera alertas de avance ni cuenta como rezagado."""
+
+    def setUp(self):
+        super().setUp()
+        sin_matriz = Cargo.objects.create(nombre="Delegado sin matriz", prefijo="DSM")
+        self.delegada = usuario("delegada_sm", "FUNCIONARIO", self.centro, sin_matriz).perfil_sgr
+
+    def test_resultado_sin_matriz_no_tiene_semaforo(self):
+        from gestion.services import calculos
+        r = calculos.resultado_funcionario(self.delegada, self.periodo, hoy=self.hoy)
+        self.assertFalse(r["con_matriz"])
+        self.assertEqual(r["semaforo"], calculos.SIN_MATRIZ)
+        self.assertEqual(r["semaforo_txt"], "Sin matriz SGR")
+
+    def test_no_genera_alertas_de_avance_ni_sin_ingresos(self):
+        claves = [a["clave"] for a in alertas.alertas_para(self.admin)]
+        self.assertNotIn(f"avance_bajo:{self.delegada.pk}:{self.periodo.pk}", claves)
+        self.assertFalse([c for c in claves if c.startswith(f"sin_ingresos:{self.delegada.pk}:")])
+        self.assertIn(f"avance_bajo:{self.ana.perfil_sgr.pk}:{self.periodo.pk}", claves)
+
+    def test_fuera_de_rezagados_promedio_y_conteo(self):
+        from gestion.services import resumen
+        funcionarios = Funcionario.objects.filter(delegacion=self.centro)
+        self.assertNotIn(self.delegada, [r["funcionario"] for r in resumen.rezagados(funcionarios, self.periodo, self.hoy, True)])
+        datos = resumen.resumen_delegacion(funcionarios, self.periodo, self.hoy)
+        self.assertEqual(sum(datos["semaforos"].values()), 1)
+        solo_ana = resumen.resumen_delegacion(funcionarios.exclude(pk=self.delegada.pk), self.periodo, self.hoy)
+        self.assertEqual(datos["promedio"], solo_ana["promedio"])
+
+    def test_ficha_muestra_sin_matriz(self):
+        self.client.force_login(self.admin)
+        r = self.client.get(reverse("gestion:ficha"), {"funcionario": self.delegada.pk, "periodo": self.periodo.pk})
+        self.assertContains(r, "ls-semaforo--SIN_MATRIZ")
+
+
 class ComentariosTests(ControlBase):
     def test_comentar_gestion_y_compromiso_visibles(self):
         g = self.gestion(self.ana)
