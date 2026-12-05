@@ -5,7 +5,7 @@ from django.core.exceptions import PermissionDenied
 from django.shortcuts import get_object_or_404, redirect, render
 
 from ..forms_usuarios import (
-    NOMBRES_ROL, ROLES, ClaveForm, UsuarioCrearForm, UsuarioEditarForm, asignar_rol, guardar_sector,
+    NOMBRES_ROL, ROLES, ROLES_LEGADO, ClaveForm, UsuarioCrearForm, UsuarioEditarForm, asignar_rol, guardar_sector,
 )
 from ..permissions import roles_de
 from ..services.auditoria import auditar
@@ -37,7 +37,7 @@ def _foto_usuario(user):
 def usuarios_lista(request):
     _solo_admin(request.user)
     usuarios = list(User.objects.select_related("perfil_sector__sector").order_by("username"))
-    etiquetas_rol = dict(ROLES)
+    etiquetas_rol = dict(ROLES + ROLES_LEGADO)
     for u in usuarios:
         rol_interno = _rol_de(u)
         u.rol = etiquetas_rol.get(rol_interno, "SUPERUSUARIO" if u.is_superuser else "Sin rol")
@@ -64,7 +64,9 @@ def usuario_editar(request, pk):
     user = get_object_or_404(User, pk=pk)
     inicial = {
         "first_name": user.first_name, "last_name": user.last_name, "email": user.email,
-        "rol": _rol_de(user) or "PROFESIONAL", "is_active": user.is_active,
+        # Una cuenta antigua con PROFESIONAL aparece como Funcionario; al guardar queda en FUNCIONARIO.
+        "rol": {"PROFESIONAL": "FUNCIONARIO", "": "FUNCIONARIO"}.get(_rol_de(user), _rol_de(user)),
+        "is_active": user.is_active,
         "sector": getattr(getattr(user, "perfil_sector", None), "sector_id", None),
     }
     form = UsuarioEditarForm(request.POST or None, initial=inicial)

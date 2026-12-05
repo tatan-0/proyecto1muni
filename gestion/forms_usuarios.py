@@ -12,9 +12,11 @@ ROLES = (
     ("VERIFICADOR", "Verificador de evidencias"),
     ("CONSULTA", "Consulta (solo lectura)"),
     ("FUNCIONARIO", "Funcionario"),
-    ("PROFESIONAL", "Funcionario (profesional)"),
 )
-NOMBRES_ROL = [r[0] for r in ROLES]
+# PROFESIONAL es el nombre antiguo de FUNCIONARIO (mismos permisos). No se ofrece al crear o editar,
+# pero se sigue reconociendo para que las cuentas antiguas funcionen (D-052).
+ROLES_LEGADO = (("PROFESIONAL", "Funcionario"),)
+NOMBRES_ROL = [r[0] for r in ROLES + ROLES_LEGADO]
 User = get_user_model()
 
 

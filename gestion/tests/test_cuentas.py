@@ -91,13 +91,15 @@ class RolesUsuariosTests(TestCase):
             "first_name": "Nuevo",
             "last_name": "Usuario",
             "email": "",
-            "rol": "PROFESIONAL",
+            "rol": "FUNCIONARIO",
             "sector": "",
             "password1": "ClaveNueva123!",
             "password2": "ClaveNueva123!",
         })
 
-        self.assertIn("Funcionario", dict(form.fields["rol"].choices)["PROFESIONAL"])
+        opciones = dict(form.fields["rol"].choices)
+        self.assertEqual(opciones["FUNCIONARIO"], "Funcionario")
+        self.assertNotIn("PROFESIONAL", opciones)  # rol antiguo: ya no se ofrece (D-052)
         self.assertIn("sector", form.errors)
         self.assertIn("Un funcionario debe tener un sector asignado.", form.errors["sector"])
 
@@ -109,3 +111,30 @@ class RolesUsuariosTests(TestCase):
 
         self.assertContains(response, "Funcionario")
         self.assertNotContains(response, "PROFESIONAL")
+
+class RolProfesionalLegadoTests(TestCase):
+    """D-052: las cuentas antiguas con PROFESIONAL siguen funcionando y al editarlas pasan a FUNCIONARIO."""
+
+    def setUp(self):
+        from gestion.models import Delegacion, PerfilUsuario
+        self.admin = User.objects.create_superuser("admin_leg", "a@example.com", "Clave123!")
+        self.client.login(username="admin_leg", password="Clave123!")
+        self.sector = Delegacion.objects.create(nombre="Sector legado")
+        self.antiguo = User.objects.create_user("antiguo", password="Clave123!")
+        self.antiguo.groups.add(Group.objects.get_or_create(name="PROFESIONAL")[0])
+        PerfilUsuario.objects.create(usuario=self.antiguo, sector=self.sector)
+
+    def test_cuenta_antigua_conserva_permisos_de_funcionario(self):
+        from gestion.permissions import roles_de
+        self.assertEqual(roles_de(self.antiguo), {"profesional"})
+
+    def test_editar_muestra_funcionario_y_al_guardar_migra_el_grupo(self):
+        url = reverse("gestion:usuario_editar", args=[self.antiguo.pk])
+        respuesta = self.client.get(url)
+        self.assertEqual(respuesta.context["form"].initial["rol"], "FUNCIONARIO")
+        self.client.post(url, {
+            "first_name": "Ana", "last_name": "Antigua", "email": "", "rol": "FUNCIONARIO",
+            "sector": self.sector.pk, "is_active": "on",
+        })
+        grupos = set(self.antiguo.groups.values_list("name", flat=True))
+        self.assertEqual(grupos, {"FUNCIONARIO"})
