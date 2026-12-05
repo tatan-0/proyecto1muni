@@ -13,11 +13,17 @@
                 <svg class="size-5" aria-hidden="true"><use href="#icon-calendar"/></svg>
             </span>
             <span>
-                <span class="block text-xs font-semibold uppercase tracking-wide text-base-content/60">Período</span>
-                <span class="mt-0.5 block font-semibold">{{ trimestre_desde|date:"d M Y" }} – {{ trimestre_hasta|date:"d M Y" }}</span>
+                <span class="block text-xs font-semibold uppercase tracking-wide text-base-content/60">Período{% if periodo %} · {{ periodo.nombre }}{% endif %}</span>
+                <span class="mt-0.5 block font-semibold">{% if periodo %}{{ trimestre_desde|date:"d M Y" }} – {{ trimestre_hasta|date:"d M Y" }}{% else %}Sin período vigente{% endif %}</span>
             </span>
         </div>
     </header>
+
+    {% if not periodo %}
+        <div role="alert" class="alert alert-warning">
+            <span>No hay un período de medición que contenga la fecha de hoy. {% if sgr_es_admin or 'coordinador' in sgr_roles %}<a class="link font-semibold" href="{% url 'gestion:periodos_lista' %}">Crea o abre un período</a> para ver avances.{% else %}Pide a coordinación que cree el período vigente.{% endif %}</span>
+        </div>
+    {% endif %}
 
     <div class="grid gap-3 sm:grid-cols-3">
         <article class="rounded-box border border-base-300 bg-base-100 p-4 shadow-sm sm:p-5">
@@ -36,7 +42,7 @@
 
     <aside class="flex gap-3 rounded-box border border-info/25 bg-info/5 p-4 text-sm">
         <svg class="mt-0.5 size-5 shrink-0 text-info" aria-hidden="true"><use href="#icon-target"/></svg>
-        <p class="text-base-content/75">Solo cuentan acciones realizadas con nombre y teléfono de usuario. Las coordinaciones, gestiones con un delegado como usuario y “otra gestión” no aportan avance. El tope por indicador es 120%.</p>
+        <p class="text-base-content/75">Solo cuentan acciones realizadas con nombre y teléfono de usuario. Las coordinaciones, gestiones con un delegado como usuario y “otra gestión” no aportan avance. El tope por indicador es {% if periodo %}{{ periodo.tope_item_pct }}{% else %}120{% endif %}%.</p>
     </aside>
 
     <section aria-labelledby="indicators-heading">
@@ -163,7 +169,7 @@
 
     <section aria-labelledby="absence-list-heading">
         <div class="mb-4">
-            <h2 id="absence-list-heading" class="text-xl font-bold">Ausencias del trimestre</h2>
+            <h2 id="absence-list-heading" class="text-xl font-bold">Ausencias del período</h2>
             <p class="mt-1 text-sm text-base-content/65">Registros que se consideran para el ajuste de metas.</p>
         </div>
         <div class="municipal-panel hidden overflow-x-auto rounded-box md:block">
@@ -173,7 +179,7 @@
                 <tbody>
                     {% for ausencia in ausencias %}
                         <tr><th scope="row">{{ ausencia.funcionario.nombre }}</th><td>{{ ausencia.get_tipo_display }}</td><td>{{ ausencia.fecha_desde|date:"d M Y" }}</td><td>{{ ausencia.fecha_hasta|date:"d M Y" }}</td></tr>
-                    {% empty %}<tr><td colspan="4" class="py-8 text-center text-base-content/65">No hay ausencias registradas para este trimestre.</td></tr>{% endfor %}
+                    {% empty %}<tr><td colspan="4" class="py-8 text-center text-base-content/65">No hay ausencias registradas para este período.</td></tr>{% endfor %}
                 </tbody>
             </table>
         </div>
@@ -184,15 +190,15 @@
                     <p class="text-right text-sm tabular-nums">{{ ausencia.fecha_desde|date:"d M Y" }}<span class="block text-base-content/55">hasta {{ ausencia.fecha_hasta|date:"d M Y" }}</span></p>
                 </article>
             {% empty %}
-                <div class="rounded-box border border-dashed border-base-300 bg-base-100 px-5 py-8 text-center text-sm text-base-content/65">No hay ausencias registradas para este trimestre.</div>
+                <div class="rounded-box border border-dashed border-base-300 bg-base-100 px-5 py-8 text-center text-sm text-base-content/65">No hay ausencias registradas para este período.</div>
             {% endfor %}
         </div>
     </section>
 
     <section aria-labelledby="funcionarios-heading">
         <div class="mb-4">
-            <h2 id="funcionarios-heading" class="text-xl font-bold">Avance por funcionario según tareas aprobadas</h2>
-            <p class="mt-1 text-sm text-base-content/65">Trimestre {{ trimestre_actual }} de {{ anio_actual }}. Cuenta solo tareas aprobadas por el delegado. Si no hay meta individual, se usa la meta del cargo.</p>
+            <h2 id="funcionarios-heading" class="text-xl font-bold">Avance por funcionario</h2>
+            <p class="mt-1 text-sm text-base-content/65">Período {{ periodo.nombre|default:'sin definir' }}. Si no hay meta individual, se usa la meta del cargo.</p>
         </div>
         <div class="municipal-panel overflow-x-auto rounded-box">
             <table class="municipal-table table table-zebra w-full">
@@ -204,7 +210,7 @@
                             <th scope="row">{{ fila.funcionario.nombre }}</th>
                             <td>{{ fila.indicador.nombre }}</td>
                             <td>{{ fila.meta }} {{ fila.indicador.unidad_medida }} {% if fila.propia %}<span class="badge badge-outline">individual</span>{% else %}<span class="badge badge-ghost">del cargo</span>{% endif %}</td>
-                            <td>{{ fila.avance }} / {{ fila.meta }} <span class="badge badge-ghost">{{ fila.porcentaje }}%</span></td>
+                            <td>{{ fila.avance }} / {{ fila.meta }} <span class="badge badge-ghost">{{ fila.porcentaje|floatformat:1 }}%</span></td>
                         </tr>
                     {% empty %}<tr><td colspan="4" class="py-8 text-center text-base-content/70">No hay funcionarios con indicadores activos.</td></tr>{% endfor %}
                 </tbody>

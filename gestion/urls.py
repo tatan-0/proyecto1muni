@@ -5,6 +5,7 @@ from gestion.views import (
     logout_view, mis_tareas, panel_cumplimiento, registrar_gestion, resumen, tomar_tarea,
     revisar_tarea, semaforo, subir_evidencia, tubo,
 )
+from gestion.views import periodos as periodos_views
 from gestion.views.metas import metas_crear, metas_editar, metas_eliminar, metas_lista
 from gestion.views.usuarios import usuario_clave, usuario_crear, usuario_editar, usuarios_lista
 
@@ -33,6 +34,14 @@ urlpatterns = [
     path("metas/nueva/", metas_crear, name="metas_crear"),
     path("metas/<int:pk>/", metas_editar, name="metas_editar"),
     path("metas/<int:pk>/eliminar/", metas_eliminar, name="metas_eliminar"),
+    # Períodos de medición (administrador y coordinador; reabrir solo administrador)
+    path("periodos/", periodos_views.periodos_lista, name="periodos_lista"),
+    path("periodos/nuevo/", periodos_views.periodo_crear, name="periodo_crear"),
+    path("periodos/<int:pk>/", periodos_views.periodo_detalle, name="periodo_detalle"),
+    path("periodos/<int:pk>/editar/", periodos_views.periodo_editar, name="periodo_editar"),
+    path("periodos/<int:pk>/cerrar/", periodos_views.periodo_cerrar, name="periodo_cerrar"),
+    path("periodos/<int:pk>/reabrir/", periodos_views.periodo_reabrir, name="periodo_reabrir"),
+    path("periodos/<int:pk>/excepcion/", periodos_views.periodo_excepcion, name="periodo_excepcion"),
     # Administración de usuarios (solo administrador)
     path("usuarios/", usuarios_lista, name="usuarios_lista"),
     path("usuarios/nuevo/", usuario_crear, name="usuario_crear"),

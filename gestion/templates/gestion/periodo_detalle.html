@@ -1,0 +1,98 @@
+{% extends "gestion/base.html" %}
+{% block title %}{{ periodo.nombre }} · SGR La Serena{% endblock %}
+{% block content %}
+<section aria-labelledby="page-title">
+    {% include "gestion/_banner.html" with titulo=periodo.nombre subtitulo="Indicadores versionados, ponderaciones por cargo y parámetros del período." %}
+    <div class="ls-acciones">
+        <a class="btn btn-ghost" href="{% url 'gestion:periodos_lista' %}">← Volver a períodos</a>
+        {% if not periodo.cerrado and es_admin %}<a class="btn btn-outline" href="{% url 'gestion:periodo_editar' periodo.pk %}">Editar parámetros</a>{% endif %}
+    </div>
+
+    <dl class="ls-stats">
+        <div class="ls-stat"><dt>Estado</dt><dd>{{ periodo.get_estado_display }}</dd></div>
+        <div class="ls-stat ls-stat--rev"><dt>Desde – hasta</dt><dd style="font-size:1.1rem">{{ periodo.fecha_inicio|date:"d-m-Y" }} – {{ periodo.fecha_termino|date:"d-m-Y" }}</dd></div>
+        <div class="ls-stat ls-stat--ok"><dt>Días computables</dt><dd>{{ periodo.dias_computables }}</dd></div>
+        <div class="ls-stat ls-stat--pend"><dt>Resultados guardados</dt><dd>{{ resultados }}</dd></div>
+    </dl>
+    {% if periodo.cerrado %}
+        <div role="status" class="alert alert-info mb-6"><span>Cerrado el {{ periodo.cerrado_en|date:"d-m-Y H:i" }} por {{ periodo.cerrado_por|default:"—" }}. No admite gestiones, compromisos, metas ni ajustes.</span></div>
+    {% endif %}
+
+    <div class="ls-panel mb-6">
+        <h2 class="ls-h2">Ponderación por cargo (RN-001)</h2>
+        <table class="table w-full">
+            <caption class="sr-only">Suma de ponderadores por cargo</caption>
+            <thead><tr><th scope="col">Cargo</th><th scope="col">Suma</th><th scope="col">Estado</th><th scope="col">Excepción</th></tr></thead>
+            <tbody>
+            {% for f in ponderaciones %}
+                <tr>
+                    <th scope="row">{{ f.cargo.nombre }}</th>
+                    <td class="tabular-nums">{{ f.suma|floatformat:2 }} %</td>
+                    <td>{% if f.valida %}<span class="badge badge-success badge-soft">Válida</span>{% else %}<span class="badge badge-error">No suma 100 %</span>{% endif %}</td>
+                    <td>{% if f.excepcion %}{{ f.excepcion.motivo }}{% else %}—{% endif %}</td>
+                </tr>
+            {% empty %}
+                <tr><td colspan="4" class="py-6 text-center text-base-content/70">El período no tiene indicadores. Crea indicadores activos en el catálogo.</td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+        {% if cargos_sin_excepcion and not periodo.cerrado %}
+            <form method="post" action="{% url 'gestion:periodo_excepcion' periodo.pk %}" class="mt-4 grid gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)_auto] sm:items-end">
+                {% csrf_token %}
+                <div class="form-control gap-1">
+                    <label for="exc-cargo" class="text-sm font-semibold">Cargo</label>
+                    <select id="exc-cargo" name="cargo" class="select w-full" required>
+                        {% for c in cargos_sin_excepcion %}<option value="{{ c.pk }}">{{ c.nombre }}</option>{% endfor %}
+                    </select>
+                </div>
+                <div class="form-control gap-1">
+                    <label for="exc-motivo" class="text-sm font-semibold">Motivo de la excepción</label>
+                    <input id="exc-motivo" name="motivo" class="input w-full" required placeholder="Ej.: la matriz oficial del cargo suma 85 %">
+                </div>
+                <button type="submit" class="btn btn-outline">Registrar excepción</button>
+            </form>
+        {% endif %}
+    </div>
+
+    <div class="ls-panel mb-6" style="overflow-x:auto">
+        <h2 class="ls-h2">Indicadores del período</h2>
+        <table class="table table-zebra w-full">
+            <caption class="sr-only">Indicadores versionados para este período</caption>
+            <thead><tr><th scope="col">Cargo</th><th scope="col">Ítem</th><th scope="col">Ponderador</th><th scope="col">Meta</th><th scope="col">Cálculo</th></tr></thead>
+            <tbody>
+            {% for i in indicadores %}
+                <tr><td>{{ i.cargo.nombre }}</td><th scope="row">{{ i.nombre }}</th><td class="tabular-nums">{{ i.ponderador|floatformat:2 }} %</td><td class="tabular-nums">{{ i.meta }}{% if i.tipo_calculo == "PORCENTAJE_TUBO" %} %{% endif %}</td><td>{{ i.get_tipo_calculo_display }}</td></tr>
+            {% empty %}
+                <tr><td colspan="5" class="py-6 text-center text-base-content/70">Sin indicadores.</td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    <div class="ls-panel mb-6">
+        <h2 class="ls-h2">Parámetros</h2>
+        <dl class="grid gap-2 sm:grid-cols-3">
+            {% for nombre, valor in parametros %}<div><dt class="text-sm text-base-content/70">{{ nombre|capfirst }}</dt><dd class="font-semibold tabular-nums">{{ valor }}</dd></div>{% endfor %}
+        </dl>
+    </div>
+
+    {% if periodo.cerrado %}
+        {% if es_admin %}
+        <form method="post" action="{% url 'gestion:periodo_reabrir' periodo.pk %}" class="ls-panel grid gap-3">
+            {% csrf_token %}
+            <h2 class="ls-h2">Reabrir período</h2>
+            <label for="motivo-reapertura" class="text-sm font-semibold">Motivo de la reapertura (obligatorio, queda en auditoría)</label>
+            <textarea id="motivo-reapertura" name="motivo" rows="2" class="textarea w-full" required></textarea>
+            <div><button type="submit" class="btn btn-warning">Reabrir período</button></div>
+        </form>
+        {% endif %}
+    {% else %}
+        <form method="post" action="{% url 'gestion:periodo_cerrar' periodo.pk %}" class="ls-panel" onsubmit="return confirm('¿Cerrar el período? Se guardará el resultado de cada funcionario y no se podrán hacer cambios.');">
+            {% csrf_token %}
+            <h2 class="ls-h2">Cerrar período</h2>
+            <p class="mb-3 text-sm text-base-content/75">Al cerrar se guarda un resultado por funcionario e ítem. Después solo el administrador puede reabrirlo.</p>
+            <button type="submit" class="btn btn-primary">Cerrar período</button>
+        </form>
+    {% endif %}
+</section>
+{% endblock %}

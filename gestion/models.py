@@ -8,6 +8,13 @@ from django.db import models
 from django.db.models import Sum
 from django.utils import timezone
 
+
+class TipoCalculo(models.TextChoices):
+    CONTEO = "CONTEO", "Conteo de gestiones aprobadas"
+    PORCENTAJE_TUBO = "PORCENTAJE_TUBO", "% de compromisos del tubo realizados"
+    CUMPLIMIENTO_DIRECTO = "CUMPLIMIENTO_DIRECTO", "Cumplimiento directo (emergencia)"
+
+
 class Tarea(models.Model):
     class Estado(models.TextChoices):
         PENDIENTE = "pendiente", "Pendiente"
@@ -186,6 +193,9 @@ class Indicador(models.Model):
     )
     meta_trimestral = models.PositiveIntegerField("meta trimestral", validators=[MinValueValidator(1)])
     unidad_medida = models.CharField("unidad de medida", max_length=80)
+    tipo_calculo = models.CharField(
+        "tipo de cálculo", max_length=24, choices=TipoCalculo.choices, default=TipoCalculo.CONTEO,
+    )
     activo = models.BooleanField("activo", default=True)
 
     class Meta:
@@ -253,14 +263,7 @@ class PerfilUsuario(models.Model):
 
 
 class MetaIndividual(models.Model):
-    """Meta trimestral de un funcionario para un indicador de su cargo."""
-
-    TRIMESTRES = [
-        (1, "1.er trimestre (ene-mar)"),
-        (2, "2.º trimestre (abr-jun)"),
-        (3, "3.er trimestre (jul-sep)"),
-        (4, "4.º trimestre (oct-dic)"),
-    ]
+    """Meta de un funcionario para un indicador de su cargo en un período de medición."""
 
     funcionario = models.ForeignKey(
         Funcionario, on_delete=models.CASCADE,
@@ -270,22 +273,18 @@ class MetaIndividual(models.Model):
         Indicador, on_delete=models.PROTECT,
         related_name="metas_individuales", verbose_name="indicador",
     )
-    anio = models.PositiveSmallIntegerField(
-        "año", validators=[MinValueValidator(2020), MaxValueValidator(2100)],
+    periodo = models.ForeignKey(
+        "PeriodoMedicion", on_delete=models.PROTECT,
+        related_name="metas_individuales", verbose_name="período",
     )
-    trimestre = models.PositiveSmallIntegerField("trimestre", choices=TRIMESTRES)
     meta = models.PositiveIntegerField("meta", validators=[MinValueValidator(1)])
 
     class Meta:
-        ordering = ["-anio", "-trimestre", "funcionario__nombre"]
+        ordering = ["-periodo__fecha_inicio", "funcionario__nombre"]
         constraints = [
             models.UniqueConstraint(
-                fields=["funcionario", "indicador", "anio", "trimestre"],
-                name="uniq_meta_individual_periodo",
-            ),
-            models.CheckConstraint(
-                condition=models.Q(trimestre__gte=1, trimestre__lte=4),
-                name="meta_individual_trimestre_1_4",
+                fields=["funcionario", "indicador", "periodo"],
+                name="uniq_meta_individual_por_periodo",
             ),
             models.CheckConstraint(
                 condition=models.Q(meta__gte=1),
@@ -296,16 +295,16 @@ class MetaIndividual(models.Model):
         verbose_name_plural = "metas individuales"
 
     def __str__(self):
-        return f"{self.funcionario} · {self.indicador.nombre} · {self.anio} T{self.trimestre}: {self.meta}"
+        return f"{self.funcionario} · {self.indicador.nombre} · {self.periodo}: {self.meta}"
 
     def clean(self):
-        from django.core.exceptions import ValidationError
-
         if self.funcionario_id and self.indicador_id:
             if self.funcionario.cargo_id != self.indicador.cargo_id:
                 raise ValidationError(
                     {"indicador": "El indicador debe pertenecer al cargo del funcionario."}
                 )
+        if self.periodo_id and self.periodo.cerrado:
+            raise ValidationError({"periodo": "El período está cerrado: no admite metas nuevas ni cambios."})
 
 
 class OrganizacionComunitaria(models.Model):
@@ -349,7 +348,25 @@ class OrganizacionComunitaria(models.Model):
         return self.nombre
 
 
+class GestionQuerySet(models.QuerySet):
+    def contabilizables(self):
+        """Misma regla que la propiedad `contabilizable`, expresada como filtro de base de datos."""
+        return (
+            self.exclude(tipo=Gestion.Tipo.OTRA)
+            .filter(
+                accion=Gestion.Accion.REALIZACION,
+                indicador__isnull=False,
+                indicador__cargo_id=models.F("funcionario__cargo_id"),
+                usuario_es_delegado=False,
+            )
+            .exclude(usuario_nombre="")
+            .exclude(usuario_telefono="")
+        )
+
+
 class Gestion(models.Model):
+    objects = GestionQuerySet.as_manager()
+
     class Tipo(models.TextChoices):
         ACTIVIDAD = "actividad", "Actividad"
         SOLICITUD = "solicitud", "Solicitud"
@@ -479,3 +496,219 @@ class Ausencia(models.Model):
                 errors["fecha_desde"] = "Este período se cruza con otra ausencia del funcionario."
         if errors:
             raise ValidationError(errors)
+
+
+# --- Período de medición y parámetros (RF-005, RF-007, RF-038, RN-013) -------
+def _pct(maximo=1000):
+    return [MinValueValidator(0), MaxValueValidator(maximo)]
+
+
+class PeriodoMedicion(models.Model):
+    class Estado(models.TextChoices):
+        ABIERTO = "ABIERTO", "Abierto"
+        CERRADO = "CERRADO", "Cerrado"
+
+    nombre = models.CharField("nombre", max_length=80, unique=True)
+    fecha_inicio = models.DateField("fecha de inicio")
+    fecha_termino = models.DateField("fecha de término")
+    estado = models.CharField("estado", max_length=8, choices=Estado.choices, default=Estado.ABIERTO)
+
+    tope_item_pct = models.PositiveSmallIntegerField("tope por ítem (%)", default=120, validators=_pct())
+    tope_total_pct = models.PositiveSmallIntegerField("tope total (%)", default=150, validators=_pct())
+    umbral_colectivo_pct = models.PositiveSmallIntegerField(
+        "umbral colectivo del tubo (%)", default=80, validators=_pct(100)
+    )
+    umbral_ambar_pct = models.PositiveSmallIntegerField(
+        "umbral ámbar (% del esperado)", default=60, validators=_pct(100)
+    )
+    valor_felicitacion_pct = models.PositiveSmallIntegerField(
+        "valor de cada felicitación (%)", default=10, validators=_pct(100)
+    )
+    max_felicitaciones = models.PositiveSmallIntegerField("máximo de felicitaciones", default=3)
+    max_gestiones_diarias = models.PositiveSmallIntegerField(
+        "máximo de gestiones por día", default=7, validators=[MinValueValidator(1)]
+    )
+    dias_alerta_vencimiento = models.PositiveSmallIntegerField("días de alerta antes del vencimiento", default=3)
+    dias_alerta_sin_ingreso = models.PositiveSmallIntegerField("días de alerta sin ingresos", default=5)
+
+    creado_en = models.DateTimeField("creado en", auto_now_add=True)
+    cerrado_en = models.DateTimeField("cerrado en", null=True, blank=True)
+    cerrado_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL,
+        related_name="periodos_cerrados", verbose_name="cerrado por",
+    )
+
+    PARAMETROS = (
+        "tope_item_pct", "tope_total_pct", "umbral_colectivo_pct", "umbral_ambar_pct",
+        "valor_felicitacion_pct", "max_felicitaciones", "max_gestiones_diarias",
+        "dias_alerta_vencimiento", "dias_alerta_sin_ingreso",
+    )
+
+    class Meta:
+        ordering = ["-fecha_inicio"]
+        verbose_name = "período de medición"
+        verbose_name_plural = "períodos de medición"
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(fecha_termino__gte=models.F("fecha_inicio")),
+                name="periodo_termino_posterior_inicio",
+            ),
+        ]
+
+    def __str__(self):
+        return self.nombre
+
+    @property
+    def cerrado(self):
+        return self.estado == self.Estado.CERRADO
+
+    @property
+    def dias_computables(self):
+        from gestion.periodos import dias_habiles
+
+        return dias_habiles(self.fecha_inicio, self.fecha_termino)
+
+    def contiene(self, fecha):
+        return self.fecha_inicio <= fecha <= self.fecha_termino
+
+    def clean(self):
+        if self.fecha_inicio and self.fecha_termino:
+            if self.fecha_termino < self.fecha_inicio:
+                raise ValidationError(
+                    {"fecha_termino": "La fecha de término debe ser igual o posterior a la de inicio."}
+                )
+            cruce = PeriodoMedicion.objects.filter(
+                fecha_inicio__lte=self.fecha_termino, fecha_termino__gte=self.fecha_inicio
+            )
+            if self.pk:
+                cruce = cruce.exclude(pk=self.pk)
+            if cruce.exists():
+                raise ValidationError(f"Las fechas se cruzan con el período «{cruce.first()}».")
+
+
+class IndicadorPeriodo(models.Model):
+    """Versión congelada de un indicador para un período: los cálculos leen este modelo."""
+
+    periodo = models.ForeignKey(
+        PeriodoMedicion, on_delete=models.CASCADE, related_name="indicadores", verbose_name="período"
+    )
+    indicador = models.ForeignKey(
+        Indicador, on_delete=models.PROTECT, related_name="versiones", verbose_name="indicador"
+    )
+    cargo = models.ForeignKey(
+        Cargo, on_delete=models.PROTECT, related_name="indicadores_periodo", verbose_name="cargo"
+    )
+    nombre = models.CharField("nombre", max_length=160)
+    ponderador = models.DecimalField(
+        "ponderador (%)", max_digits=5, decimal_places=2,
+        validators=[MinValueValidator(Decimal("0.00")), MaxValueValidator(Decimal("100.00"))],
+    )
+    meta = models.PositiveIntegerField("meta del período", validators=[MinValueValidator(1)])
+    tipo_calculo = models.CharField(
+        "tipo de cálculo", max_length=24, choices=TipoCalculo.choices, default=TipoCalculo.CONTEO
+    )
+
+    class Meta:
+        ordering = ["cargo__nombre", "nombre"]
+        verbose_name = "indicador del período"
+        verbose_name_plural = "indicadores del período"
+        constraints = [
+            models.UniqueConstraint(fields=["periodo", "indicador"], name="uniq_indicador_periodo"),
+        ]
+
+    def __str__(self):
+        return f"{self.nombre} · {self.periodo}"
+
+    @property
+    def unidad_medida(self):
+        if self.tipo_calculo == TipoCalculo.PORCENTAJE_TUBO:
+            return "% del tubo"
+        return self.indicador.unidad_medida
+
+    def save(self, *args, **kwargs):
+        if self.periodo_id and PeriodoMedicion.objects.filter(
+            pk=self.periodo_id, estado=PeriodoMedicion.Estado.CERRADO
+        ).exists():
+            raise ValidationError("El período está cerrado: sus indicadores no se pueden modificar.")
+        super().save(*args, **kwargs)
+
+
+class ExcepcionPonderacion(models.Model):
+    """Permite que la suma de ponderadores de un cargo en un período sea distinta de 100 % (RN-001)."""
+
+    periodo = models.ForeignKey(PeriodoMedicion, on_delete=models.CASCADE, related_name="excepciones")
+    cargo = models.ForeignKey(Cargo, on_delete=models.PROTECT, related_name="excepciones_ponderacion")
+    motivo = models.TextField("motivo")
+    creado_por = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    creado_en = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = "excepción de ponderación"
+        verbose_name_plural = "excepciones de ponderación"
+        constraints = [
+            models.UniqueConstraint(fields=["periodo", "cargo"], name="uniq_excepcion_ponderacion"),
+        ]
+
+    def clean(self):
+        if not (self.motivo or "").strip():
+            raise ValidationError({"motivo": "La excepción de ponderación requiere un motivo."})
+
+    def __str__(self):
+        return f"{self.cargo} · {self.periodo}"
+
+
+class ResultadoPeriodo(models.Model):
+    """Snapshot del resultado al cerrar un período: no cambia aunque cambien los datos después."""
+
+    periodo = models.ForeignKey(PeriodoMedicion, on_delete=models.CASCADE, related_name="resultados")
+    funcionario = models.ForeignKey(Funcionario, on_delete=models.PROTECT, related_name="resultados")
+    indicador_periodo = models.ForeignKey(IndicadorPeriodo, on_delete=models.CASCADE, related_name="resultados")
+    meta = models.DecimalField("meta ajustada", max_digits=10, decimal_places=2)
+    avance = models.DecimalField("avance", max_digits=10, decimal_places=2)
+    cumplimiento_pct = models.DecimalField("cumplimiento (%)", max_digits=7, decimal_places=2)
+    ponderado = models.DecimalField("cumplimiento ponderado", max_digits=7, decimal_places=2)
+    generado_en = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["funcionario__nombre", "indicador_periodo__nombre"]
+        verbose_name = "resultado del período"
+        verbose_name_plural = "resultados del período"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["periodo", "funcionario", "indicador_periodo"], name="uniq_resultado_periodo"
+            ),
+        ]
+
+
+# --- Auditoría (RF-036, RNF-008) ----------------------------------------------
+class RegistroAuditoria(models.Model):
+    """Registro inmutable: se crea, no se edita ni se borra."""
+
+    usuario = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL,
+        related_name="auditorias", verbose_name="usuario",
+    )
+    fecha = models.DateTimeField("fecha", auto_now_add=True, db_index=True)
+    accion = models.CharField("acción", max_length=40, db_index=True)
+    entidad = models.CharField("entidad", max_length=60, db_index=True)
+    entidad_id = models.CharField("id", max_length=40, blank=True)
+    valor_anterior = models.JSONField("valor anterior", null=True, blank=True)
+    valor_nuevo = models.JSONField("valor nuevo", null=True, blank=True)
+    detalle = models.TextField("detalle o motivo", blank=True)
+    ip = models.GenericIPAddressField("IP", null=True, blank=True)
+
+    class Meta:
+        ordering = ["-fecha", "-pk"]
+        verbose_name = "registro de auditoría"
+        verbose_name_plural = "registros de auditoría"
+
+    def __str__(self):
+        return f"{self.fecha:%Y-%m-%d %H:%M} · {self.accion} · {self.entidad} {self.entidad_id}"
+
+    def save(self, *args, **kwargs):
+        if self.pk:
+            raise ValidationError("Los registros de auditoría no se pueden modificar.")
+        super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise ValidationError("Los registros de auditoría no se pueden eliminar.")

@@ -1,5 +1,6 @@
 from django import forms
 from django.contrib.auth import get_user_model
+from django.core.exceptions import ValidationError
 from django.db.models import Q
 
 from gestion.models import (
@@ -12,8 +13,11 @@ from gestion.models import (
     Indicador,
     OrganizacionComunitaria,
     Servicio,
+    PeriodoMedicion,
     Tarea,
+    TipoCalculo,
 )
+from gestion.services.periodos import exigir_fecha_editable, parametro
 
 
 class SGRModelForm(forms.ModelForm):
@@ -71,13 +75,21 @@ class FuncionarioForm(SGRModelForm):
 class IndicadorForm(SGRModelForm):
     class Meta:
         model = Indicador
-        fields = ("nombre", "cargo", "ponderador", "meta_trimestral", "unidad_medida", "activo")
+        fields = ("nombre", "cargo", "ponderador", "meta_trimestral", "unidad_medida", "tipo_calculo", "activo")
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields["cargo"].queryset = _active_or_current(Cargo.objects.all(), self.instance, "cargo_id")
         self.fields["ponderador"].help_text = "Porcentaje entre 0 y 100. La suma del cargo se revisa en el catálogo."
         self.fields["meta_trimestral"].help_text = "Debe ser un número entero mayor que cero."
+        self.fields["tipo_calculo"].required = False
+        self.fields["tipo_calculo"].help_text = (
+            "Conteo: gestiones aprobadas. % del tubo: compromisos realizados (meta en %). "
+            "Directo: 100 % con al menos una gestión aprobada (emergencias)."
+        )
+
+    def clean_tipo_calculo(self):
+        return self.cleaned_data.get("tipo_calculo") or TipoCalculo.CONTEO
 
 
 class ServicioForm(SGRModelForm):
@@ -178,6 +190,11 @@ class GestionForm(SGRModelForm):
         fecha = cleaned_data.get("fecha")
         if fecha and not Gestion.periodo_semanal_abierto(fecha):
             self.add_error("fecha", "Solo se puede ingresar la semana actual; la semana anterior cierra el lunes.")
+        if fecha:
+            try:
+                exigir_fecha_editable(fecha)
+            except ValidationError as error:
+                self.add_error("fecha", error.messages[0])
 
         indicador = cleaned_data.get("indicador")
         if indicador and indicador.cargo_id != self.funcionario.cargo_id:
@@ -187,8 +204,9 @@ class GestionForm(SGRModelForm):
             existing = Gestion.objects.filter(funcionario=self.funcionario, fecha=fecha)
             if self.instance.pk:
                 existing = existing.exclude(pk=self.instance.pk)
-            if existing.count() >= 7:
-                self.add_error("fecha", "Ya se alcanzó el máximo de siete gestiones para este día.")
+            maximo = parametro("max_gestiones_diarias", fecha=fecha)
+            if existing.count() >= maximo:
+                self.add_error("fecha", f"Ya se alcanzó el máximo de {maximo} gestiones para este día.")
         return cleaned_data
 
     def save(self, commit=True):
@@ -216,6 +234,32 @@ class AusenciaForm(SGRModelForm):
             delegacion=delegacion,
             activo=True,
         ).select_related("cargo")
+
+    def clean(self):
+        cleaned_data = super().clean()
+        for campo in ("fecha_desde", "fecha_hasta"):
+            fecha = cleaned_data.get(campo)
+            if fecha:
+                try:
+                    exigir_fecha_editable(fecha)
+                except ValidationError as error:
+                    self.add_error(campo, error.messages[0])
+        return cleaned_data
+
+
+class PeriodoMedicionForm(SGRModelForm):
+    class Meta:
+        model = PeriodoMedicion
+        fields = ("nombre", "fecha_inicio", "fecha_termino") + PeriodoMedicion.PARAMETROS
+        widgets = {
+            "fecha_inicio": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
+            "fecha_termino": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
+        }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["nombre"].widget.attrs["placeholder"] = "Ej.: 2026 · T4 (octubre a diciembre)"
+        self.fields["fecha_termino"].help_text = "Debe ser igual o posterior a la fecha de inicio."
 
 
 def _active_or_current(queryset, instance, field_name):

@@ -9,12 +9,17 @@ from .models import (
     Cargo,
     Delegacion,
     Evidencia,
+    ExcepcionPonderacion,
     Funcionario,
     Gestion,
     Indicador,
+    IndicadorPeriodo,
     MetaIndividual,
     OrganizacionComunitaria,
     PerfilUsuario,
+    PeriodoMedicion,
+    RegistroAuditoria,
+    ResultadoPeriodo,
     Servicio,
     Tarea,
 )
@@ -141,10 +146,10 @@ class ServicioAdmin(admin.ModelAdmin):
 
 @admin.register(MetaIndividual)
 class MetaIndividualAdmin(admin.ModelAdmin):
-    list_display = ("funcionario", "indicador", "anio", "trimestre", "meta")
-    list_filter = ("anio", "trimestre")
+    list_display = ("funcionario", "indicador", "periodo", "meta")
+    list_filter = ("periodo",)
     search_fields = ("funcionario__nombre", "indicador__nombre")
-    list_select_related = ("funcionario", "indicador")
+    list_select_related = ("funcionario", "indicador", "periodo")
 
 
 @admin.register(OrganizacionComunitaria)
@@ -170,3 +175,66 @@ class AusenciaAdmin(admin.ModelAdmin):
     list_filter = ("tipo", "fecha_desde", "funcionario__delegacion")
     list_select_related = ("funcionario", "ingresado_por")
     readonly_fields = ("ingresado_por", "creado_en")
+
+
+# --- Períodos de medición -------------------------------------------------------
+class IndicadorPeriodoInline(admin.TabularInline):
+    model = IndicadorPeriodo
+    extra = 0
+    fields = ("nombre", "cargo", "ponderador", "meta", "tipo_calculo")
+    readonly_fields = ("nombre", "cargo")
+
+
+@admin.register(PeriodoMedicion)
+class PeriodoMedicionAdmin(admin.ModelAdmin):
+    list_display = ("nombre", "fecha_inicio", "fecha_termino", "estado")
+    list_filter = ("estado",)
+    readonly_fields = ("estado", "cerrado_en", "cerrado_por", "creado_en")
+    inlines = [IndicadorPeriodoInline]
+
+    def has_change_permission(self, request, obj=None):
+        if obj is not None and obj.cerrado:
+            return False
+        return super().has_change_permission(request, obj)
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(ExcepcionPonderacion)
+class ExcepcionPonderacionAdmin(admin.ModelAdmin):
+    list_display = ("periodo", "cargo", "motivo", "creado_por", "creado_en")
+    readonly_fields = ("creado_por", "creado_en")
+
+
+@admin.register(ResultadoPeriodo)
+class ResultadoPeriodoAdmin(admin.ModelAdmin):
+    list_display = ("periodo", "funcionario", "indicador_periodo", "meta", "avance", "cumplimiento_pct", "ponderado")
+    list_filter = ("periodo",)
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(RegistroAuditoria)
+class RegistroAuditoriaAdmin(admin.ModelAdmin):
+    """Solo lectura: nadie, ni siquiera un superusuario, cambia o borra la auditoría."""
+
+    list_display = ("fecha", "usuario", "accion", "entidad", "entidad_id", "ip")
+    list_filter = ("accion", "entidad")
+    search_fields = ("entidad", "entidad_id", "detalle", "usuario__username")
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False

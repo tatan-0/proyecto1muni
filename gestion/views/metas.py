@@ -18,7 +18,7 @@ def _solo_admin_o_coordinador(user):
 def metas_lista(request):
     _solo_admin_o_coordinador(request.user)
     metas = MetaIndividual.objects.select_related(
-        "funcionario", "indicador", "indicador__cargo"
+        "funcionario", "indicador", "indicador__cargo", "periodo"
     )
     return render(request, "gestion/metas_lista.html", {"metas": metas})
 
@@ -59,6 +59,9 @@ def metas_editar(request, pk):
 def metas_eliminar(request, pk):
     _solo_admin_o_coordinador(request.user)
     meta = get_object_or_404(MetaIndividual, pk=pk)
+    if meta.periodo.cerrado:
+        messages.error(request, "El período de esta meta está cerrado: no se puede eliminar.")
+        return redirect("gestion:metas_lista")
     meta.delete()
     messages.success(request, "Meta eliminada. Se usará la meta del cargo.")
     return redirect("gestion:metas_lista")

@@ -1,7 +1,5 @@
 from decimal import Decimal
-from datetime import timedelta
 from functools import wraps
-from math import floor
 
 from django.contrib.auth.decorators import login_required
 from django.contrib import messages
@@ -13,9 +11,10 @@ from django.views.decorators.http import require_GET
 
 from gestion.forms import AusenciaForm, GestionForm
 from gestion.models import (
-    Ausencia, Delegacion, Funcionario, Gestion, Indicador, MetaIndividual, Servicio,
+    Ausencia, Delegacion, Funcionario, Gestion, Indicador, Servicio,
 )
-from gestion.periodos import rango_trimestre
+from gestion.services import calculos
+from gestion.services.periodos import periodo_vigente
 from gestion.permissions import (
     es_solo_lectura, funcionarios_visibles, roles_de, usuario_es_admin, usuario_tiene_acceso_sgr,
 )
@@ -119,10 +118,8 @@ def tubo(request):
 @sgr_access_required
 def semaforo(request):
     staff = funcionarios_visibles(request.user).filter(activo=True)
-    cargo_ids = staff.values_list("cargo_id", flat=True).distinct()
-    indicators = Indicador.objects.filter(cargo_id__in=cargo_ids, activo=True).select_related("cargo")
     today = timezone.localdate()
-    quarter_start, quarter_end = rango_trimestre(today)
+    periodo = periodo_vigente(today)
     is_delegate = request.user.groups.filter(name="DELEGADO").exists()
     profile = _profile(request.user)
     ausencia_form = None
@@ -136,7 +133,7 @@ def semaforo(request):
             ausencia.ingresado_por = request.user
             ausencia.full_clean()
             ausencia.save()
-            messages.success(request, "Ausencia ingresada; las metas trimestrales fueron ajustadas.")
+            messages.success(request, "Ausencia ingresada; las metas del período fueron ajustadas.")
             return redirect("gestion:semaforo")
 
     if is_delegate and profile:
@@ -145,89 +142,59 @@ def semaforo(request):
     else:
         staff = staff.none() if not usuario_es_admin(request.user) else staff
 
-    rows = []
-    for indicator in indicators.filter(cargo__funcionarios__in=staff).distinct():
-        indicator_staff = list(staff.filter(cargo=indicator.cargo))
-        target_total = sum(
-            _adjusted_target(indicator.meta_trimestral, employee, quarter_start, quarter_end)
-            for employee in indicator_staff
-        )
-        activity_filters = {
-            "funcionario__in": indicator_staff,
-            "indicador": indicator,
-            "fecha__gte": quarter_start,
-            "fecha__lte": quarter_end,
-            "tipo__in": (Gestion.Tipo.ACTIVIDAD, Gestion.Tipo.SOLICITUD),
-            "accion": Gestion.Accion.REALIZACION,
-            "usuario_es_delegado": False,
-        }
-        completed = (
-            Gestion.objects.filter(**activity_filters)
-            .exclude(usuario_nombre="")
-            .exclude(usuario_telefono="")
-            .count()
-        )
-        progress = min(completed / target_total * 100, 120) if target_total else 0
-        rows.append(
-            {
-                "indicador": indicator,
-                "meta_ajustada": target_total,
-                "acciones": completed,
-                "avance": round(progress, 1),
-                "puntaje": round(float(indicator.ponderador) * progress / 100, 2),
-            }
-        )
-
-    absences = (
-        Ausencia.objects.filter(funcionario__in=staff, fecha_hasta__gte=quarter_start, fecha_desde__lte=quarter_end)
-        .select_related("funcionario")
-        .order_by("-fecha_desde")
-    )
-
-    # Avance por funcionario con tareas aprobadas: meta individual del trimestre o, si no hay, la del cargo.
-    anio, trimestre = today.year, (today.month - 1) // 3 + 1
     personas = list(staff.select_related("cargo", "usuario"))
-    metas = {
-        (m.funcionario_id, m.indicador_id): m.meta
-        for m in MetaIndividual.objects.filter(
-            anio=anio, trimestre=trimestre, funcionario__in=[p.pk for p in personas],
+    rows, filas_funcionario, absences = [], [], Ausencia.objects.none()
+    if periodo is not None:
+        por_indicador = {}
+        for persona in personas:
+            for fila in calculos.filas_funcionario(persona, periodo, hoy=today):
+                filas_funcionario.append({
+                    "funcionario": persona,
+                    "indicador": fila["indicador_periodo"],
+                    "meta": fila["meta_ajustada"],
+                    "propia": fila["meta_propia"],
+                    "avance": fila["avance"],
+                    "porcentaje": fila["cumplimiento_pct"],
+                })
+                acumulado = por_indicador.setdefault(
+                    fila["indicador_periodo"].pk,
+                    {"indicador": fila["indicador_periodo"], "meta_ajustada": 0, "acciones": 0},
+                )
+                acumulado["meta_ajustada"] += fila["meta_ajustada"]
+                acumulado["acciones"] += fila["avance"]
+        for acumulado in por_indicador.values():
+            avance = calculos.cumplimiento_item(
+                acumulado["acciones"], acumulado["meta_ajustada"], periodo.tope_item_pct
+            )
+            acumulado["avance"] = avance
+            acumulado["puntaje"] = calculos.ponderado_item(acumulado["indicador"].ponderador, avance)
+            rows.append(acumulado)
+        rows.sort(key=lambda r: (r["indicador"].cargo.nombre, r["indicador"].nombre))
+        absences = (
+            Ausencia.objects.filter(
+                funcionario__in=staff,
+                fecha_hasta__gte=periodo.fecha_inicio,
+                fecha_desde__lte=periodo.fecha_termino,
+            )
+            .select_related("funcionario")
+            .order_by("-fecha_desde")
         )
-    }
-    por_cargo = {}
-    for indicator in indicators:
-        por_cargo.setdefault(indicator.cargo_id, []).append(indicator)
-    filas_funcionario = []
-    for persona in personas:
-        for indicator in por_cargo.get(persona.cargo_id, []):
-            meta_propia = metas.get((persona.pk, indicator.pk))
-            meta = meta_propia or indicator.meta_trimestral
-            aprobadas = indicator.aprobadas(quarter_start, quarter_end, usuario=persona.usuario)
-            porcentaje = min(100, round(100 * aprobadas / meta)) if meta else 0
-            filas_funcionario.append({
-                "funcionario": persona,
-                "indicador": indicator,
-                "meta": meta,
-                "propia": meta_propia is not None,
-                "avance": aprobadas,
-                "porcentaje": porcentaje,
-            })
 
     return render(
         request,
         "gestion/semaforo.html",
         {
+            "periodo": periodo,
             "filas": rows,
             "cantidad_indicadores": len(rows),
             "total_acciones_validas": sum(row["acciones"] for row in rows),
-            "cantidad_funcionarios": staff.count(),
+            "cantidad_funcionarios": len(personas),
             "ausencia_form": ausencia_form,
             "puede_ingresar_ausencia": is_delegate and profile is not None,
             "ausencias": absences,
-            "trimestre_desde": quarter_start,
-            "trimestre_hasta": quarter_end,
+            "trimestre_desde": periodo.fecha_inicio if periodo else None,
+            "trimestre_hasta": periodo.fecha_termino if periodo else None,
             "filas_funcionario": filas_funcionario,
-            "anio_actual": anio,
-            "trimestre_actual": trimestre,
         },
     )
 
@@ -275,37 +242,6 @@ def _int_or_none(value):
         return int(value)
     except (TypeError, ValueError):
         return None
-
-
-def _business_days(start, end):
-    days = 0
-    current = start
-    while current <= end:
-        if current.weekday() < 5:
-            days += 1
-        current += timedelta(days=1)
-    return days
-
-
-def _adjusted_target(target, funcionario, quarter_start, quarter_end):
-    quarter_days = _business_days(quarter_start, quarter_end)
-    if not quarter_days:
-        return target
-    absences = Ausencia.objects.filter(
-        funcionario=funcionario,
-        fecha_hasta__gte=quarter_start,
-        fecha_desde__lte=quarter_end,
-    )
-    absent_days = set()
-    for absence in absences:
-        current = max(absence.fecha_desde, quarter_start)
-        end = min(absence.fecha_hasta, quarter_end)
-        while current <= end:
-            if current.weekday() < 5:
-                absent_days.add(current)
-            current += timedelta(days=1)
-    available_days = max(quarter_days - len(absent_days), 0)
-    return floor(target * available_days / quarter_days + 0.5)
 
 
 @sgr_access_required

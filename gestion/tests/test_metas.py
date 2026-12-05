@@ -5,7 +5,9 @@ from django.contrib.auth.models import Group
 from django.test import TestCase
 from django.urls import reverse
 
-from gestion.models import Cargo, Delegacion, Funcionario, Indicador, MetaIndividual
+from gestion.models import Cargo, Delegacion, Funcionario, Indicador, MetaIndividual, PeriodoMedicion
+from gestion.periodos import rango_trimestre
+from gestion.services.periodos import copiar_indicadores
 
 User = get_user_model()
 
@@ -35,13 +37,14 @@ class MetaIndividualTests(TestCase):
             nombre="Ind B", cargo=cls.otro_cargo, ponderador=100,
             meta_trimestral=5, unidad_medida="acciones",
         )
-        hoy = date.today()
-        cls.anio, cls.trim = hoy.year, (hoy.month - 1) // 3 + 1
+        desde, hasta = rango_trimestre(date.today())
+        cls.periodo = PeriodoMedicion.objects.create(nombre="Trimestre actual", fecha_inicio=desde, fecha_termino=hasta)
+        copiar_indicadores(cls.periodo)
 
     def datos(self, **extra):
         base = {
             "funcionario": self.func.pk, "indicador": self.ind.pk,
-            "anio": self.anio, "trimestre": self.trim, "meta": 7,
+            "periodo": self.periodo.pk, "meta": 7,
         }
         base.update(extra)
         return base
@@ -82,7 +85,7 @@ class MetaIndividualTests(TestCase):
     def test_editar_y_eliminar(self):
         meta = MetaIndividual.objects.create(
             funcionario=self.func, indicador=self.ind,
-            anio=self.anio, trimestre=self.trim, meta=7,
+            periodo=self.periodo, meta=7,
         )
         self.client.force_login(self.admin)
         self.client.post(reverse("gestion:metas_editar", args=[meta.pk]), self.datos(meta=10))
@@ -97,7 +100,20 @@ class MetaIndividualTests(TestCase):
         self.assertContains(resp, "del cargo")
         MetaIndividual.objects.create(
             funcionario=self.func, indicador=self.ind,
-            anio=self.anio, trimestre=self.trim, meta=7,
+            periodo=self.periodo, meta=7,
         )
         resp = self.client.get(reverse("gestion:semaforo"))
         self.assertContains(resp, "individual")
+
+    def test_periodo_cerrado_no_admite_metas_nuevas_ni_eliminar(self):
+        meta = MetaIndividual.objects.create(
+            funcionario=self.func, indicador=self.ind, periodo=self.periodo, meta=7,
+        )
+        PeriodoMedicion.objects.filter(pk=self.periodo.pk).update(estado=PeriodoMedicion.Estado.CERRADO)
+        self.client.force_login(self.coord)
+        self.client.post(reverse("gestion:metas_editar", args=[meta.pk]), self.datos(meta=10))
+        self.client.post(reverse("gestion:metas_eliminar", args=[meta.pk]))
+        meta.refresh_from_db()
+        self.assertEqual(meta.meta, 7)
+        resp = self.client.post(reverse("gestion:metas_crear"), self.datos(indicador=self.ind.pk, meta=3))
+        self.assertEqual(resp.status_code, 200)
