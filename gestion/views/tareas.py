@@ -13,11 +13,9 @@ from ..permissions import roles_de
 def tareas_visibles(user):
     """Cada rol ve solo lo que le corresponde (se combinan si tiene varios)."""
     roles = roles_de(user)
-    if "admin" in roles:
+    if "admin" in roles or "coordinador" in roles:
         return Tarea.objects.all()
     condiciones = Q(pk__in=[])
-    if "coordinador" in roles:
-        condiciones |= Q(creada_por=user)
     if "delegado" in roles:
         condiciones |= Q(delegado=user)
     if "profesional" in roles:
@@ -47,7 +45,7 @@ def mis_tareas(request):
 
 @login_required
 def crear_tarea(request):
-    solo_roles(request.user, "coordinador", "admin", "profesional")
+    solo_roles(request.user, "profesional")
     form = TareaForm(request.POST or None)
     if request.method == "POST" and form.is_valid():
         tarea = form.save(commit=False)
