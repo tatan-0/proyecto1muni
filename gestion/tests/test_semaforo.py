@@ -38,7 +38,7 @@ class SemaforoTests(TestCase):
     def test_sin_periodo_vigente_no_calcula(self):
         contexto = self._contexto()
         self.assertIsNone(contexto["periodo"])
-        self.assertEqual(contexto["filas_funcionario"], [])
+        self.assertEqual(contexto["resultados"], [])
 
     def test_avance_usa_el_periodo_vigente_y_respeta_el_tope_por_item(self):
         desde, hasta = rango_trimestre(timezone.localdate())
@@ -53,11 +53,12 @@ class SemaforoTests(TestCase):
                 creado_por=self.admin_user, estado_validacion=Gestion.EstadoValidacion.APROBADA,
             )
         contexto = self._contexto()
-        self.assertEqual(contexto["trimestre_desde"], desde)
-        self.assertEqual(contexto["trimestre_hasta"], hasta)
-        fila = contexto["filas_funcionario"][0]
-        self.assertEqual(fila["indicador"].indicador, self.indicador)
+        self.assertEqual(contexto["periodo"], periodo)
+        resultado = contexto["resultados"][0]
+        fila = resultado["filas"][0]
+        self.assertEqual(fila["indicador_periodo"].indicador, self.indicador)
         self.assertEqual(fila["avance"], 3)
-        self.assertEqual(fila["meta"], 1)
-        self.assertEqual(fila["porcentaje"], Decimal("120.00"))
-        self.assertFalse(fila["propia"])
+        self.assertEqual(fila["meta_ajustada"], 1)
+        self.assertEqual(fila["cumplimiento_pct"], Decimal("120.00"))
+        self.assertFalse(fila["meta_propia"])
+        self.assertEqual(resultado["total"], Decimal("120.00"))

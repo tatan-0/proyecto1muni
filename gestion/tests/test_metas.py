@@ -94,16 +94,16 @@ class MetaIndividualTests(TestCase):
         self.client.post(reverse("gestion:metas_eliminar", args=[meta.pk]))
         self.assertEqual(MetaIndividual.objects.count(), 0)
 
-    def test_semaforo_usa_meta_individual_o_la_del_cargo(self):
-        self.client.force_login(self.admin)
-        resp = self.client.get(reverse("gestion:semaforo"))
-        self.assertContains(resp, "del cargo")
-        MetaIndividual.objects.create(
-            funcionario=self.func, indicador=self.ind,
-            periodo=self.periodo, meta=7,
-        )
-        resp = self.client.get(reverse("gestion:semaforo"))
-        self.assertContains(resp, "individual")
+    def test_calculo_usa_meta_individual_o_la_del_cargo(self):
+        from gestion.services.calculos import filas_funcionario
+
+        fila = filas_funcionario(self.func, self.periodo)[0]
+        self.assertFalse(fila["meta_propia"])
+        self.assertEqual(fila["meta_base"], 12)
+        MetaIndividual.objects.create(funcionario=self.func, indicador=self.ind, periodo=self.periodo, meta=7)
+        fila = filas_funcionario(self.func, self.periodo)[0]
+        self.assertTrue(fila["meta_propia"])
+        self.assertEqual(fila["meta_base"], 7)
 
     def test_periodo_cerrado_no_admite_metas_nuevas_ni_eliminar(self):
         meta = MetaIndividual.objects.create(

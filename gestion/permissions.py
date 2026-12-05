@@ -1,7 +1,7 @@
 from gestion.models import Funcionario, PerfilUsuario
 
 # Grupos con acceso a los módulos SGR (tableros, ficha, semáforo, resumen).
-GRUPOS_SGR = ("DELEGADO", "VERIFICADOR", "CONSULTA", "FUNCIONARIO", "PROFESIONAL")
+GRUPOS_SGR = ("COORDINADOR", "DELEGADO", "VERIFICADOR", "CONSULTA", "FUNCIONARIO", "PROFESIONAL")
 # Grupos cuyo ámbito es toda su delegación (no solo su propia ficha).
 GRUPOS_AMBITO_DELEGACION = ("DELEGADO", "VERIFICADOR", "CONSULTA")
 

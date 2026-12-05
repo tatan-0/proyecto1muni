@@ -112,3 +112,83 @@ def filas_funcionario(funcionario, periodo, hoy=None):
             "ponderado": ponderado_item(ip.ponderador, cumplimiento),
         })
     return filas
+
+
+# --- Total, meta esperada y semáforo (RN-003 a RN-008) -------------------------------
+VERDE, AMBAR, ROJO = "VERDE", "AMBAR", "ROJO"
+ETIQUETAS_SEMAFORO = {VERDE: "En meta", AMBAR: "En riesgo", ROJO: "Bajo lo esperado"}
+
+
+def cumplimiento_total(gestion, felicitaciones_pct, reclamos_pct, tope_total_pct):
+    """(valor real, valor a mostrar): gestión + felicitaciones − reclamos; se muestra entre 0 y el tope."""
+    real = redondear(_d(gestion) + _d(felicitaciones_pct) - _d(reclamos_pct))
+    mostrado = min(max(real, CERO), _d(tope_total_pct))
+    return real, redondear(mostrado)
+
+
+def esperado_al_dia(dias_transcurridos, dias_totales):
+    """Meta esperada al día = días computables transcurridos ÷ totales × 100, sin pasar de 100 (RN-007)."""
+    if not dias_totales:
+        return CIEN
+    return redondear(min(_d(dias_transcurridos) / _d(dias_totales) * CIEN, CIEN))
+
+
+def semaforo(avance, esperado, umbral_ambar_pct):
+    """VERDE si avance ≥ esperado; ÁMBAR si avance ≥ umbral% del esperado; ROJO si es menor (RN-008)."""
+    avance, esperado = _d(avance), _d(esperado)
+    if avance >= esperado:
+        return VERDE
+    if avance >= esperado * _d(umbral_ambar_pct) / CIEN:
+        return AMBAR
+    return ROJO
+
+
+def dias_al_dia(funcionario, periodo, hoy):
+    """(transcurridos, totales) en días computables del funcionario, descontadas sus ausencias."""
+    fin = min(hoy, periodo.fecha_termino)
+    ausente_total = dias_ausente(funcionario, periodo.fecha_inicio, periodo.fecha_termino)
+    totales = dias_habiles(periodo.fecha_inicio, periodo.fecha_termino) - len(ausente_total)
+    if fin < periodo.fecha_inicio:
+        return 0, max(totales, 0)
+    transcurridos = dias_habiles(periodo.fecha_inicio, fin) - len({d for d in ausente_total if d <= fin})
+    return max(transcurridos, 0), max(totales, 0)
+
+
+def resultado_funcionario(funcionario, periodo, hoy=None):
+    """Resultado completo de la ficha y del semáforo para un funcionario en un período."""
+    from django.utils import timezone
+
+    from gestion.models import AjusteDesempeno
+
+    hoy = hoy or timezone.localdate()
+    filas = filas_funcionario(funcionario, periodo, hoy=hoy)
+    gestion = sum((f["ponderado"] for f in filas), CERO)
+    ajustes = AjusteDesempeno.objects.filter(funcionario=funcionario, periodo=periodo)
+    felicitaciones = list(ajustes.filter(tipo=AjusteDesempeno.Tipo.FELICITACION).order_by("creado_en"))
+    reclamos = list(ajustes.filter(tipo=AjusteDesempeno.Tipo.RECLAMO))
+    felicitaciones_pct = sum((a.valor_pct for a in felicitaciones[: periodo.max_felicitaciones]), CERO)
+    reclamos_pct = sum((a.valor_pct for a in reclamos), CERO)
+    real, mostrado = cumplimiento_total(gestion, felicitaciones_pct, reclamos_pct, periodo.tope_total_pct)
+    transcurridos, totales_disp = dias_al_dia(funcionario, periodo, hoy)
+    dias_totales, disponibles = dias_computables(funcionario, periodo)
+    esperado = esperado_al_dia(transcurridos, totales_disp)
+    color = semaforo(mostrado, esperado, periodo.umbral_ambar_pct)
+    return {
+        "funcionario": funcionario,
+        "periodo": periodo,
+        "filas": filas,
+        "cumplimiento_gestion": redondear(gestion),
+        "felicitaciones": felicitaciones,
+        "felicitaciones_pct": redondear(felicitaciones_pct),
+        "reclamos": reclamos,
+        "reclamos_pct": redondear(reclamos_pct),
+        "total_real": real,
+        "total": mostrado,
+        "dias_totales": dias_totales,
+        "dias_ausencia": dias_totales - disponibles,
+        "dias_disponibles": disponibles,
+        "dias_transcurridos": transcurridos,
+        "esperado": esperado,
+        "semaforo": color,
+        "semaforo_txt": ETIQUETAS_SEMAFORO[color],
+    }

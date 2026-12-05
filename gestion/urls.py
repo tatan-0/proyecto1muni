@@ -5,6 +5,7 @@ from gestion.views import (
     logout_view, mis_tareas, panel_cumplimiento, registrar_gestion, resumen, tomar_tarea,
     revisar_tarea, semaforo, subir_evidencia,
 )
+from gestion.views import ajustes as ajustes_views
 from gestion.views import gestiones as gestiones_views
 from gestion.views import periodos as periodos_views
 from gestion.views import tubo as tubo_views
@@ -32,6 +33,7 @@ urlpatterns = [
     path("agenda/<int:pk>/estado/", tubo_views.compromiso_estado, name="compromiso_estado"),
     path("agenda/<int:pk>/reasignar/", tubo_views.compromiso_reasignar, name="compromiso_reasignar"),
     path("semaforo/", semaforo, name="semaforo"),
+    path("ajustes/nuevo/", ajustes_views.ajuste_crear, name="ajuste_crear"),
     path("resumen/", resumen, name="resumen"),
     # Tareas y evidencias
     path("tareas/", mis_tareas, name="mis_tareas"),

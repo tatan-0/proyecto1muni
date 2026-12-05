@@ -2,129 +2,69 @@
 {% block title %}Semáforo diario · SGR La Serena{% endblock %}
 {% block content %}
 <section class="space-y-8" aria-labelledby="page-title">
-    <header class="flex flex-col gap-5 border-b border-base-300 pb-6 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-            <p class="text-xs font-bold uppercase tracking-[0.16em] text-secondary">Seguimiento trimestral</p>
-            <h1 id="page-title" class="mt-2 text-3xl font-bold tracking-tight sm:text-4xl">Metas e indicadores</h1>
-            <p class="mt-3 max-w-3xl text-base-content/70">Consulta el avance del equipo y el efecto de las ausencias sobre las metas.</p>
-        </div>
-        <div class="flex shrink-0 items-center gap-3 rounded-box border border-base-300 bg-base-100 px-4 py-3 shadow-sm">
-            <span class="grid size-10 place-items-center rounded-full bg-primary/10 text-primary">
-                <svg class="size-5" aria-hidden="true"><use href="#icon-calendar"/></svg>
-            </span>
-            <span>
-                <span class="block text-xs font-semibold uppercase tracking-wide text-base-content/60">Período{% if periodo %} · {{ periodo.nombre }}{% endif %}</span>
-                <span class="mt-0.5 block font-semibold">{% if periodo %}{{ trimestre_desde|date:"d M Y" }} – {{ trimestre_hasta|date:"d M Y" }}{% else %}Sin período vigente{% endif %}</span>
-            </span>
-        </div>
-    </header>
+    {% include "gestion/_banner.html" with titulo="Semáforo de cumplimiento" subtitulo="Avance de cada funcionario comparado con lo esperado a la fecha, descontando ausencias." %}
+
+    <div class="flex flex-wrap items-end justify-between gap-3">
+        <p class="text-sm text-base-content/75">{% if periodo %}Período <strong>{{ periodo.nombre }}</strong> ({{ periodo.fecha_inicio|date:"d-m-Y" }} a {{ periodo.fecha_termino|date:"d-m-Y" }}) · cálculo al {{ hoy|date:"d-m-Y" }}{% endif %}</p>
+        {% if delegaciones %}
+        <form method="get" class="flex items-end gap-2">
+            <div class="form-control gap-1"><label for="f-del" class="text-sm font-semibold">Delegación</label>
+            <select id="f-del" name="delegacion" class="select"><option value="">Todas</option>{% for d in delegaciones %}<option value="{{ d.pk }}" {% if d.pk == delegacion_id %}selected{% endif %}>{{ d.nombre }}</option>{% endfor %}</select></div>
+            <button class="btn btn-outline" type="submit">Ver</button>
+        </form>
+        {% endif %}
+    </div>
 
     {% if not periodo %}
         <div role="alert" class="alert alert-warning">
             <span>No hay un período de medición que contenga la fecha de hoy. {% if sgr_es_admin or 'coordinador' in sgr_roles %}<a class="link font-semibold" href="{% url 'gestion:periodos_lista' %}">Crea o abre un período</a> para ver avances.{% else %}Pide a coordinación que cree el período vigente.{% endif %}</span>
         </div>
-    {% endif %}
+    {% else %}
+    <dl class="ls-stats">
+        <div class="ls-stat"><dt>Funcionarios</dt><dd>{{ cantidad_funcionarios }}</dd></div>
+        <div class="ls-stat ls-stat--verde"><dt>En meta (verde)</dt><dd>{{ conteo.VERDE }}</dd></div>
+        <div class="ls-stat ls-stat--ambar"><dt>En riesgo (ámbar)</dt><dd>{{ conteo.AMBAR }}</dd></div>
+        <div class="ls-stat ls-stat--rojo"><dt>Bajo lo esperado (rojo)</dt><dd>{{ conteo.ROJO }}</dd></div>
+    </dl>
 
-    <div class="grid gap-3 sm:grid-cols-3">
-        <article class="rounded-box border border-base-300 bg-base-100 p-4 shadow-sm sm:p-5">
-            <p class="text-sm font-medium text-base-content/65">Indicadores en seguimiento</p>
-            <p class="mt-2 text-3xl font-bold tabular-nums">{{ cantidad_indicadores }}</p>
-        </article>
-        <article class="rounded-box border border-base-300 bg-base-100 p-4 shadow-sm sm:p-5">
-            <p class="text-sm font-medium text-base-content/65">Acciones válidas registradas</p>
-            <p class="mt-2 text-3xl font-bold tabular-nums">{{ total_acciones_validas }}</p>
-        </article>
-        <article class="rounded-box border border-base-300 bg-base-100 p-4 shadow-sm sm:p-5">
-            <p class="text-sm font-medium text-base-content/65">Funcionarios en seguimiento</p>
-            <p class="mt-2 text-3xl font-bold tabular-nums">{{ cantidad_funcionarios }}</p>
-        </article>
-    </div>
-
-    <aside class="flex gap-3 rounded-box border border-info/25 bg-info/5 p-4 text-sm">
-        <svg class="mt-0.5 size-5 shrink-0 text-info" aria-hidden="true"><use href="#icon-target"/></svg>
-        <p class="text-base-content/75">Solo cuentan acciones realizadas con nombre y teléfono de usuario. Las coordinaciones, gestiones con un delegado como usuario y “otra gestión” no aportan avance. El tope por indicador es {% if periodo %}{{ periodo.tope_item_pct }}{% else %}120{% endif %}%.</p>
-    </aside>
-
-    <section aria-labelledby="indicators-heading">
-        <div class="mb-4">
-            <h2 id="indicators-heading" class="text-xl font-bold">Avance por indicador</h2>
-            <p class="mt-1 text-sm text-base-content/65">Los resultados se agrupan por cargo para el equipo visible.</p>
-        </div>
-
-        <div class="municipal-panel hidden overflow-x-auto rounded-box md:block">
-            <table class="municipal-table table table-zebra w-full">
-                <caption class="sr-only">Avance trimestral de indicadores visibles</caption>
-                <thead>
-                    <tr>
-                        <th scope="col">Indicador</th>
-                        <th scope="col">Cargo</th>
-                        <th scope="col">Meta ajustada</th>
-                        <th scope="col">Acciones válidas</th>
-                        <th scope="col">Avance</th>
-                        <th scope="col">Puntaje referencial</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {% for fila in filas %}
-                        <tr>
-                            <th scope="row" class="font-semibold">{{ fila.indicador.nombre }}</th>
-                            <td>{{ fila.indicador.cargo.nombre }}</td>
-                            <td class="tabular-nums">{{ fila.meta_ajustada }} {{ fila.indicador.unidad_medida }}</td>
-                            <td class="tabular-nums">{{ fila.acciones }}</td>
-                            <td class="min-w-52">
-                                <div class="flex items-center gap-3">
-                                    <progress class="progress progress-primary w-full max-w-32" value="{{ fila.avance }}" max="120" aria-label="Avance de {{ fila.indicador.nombre }}"></progress>
-                                    <span class="min-w-12 text-right font-semibold tabular-nums">{{ fila.avance }}%</span>
-                                </div>
-                            </td>
-                            <td class="whitespace-nowrap font-semibold tabular-nums">{{ fila.puntaje }} <span class="font-normal text-base-content/55">/ {{ fila.indicador.ponderador }}</span></td>
-                        </tr>
-                    {% empty %}
-                        <tr><td colspan="6" class="py-10 text-center text-base-content/65">No hay indicadores activos para los funcionarios visibles.</td></tr>
-                    {% endfor %}
-                </tbody>
-            </table>
-        </div>
-
-        <div class="space-y-3 md:hidden">
-            {% for fila in filas %}
-                <article class="rounded-box border border-base-300 bg-base-100 p-4 shadow-sm">
-                    <div class="flex items-start justify-between gap-3">
-                        <div>
-                            <h3 class="font-bold leading-snug">{{ fila.indicador.nombre }}</h3>
-                            <p class="mt-1 text-sm text-base-content/65">{{ fila.indicador.cargo.nombre }}</p>
-                        </div>
-                        {% if fila.avance >= 100 %}
-                            <span class="badge badge-success badge-soft shrink-0">Meta cumplida</span>
-                        {% elif fila.avance > 0 %}
-                            <span class="badge badge-warning badge-soft shrink-0">En progreso</span>
-                        {% else %}
-                            <span class="badge badge-ghost shrink-0">Sin avance</span>
-                        {% endif %}
-                    </div>
-                    <div class="mt-4">
-                        <div class="mb-2 flex items-center justify-between text-sm">
-                            <span class="font-medium">Avance del equipo</span>
-                            <span class="font-bold tabular-nums">{{ fila.avance }}%</span>
-                        </div>
-                        <progress class="progress progress-primary w-full" value="{{ fila.avance }}" max="120" aria-label="Avance de {{ fila.indicador.nombre }}"></progress>
-                    </div>
-                    <dl class="mt-4 grid grid-cols-3 gap-2 border-t border-base-300 pt-3 text-sm">
-                        <div><dt class="text-xs text-base-content/60">Meta</dt><dd class="mt-1 font-semibold tabular-nums">{{ fila.meta_ajustada }} {{ fila.indicador.unidad_medida }}</dd></div>
-                        <div><dt class="text-xs text-base-content/60">Acciones</dt><dd class="mt-1 font-semibold tabular-nums">{{ fila.acciones }}</dd></div>
-                        <div><dt class="text-xs text-base-content/60">Puntaje*</dt><dd class="mt-1 font-semibold tabular-nums">{{ fila.puntaje }} / {{ fila.indicador.ponderador }}</dd></div>
-                    </dl>
-                </article>
+    <section aria-labelledby="funcionarios-heading" class="ls-panel" style="overflow-x:auto">
+        <h2 id="funcionarios-heading" class="ls-h2">Semáforo por funcionario</h2>
+        <table class="table table-zebra w-full">
+            <caption class="sr-only">Semáforo de cumplimiento por funcionario</caption>
+            <thead><tr>
+                <th scope="col">Funcionario</th><th scope="col">Cargo</th><th scope="col">Días totales</th><th scope="col">Ausencias</th>
+                <th scope="col">Días disponibles</th><th scope="col">Objetivo al día</th><th scope="col">Avance</th><th scope="col">Semáforo</th>
+                {% if puede_ingresar_ajustes %}<th scope="col"><span class="sr-only">Acciones</span></th>{% endif %}
+            </tr></thead>
+            <tbody>
+            {% for r in resultados %}
+                <tr>
+                    <th scope="row"><a class="link" href="{% url 'gestion:ficha' %}?funcionario={{ r.funcionario.pk }}">{{ r.funcionario.nombre }}</a><span class="block text-xs text-base-content/60">{{ r.funcionario.delegacion.nombre }}</span></th>
+                    <td>{{ r.funcionario.cargo.nombre }}</td>
+                    <td class="tabular-nums">{{ r.dias_totales }}</td>
+                    <td class="tabular-nums">{{ r.dias_ausencia }}</td>
+                    <td class="tabular-nums">{{ r.dias_disponibles }}</td>
+                    <td class="tabular-nums">{{ r.esperado|floatformat:1 }} %</td>
+                    <td class="min-w-40"><div class="flex items-center gap-2"><div class="ls-barra" aria-hidden="true"><span style="width:{% if r.total > 100 %}100{% else %}{{ r.total|floatformat:0 }}{% endif %}%"></span><i style="left:{{ r.esperado|floatformat:0 }}%"></i></div><span class="font-semibold tabular-nums">{{ r.total|floatformat:1 }} %</span></div></td>
+                    <td><span class="ls-semaforo ls-semaforo--{{ r.semaforo }}">{{ r.semaforo_txt }}</span></td>
+                    {% if puede_ingresar_ajustes %}<td><a class="link text-sm" href="{% url 'gestion:ajuste_crear' %}?funcionario={{ r.funcionario.pk }}">Felicitación / reclamo</a></td>{% endif %}
+                </tr>
             {% empty %}
-                <div class="rounded-box border border-dashed border-base-300 bg-base-100 px-5 py-10 text-center text-base-content/65">No hay indicadores activos para los funcionarios visibles.</div>
+                <tr><td colspan="9" class="py-8 text-center text-base-content/70">No hay funcionarios visibles con indicadores en este período.</td></tr>
             {% endfor %}
-        </div>
-
-        <details class="mt-4 rounded-box border border-base-300 bg-base-100 px-4 py-3 text-sm">
-            <summary class="cursor-pointer font-semibold">Cómo se calcula este resultado</summary>
-            <p class="mt-2 max-w-4xl leading-relaxed text-base-content/70">El cálculo mostrado es referencial: ponderador × avance/meta, con tope en 120%. Las metas se ajustan proporcionalmente a los días hábiles de ausencia del trimestre. La fórmula definitiva debe validarse con la matriz oficial.</p>
+            </tbody>
+        </table>
+        <details class="mt-4 text-sm">
+            <summary class="cursor-pointer font-semibold">Cómo se calcula</summary>
+            <ul class="mt-2 list-disc space-y-1 pl-5 text-base-content/75">
+                <li>Cumplimiento por ítem = avance ÷ meta ajustada × 100, con tope de {{ periodo.tope_item_pct }} %. Solo suman gestiones aprobadas.</li>
+                <li>Avance = suma de (ponderador × cumplimiento ÷ 100) + {{ periodo.valor_felicitacion_pct }} por felicitación (máximo {{ periodo.max_felicitaciones }}) − reclamos; se muestra entre 0 y {{ periodo.tope_total_pct }} %.</li>
+                <li>Objetivo al día = días computables transcurridos ÷ días computables del funcionario × 100 (descontando ausencias).</li>
+                <li><span class="ls-semaforo ls-semaforo--VERDE">En meta</span> avance ≥ objetivo · <span class="ls-semaforo ls-semaforo--AMBAR">En riesgo</span> avance ≥ {{ periodo.umbral_ambar_pct }} % del objetivo · <span class="ls-semaforo ls-semaforo--ROJO">Bajo lo esperado</span> menor que eso.</li>
+            </ul>
         </details>
     </section>
+    {% endif %}
 
     {% if puede_ingresar_ausencia %}
         <section class="grid gap-5 lg:grid-cols-[minmax(0,1.15fr)_minmax(18rem,0.85fr)]" aria-labelledby="absence-heading">
@@ -195,27 +135,5 @@
         </div>
     </section>
 
-    <section aria-labelledby="funcionarios-heading">
-        <div class="mb-4">
-            <h2 id="funcionarios-heading" class="text-xl font-bold">Avance por funcionario</h2>
-            <p class="mt-1 text-sm text-base-content/65">Período {{ periodo.nombre|default:'sin definir' }}. Si no hay meta individual, se usa la meta del cargo.</p>
-        </div>
-        <div class="municipal-panel overflow-x-auto rounded-box">
-            <table class="municipal-table table table-zebra w-full">
-                <caption class="sr-only">Avance de cada funcionario por indicador, con tareas aprobadas</caption>
-                <thead><tr><th scope="col">Funcionario</th><th scope="col">Indicador</th><th scope="col">Meta</th><th scope="col">Avance</th></tr></thead>
-                <tbody>
-                    {% for fila in filas_funcionario %}
-                        <tr>
-                            <th scope="row">{{ fila.funcionario.nombre }}</th>
-                            <td>{{ fila.indicador.nombre }}</td>
-                            <td>{{ fila.meta }} {{ fila.indicador.unidad_medida }} {% if fila.propia %}<span class="badge badge-outline">individual</span>{% else %}<span class="badge badge-ghost">del cargo</span>{% endif %}</td>
-                            <td>{{ fila.avance }} / {{ fila.meta }} <span class="badge badge-ghost">{{ fila.porcentaje|floatformat:1 }}%</span></td>
-                        </tr>
-                    {% empty %}<tr><td colspan="4" class="py-8 text-center text-base-content/70">No hay funcionarios con indicadores activos.</td></tr>{% endfor %}
-                </tbody>
-            </table>
-        </div>
-    </section>
 </section>
 {% endblock %}

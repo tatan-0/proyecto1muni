@@ -150,6 +150,10 @@ class Cargo(models.Model):
         validators=[RegexValidator(r"^[A-Z]{3,4}$", "Usa de 3 a 4 letras mayúsculas, sin tildes.")],
         help_text="Ej.: PYG. Se antepone al código de cada gestión (PYG0708-0001).",
     )
+    valor_reclamo_pct = models.PositiveSmallIntegerField(
+        "descuento por reclamo (%)", default=30, validators=[MaxValueValidator(100)],
+        help_text="Puntos que resta cada reclamo formal. Por defecto 30; Coordinador de Servicios Comunitarios 20.",
+    )
     activo = models.BooleanField("activo", default=True)
 
     class Meta:
@@ -923,3 +927,55 @@ class CompromisoHistorial(models.Model):
         ordering = ["fecha", "pk"]
         verbose_name = "historial de compromiso"
         verbose_name_plural = "historial de compromisos"
+
+
+
+# --- Felicitaciones y reclamos (RF-024, RF-025, RN-005, RN-006) ---------------
+def ruta_adjunto_ajuste(instance, filename):
+    import secrets
+
+    extension = filename.rsplit(".", 1)[-1].lower() if "." in filename else "bin"
+    if extension not in {"pdf", "jpg", "jpeg", "png", "webp"}:
+        extension = "bin"
+    return f"ajustes/{timezone.localdate():%Y/%m}/{secrets.token_hex(8)}.{extension}"
+
+
+class AjusteDesempeno(models.Model):
+    class Tipo(models.TextChoices):
+        FELICITACION = "FELICITACION", "Felicitación"
+        RECLAMO = "RECLAMO", "Reclamo"
+
+    class Medio(models.TextChoices):
+        CORREO = "CORREO", "Correo al delegado"
+        WHATSAPP = "WHATSAPP", "WhatsApp al delegado"
+        LIBRO = "LIBRO", "Libro de observaciones"
+        CARTA = "CARTA", "Carta o documento escrito"
+
+    funcionario = models.ForeignKey(
+        Funcionario, on_delete=models.PROTECT, related_name="ajustes", verbose_name="funcionario"
+    )
+    periodo = models.ForeignKey(
+        "PeriodoMedicion", on_delete=models.PROTECT, related_name="ajustes", verbose_name="período"
+    )
+    tipo = models.CharField("tipo", max_length=12, choices=Tipo.choices)
+    fecha = models.DateField("fecha del respaldo")
+    medio = models.CharField("medio de respaldo", max_length=10, choices=Medio.choices)
+    descripcion = models.TextField("descripción")
+    por_mala_atencion = models.BooleanField(
+        "el reclamo es por mala atención del funcionario", default=False,
+    )
+    adjunto = models.FileField("adjunto (opcional)", upload_to=ruta_adjunto_ajuste, blank=True)
+    valor_pct = models.DecimalField("valor aplicado (%)", max_digits=5, decimal_places=2, editable=False)
+    ingresado_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="ajustes_ingresados",
+        verbose_name="ingresado por",
+    )
+    creado_en = models.DateTimeField("ingresado en", auto_now_add=True)
+
+    class Meta:
+        ordering = ["-fecha", "-creado_en"]
+        verbose_name = "felicitación o reclamo"
+        verbose_name_plural = "felicitaciones y reclamos"
+
+    def __str__(self):
+        return f"{self.get_tipo_display()} · {self.funcionario} · {self.fecha}"

@@ -4,6 +4,7 @@ from django.core.exceptions import ValidationError
 from django.db.models import Q
 
 from gestion.models import (
+    AjusteDesempeno,
     AreaApoyo,
     Ausencia,
     Cargo,
@@ -50,7 +51,7 @@ class DelegacionForm(SGRModelForm):
 class CargoForm(SGRModelForm):
     class Meta:
         model = Cargo
-        fields = ("nombre", "area", "prefijo", "funciones", "activo")
+        fields = ("nombre", "area", "prefijo", "valor_reclamo_pct", "funciones", "activo")
         labels = {"funciones": "Funciones principales"}
 
     def __init__(self, *args, **kwargs):
@@ -58,6 +59,12 @@ class CargoForm(SGRModelForm):
         self.fields["funciones"].help_text = "Responsabilidades del cargo según el Descriptor de Funciones 2026."
         # Se acepta en minúsculas: se convierte a mayúsculas y el modelo valida el formato final.
         self.fields["prefijo"].validators = []
+
+        self.fields["valor_reclamo_pct"].required = False
+
+    def clean_valor_reclamo_pct(self):
+        valor = self.cleaned_data.get("valor_reclamo_pct")
+        return 30 if valor is None else valor
 
     def clean_prefijo(self):
         prefijo = (self.cleaned_data.get("prefijo") or "").strip().upper()
@@ -302,6 +309,32 @@ class CompromisoForm(SGRModelForm):
         if delegacion is not None:
             self.instance.delegacion = delegacion
         return data
+
+
+class AjusteDesempenoForm(SGRModelForm):
+    class Meta:
+        model = AjusteDesempeno
+        fields = ("funcionario", "tipo", "fecha", "medio", "descripcion", "por_mala_atencion", "adjunto")
+        widgets = {
+            "fecha": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
+            "descripcion": forms.Textarea(attrs={"rows": 3}),
+            "adjunto": forms.ClearableFileInput(attrs={"accept": "application/pdf,image/jpeg,image/png,image/webp"}),
+        }
+
+    def __init__(self, *args, funcionarios, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["funcionario"].queryset = funcionarios
+        self.fields["descripcion"].help_text = "Resume el respaldo formal: quién lo envió, cuándo y qué dice."
+        self.fields["por_mala_atencion"].help_text = "Obligatorio para reclamos: solo cuentan los escritos por mala atención."
+
+    def clean_adjunto(self):
+        adjunto = self.cleaned_data.get("adjunto")
+        if adjunto and hasattr(adjunto, "content_type"):
+            if adjunto.size > 5 * 1024 * 1024:
+                raise forms.ValidationError("El adjunto no puede superar 5 MB.")
+            if adjunto.content_type not in ("application/pdf", "image/jpeg", "image/png", "image/webp"):
+                raise forms.ValidationError("Adjunta un PDF o una imagen JPG, PNG o WebP.")
+        return adjunto
 
 
 class AreaApoyoForm(SGRModelForm):

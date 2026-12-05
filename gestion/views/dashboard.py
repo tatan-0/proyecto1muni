@@ -15,6 +15,8 @@ from gestion.models import (
 )
 from gestion.services import calculos
 from gestion.services import gestiones as servicio_gestiones
+from gestion.services.ajustes import puede_ingresar_ajustes
+from gestion.services.auditoria import auditar, instantanea
 from gestion.services.periodos import periodo_vigente
 from gestion.permissions import (
     es_solo_lectura, funcionarios_visibles, roles_de, usuario_es_admin, usuario_tiene_acceso_sgr,
@@ -108,7 +110,6 @@ def ficha(request):
 
 @sgr_access_required
 def semaforo(request):
-    staff = funcionarios_visibles(request.user).filter(activo=True)
     today = timezone.localdate()
     periodo = periodo_vigente(today)
     is_delegate = request.user.groups.filter(name="DELEGADO").exists()
@@ -124,70 +125,42 @@ def semaforo(request):
             ausencia.ingresado_por = request.user
             ausencia.full_clean()
             ausencia.save()
-            messages.success(request, "Ausencia ingresada; las metas del período fueron ajustadas.")
+            auditar(request.user, "crear", ausencia, despues=instantanea(ausencia), request=request)
+            messages.success(request, "Ausencia ingresada; las metas y el objetivo al día fueron recalculados.")
             return redirect("gestion:semaforo")
-
     if is_delegate and profile:
-        staff = staff.filter(delegacion=profile.delegacion)
         ausencia_form = ausencia_form or AusenciaForm(delegacion=profile.delegacion)
-    else:
-        staff = staff.none() if not usuario_es_admin(request.user) else staff
 
-    personas = list(staff.select_related("cargo", "usuario"))
-    rows, filas_funcionario, absences = [], [], Ausencia.objects.none()
+    staff = funcionarios_visibles(request.user).filter(activo=True)
+    delegaciones = Delegacion.objects.filter(activo=True, pk__in=staff.values("delegacion_id"))
+    delegacion_id = _int_or_none(request.GET.get("delegacion"))
+    if delegacion_id:
+        staff = staff.filter(delegacion_id=delegacion_id)
+    personas = list(staff.select_related("cargo", "delegacion").order_by("delegacion__nombre", "nombre"))
+    resultados = []
     if periodo is not None:
-        por_indicador = {}
-        for persona in personas:
-            for fila in calculos.filas_funcionario(persona, periodo, hoy=today):
-                filas_funcionario.append({
-                    "funcionario": persona,
-                    "indicador": fila["indicador_periodo"],
-                    "meta": fila["meta_ajustada"],
-                    "propia": fila["meta_propia"],
-                    "avance": fila["avance"],
-                    "porcentaje": fila["cumplimiento_pct"],
-                })
-                acumulado = por_indicador.setdefault(
-                    fila["indicador_periodo"].pk,
-                    {"indicador": fila["indicador_periodo"], "meta_ajustada": 0, "acciones": 0},
-                )
-                acumulado["meta_ajustada"] += fila["meta_ajustada"]
-                acumulado["acciones"] += fila["avance"]
-        for acumulado in por_indicador.values():
-            avance = calculos.cumplimiento_item(
-                acumulado["acciones"], acumulado["meta_ajustada"], periodo.tope_item_pct
-            )
-            acumulado["avance"] = avance
-            acumulado["puntaje"] = calculos.ponderado_item(acumulado["indicador"].ponderador, avance)
-            rows.append(acumulado)
-        rows.sort(key=lambda r: (r["indicador"].cargo.nombre, r["indicador"].nombre))
+        resultados = [calculos.resultado_funcionario(p, periodo, hoy=today) for p in personas]
+    conteo = {color: sum(1 for r in resultados if r["semaforo"] == color) for color in ("VERDE", "AMBAR", "ROJO")}
+    absences = Ausencia.objects.none()
+    if periodo is not None:
         absences = (
             Ausencia.objects.filter(
-                funcionario__in=staff,
-                fecha_hasta__gte=periodo.fecha_inicio,
-                fecha_desde__lte=periodo.fecha_termino,
-            )
-            .select_related("funcionario")
-            .order_by("-fecha_desde")
+                funcionario__in=staff, fecha_hasta__gte=periodo.fecha_inicio, fecha_desde__lte=periodo.fecha_termino,
+            ).select_related("funcionario").order_by("-fecha_desde")
         )
-
-    return render(
-        request,
-        "gestion/semaforo.html",
-        {
-            "periodo": periodo,
-            "filas": rows,
-            "cantidad_indicadores": len(rows),
-            "total_acciones_validas": sum(row["acciones"] for row in rows),
-            "cantidad_funcionarios": len(personas),
-            "ausencia_form": ausencia_form,
-            "puede_ingresar_ausencia": is_delegate and profile is not None,
-            "ausencias": absences,
-            "trimestre_desde": periodo.fecha_inicio if periodo else None,
-            "trimestre_hasta": periodo.fecha_termino if periodo else None,
-            "filas_funcionario": filas_funcionario,
-        },
-    )
+    return render(request, "gestion/semaforo.html", {
+        "periodo": periodo,
+        "hoy": today,
+        "resultados": resultados,
+        "conteo": conteo,
+        "delegaciones": delegaciones if delegaciones.count() > 1 else None,
+        "delegacion_id": delegacion_id,
+        "ausencia_form": ausencia_form,
+        "puede_ingresar_ausencia": is_delegate and profile is not None,
+        "puede_ingresar_ajustes": puede_ingresar_ajustes(request.user),
+        "ausencias": absences,
+        "cantidad_funcionarios": len(personas),
+    })
 
 
 @sgr_required

@@ -149,3 +149,16 @@
 .ls-grupo-fecha { margin: 1.25rem 0 .5rem; font-weight: 800; color: var(--ls-burdeos); }
 .ls-filtros { display: grid; gap: .75rem; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); align-items: end; }
 .ls-filtros-aplicados { font-size: .85rem; color: #555; margin: .5rem 0 1rem; }
+
+/* --- Semáforo (RN-008): color + texto + forma --- */
+.ls-semaforo { display: inline-flex; align-items: center; gap: .45rem; padding: .2rem .7rem; border-radius: 999px; font-weight: 800; font-size: .8rem; border: 2px solid transparent; white-space: nowrap; }
+.ls-semaforo::before { content: ""; width: .8rem; height: .8rem; border-radius: 999px; background: currentColor; box-shadow: 0 0 0 2px rgba(255,255,255,.7); }
+.ls-semaforo--VERDE { background: #e3f4e8; color: #17603a; border-color: #8fcca3; }
+.ls-semaforo--AMBAR { background: #fff3d6; color: #7a4f00; border-color: #e9c46a; }
+.ls-semaforo--ROJO { background: #fde4e4; color: #8f1d1d; border-color: #ee9b9b; }
+.ls-stat--verde { border-left-color: #2f855a; }
+.ls-stat--ambar { border-left-color: #d69e2e; }
+.ls-stat--rojo { border-left-color: #c53030; }
+.ls-barra { position: relative; height: .6rem; border-radius: 999px; background: var(--ls-arena); overflow: hidden; min-width: 6rem; }
+.ls-barra > span { position: absolute; inset: 0 auto 0 0; background: var(--ls-mar); border-radius: 999px; }
+.ls-barra > i { position: absolute; top: -2px; bottom: -2px; width: 2px; background: var(--ls-burdeos); }

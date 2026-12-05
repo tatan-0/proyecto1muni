@@ -5,6 +5,7 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.admin import UserAdmin as BaseUserAdmin
 
 from .models import (
+    AjusteDesempeno,
     AreaApoyo,
     Compromiso,
     CompromisoHistorial,
@@ -119,7 +120,7 @@ class DelegacionAdmin(admin.ModelAdmin):
 
 @admin.register(Cargo)
 class CargoAdmin(admin.ModelAdmin):
-    list_display = ("nombre", "area", "prefijo", "activo")
+    list_display = ("nombre", "area", "prefijo", "valor_reclamo_pct", "activo")
     list_filter = ("activo", "area")
     search_fields = ("nombre", "area", "funciones")
 
@@ -279,3 +280,10 @@ class CompromisoAdmin(admin.ModelAdmin):
     search_fields = ("actividad_solicitud_problema", "solicitante", "territorio")
     readonly_fields = ("numero", "estado", "fecha_realizado", "creado_por", "creado_en", "version")
     inlines = [CompromisoHistorialInline]
+
+
+@admin.register(AjusteDesempeno)
+class AjusteDesempenoAdmin(admin.ModelAdmin):
+    list_display = ("funcionario", "periodo", "tipo", "fecha", "medio", "valor_pct", "ingresado_por")
+    list_filter = ("tipo", "periodo")
+    readonly_fields = ("valor_pct", "ingresado_por", "creado_en")
