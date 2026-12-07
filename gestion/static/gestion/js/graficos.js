@@ -48,7 +48,7 @@
       const horizontal = chart.options.indexAxis === "y";
       const eje = horizontal ? chart.scales.x : chart.scales.y;
       if (!eje) return;
-      refs.forEach((ref) => {
+      refs.forEach((ref, i) => {
         const p = eje.getPixelForValue(ref.valor);
         ctx.save();
         ctx.strokeStyle = COLORES[ref.color] || ref.color || COLORES.tinta;
@@ -61,7 +61,13 @@
         ctx.setLineDash([]);
         ctx.fillStyle = ctx.strokeStyle;
         ctx.font = "600 11px system-ui, sans-serif";
-        if (horizontal) { ctx.textAlign = "center"; ctx.fillText(ref.etiqueta, p, chartArea.top - 4); }
+        if (horizontal) {
+          // Con varias líneas cercanas (meta y tope) las etiquetas se abren a cada lado para no solaparse.
+          const lado = refs.length < 2 ? "center" : i % 2 === 0 ? "right" : "left";
+          const dx = lado === "right" ? -4 : lado === "left" ? 4 : 0;
+          ctx.textAlign = lado;
+          ctx.fillText(ref.etiqueta, p + dx, chartArea.top - 4);
+        }
         else { ctx.textAlign = "right"; ctx.fillText(ref.etiqueta, chartArea.right, p - 5); }
         ctx.restore();
       });
@@ -80,11 +86,11 @@
       ctx.textAlign = "center";
       ctx.fillStyle = COLORES.tinta;
       ctx.font = "800 26px system-ui, sans-serif";
-      ctx.fillText(opciones.texto, x, y - (opciones.subtexto ? 6 : -8));
+      ctx.fillText(opciones.texto, x, y - (opciones.subtexto ? (opciones.mitad ? 14 : 6) : -8));
       if (opciones.subtexto) {
         ctx.font = "500 12px system-ui, sans-serif";
         ctx.fillStyle = "#64748b";
-        ctx.fillText(opciones.subtexto, x, y + 14);
+        ctx.fillText(opciones.subtexto, x, y + (opciones.mitad ? 8 : 14));
       }
       ctx.restore();
     },
@@ -142,10 +148,14 @@
       const pct = total ? Math.round((c.parsed / total) * 1000) / 10 : 0;
       return `${c.label}: ${fmt(c.parsed)} (${fmt(pct, "%")})`;
     };
-    opciones.plugins.sgrCentro = { texto: fmt(total), subtexto: datos.centro || "en total" };
+    opciones.plugins.sgrCentro = { texto: fmt(total), subtexto: total ? datos.centro || "en total" : `sin ${datos.centro || "datos"} aún` };
+    const datasets = [{ label: serie.nombre, data: serie.valores, backgroundColor: colores, borderColor: "#fff", borderWidth: 2, hoverOffset: 6 }];
+    // Sin datos, un anillo gris deja claro que el gráfico está vacío (la leyenda sigue mostrando las categorías).
+    if (!total) datasets.push({ label: "Sin datos", data: [1], backgroundColor: [COLORES.grisClaro], borderWidth: 0, hoverOffset: 0 });
+    if (!total) opciones.plugins.tooltip = { enabled: false };
     return new Chart(canvas, {
       type: "doughnut",
-      data: { labels: datos.etiquetas, datasets: [{ label: serie.nombre, data: serie.valores, backgroundColor: colores, borderColor: "#fff", borderWidth: 2, hoverOffset: 6 }] },
+      data: { labels: datos.etiquetas, datasets },
       options: opciones,
       plugins: [textoCentro],
     });
@@ -156,7 +166,11 @@
     const opciones = base(datos);
     opciones.indexAxis = horizontal ? "y" : "x";
     const ejeValor = { beginAtZero: true, suggestedMax: datos.max || undefined, ticks: { callback: (n) => fmt(n, datos.sufijo) }, grid: { color: "rgba(0,0,0,.06)" } };
-    const ejeCategoria = { grid: { display: false }, ticks: { autoSkip: false } };
+    const recortar = (t) => (t.length > 30 ? `${t.slice(0, 28)}…` : t);
+    const ejeCategoria = {
+      grid: { display: false },
+      ticks: { autoSkip: false, callback(v) { return recortar(String(this.getLabelForValue(v))); } },
+    };
     opciones.scales = horizontal ? { x: ejeValor, y: ejeCategoria } : { x: ejeCategoria, y: ejeValor };
     opciones.layout = { padding: { top: 16, right: 8 } };
     const datasets = datos.series.map((s, i) => ({
@@ -204,7 +218,7 @@
     opciones.plugins.tooltip = { enabled: false };
     opciones.plugins.sgrCentro = { texto: fmt(valor, "%"), subtexto: datos.centro || "cumplimiento", mitad: true };
     opciones.plugins.sgrMarca = { valor: datos.esperado, max, etiqueta: `Esperado ${fmt(datos.esperado, "%")}` };
-    opciones.layout = { padding: { top: 28, left: 24, right: 24 } };
+    opciones.layout = { padding: { top: 28, left: 24, right: 24, bottom: 6 } };
     return new Chart(canvas, {
       type: "doughnut",
       data: { labels: ["Cumplimiento", "Restante"], datasets: [{ data: [lleno, Math.max(max - lleno, 0)], backgroundColor: [color, COLORES.grisClaro], borderWidth: 0 }] },

@@ -1,0 +1,18 @@
+{% comment %}Gráficos de "cómo voy avanzando". Parámetros: g (services.graficos.graficos_funcionario), propio (bool).{% endcomment %}
+{% if g %}
+<section class="ls-panel mb-6" aria-labelledby="avance-heading">
+    <h2 id="avance-heading" class="ls-h2">{% if propio %}Cómo voy avanzando{% else %}Cómo va avanzando{% endif %}</h2>
+    <p class="mb-4 text-sm text-base-content/70">
+        {% if g.proyeccion_cierre is not None %}Al ritmo actual, la proyección al cierre del período es <strong>{{ g.proyeccion_cierre|floatformat:1 }} %</strong>.{% else %}Aún no hay días transcurridos para proyectar el cierre.{% endif %}
+        Cada gráfico trae sus datos en una tabla.
+    </p>
+    <div class="sgr-graficos sgr-graficos--2">
+        {% include "gestion/_grafico.html" with gid="medidor" tipo="medidor" titulo="Cumplimiento total" descripcion="Avance ponderado frente al 100 %; la marca indica lo esperado a hoy." datos=g.medidor sufijo="%" alto=220 %}
+        {% include "gestion/_grafico.html" with gid="linea-avance" tipo="linea" titulo="Avance acumulado del período" descripcion="Real, esperado lineal y proyección al cierre al ritmo actual." datos=g.linea sufijo="%" %}
+        {% include "gestion/_grafico.html" with gid="items" tipo="barras-meta" titulo="Cumplimiento por ítem" descripcion="Porcentaje de la meta de cada ítem, con la meta (100 %) y el tope." datos=g.items sufijo="%" %}
+        {% include "gestion/_grafico.html" with gid="ingresos" tipo="barras-meta" titulo="Gestiones por día" descripcion="Últimos días hábiles, contados por fecha de realización; la línea es el máximo diario." datos=g.ingresos %}
+        {% include "gestion/_grafico.html" with gid="torta-items" tipo="torta" titulo="Gestiones por ítem" descripcion="Todas las gestiones del período, por ítem." datos=g.torta_items %}
+        {% include "gestion/_grafico.html" with gid="torta-estados" tipo="torta" titulo="Gestiones por estado" descripcion="Solo las aprobadas y contabilizables suman al avance." datos=g.torta_estados %}
+    </div>
+</section>
+{% endif %}

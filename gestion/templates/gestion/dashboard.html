@@ -8,6 +8,7 @@
 
     {% if mi_perfil %}
     {% include "gestion/_mis_metas.html" with panel=panel periodo=periodo propio=True cargo=mi_perfil.cargo %}
+    {% include "gestion/_graficos_funcionario.html" with g=graficos propio=True %}
     {% endif %}
 
     {% if pendientes_validar is not None or vencidos is not None %}
@@ -43,6 +44,7 @@
     </section>
     {% endif %}
 
+    {% include "gestion/_graficos_globales.html" with g=graficos_globales %}
     {% if por_delegacion %}
     <section class="ls-panel mb-6" style="overflow-x:auto" aria-labelledby="deleg-heading">
         <h2 id="deleg-heading" class="ls-h2">Todas las delegaciones</h2>
@@ -75,3 +77,4 @@
     {% endif %}
 </section>
 {% endblock %}
+{% block scripts %}{% include "gestion/_graficos_js.html" %}{% endblock %}

@@ -13,6 +13,7 @@ from gestion.models import (
     Ausencia, Compromiso, Delegacion, Funcionario, Gestion, Indicador, PeriodoMedicion, Tarea,
 )
 from gestion.services import calculos
+from gestion.services import graficos as servicio_graficos
 from gestion.services import panel as servicio_panel
 from gestion.services import gestiones as servicio_gestiones
 from gestion.services import alertas as alertas_servicio
@@ -90,6 +91,9 @@ def dashboard(request):
         contexto["panel"] = (
             servicio_panel.panel_metas(perfil, periodo, hoy, resultado=contexto["mi_resultado"]) if periodo else None
         )
+        contexto["graficos"] = (
+            servicio_graficos.graficos_funcionario(perfil, periodo, hoy, contexto["mi_resultado"]) if periodo else None
+        )
         contexto["por_corregir"] = Gestion.objects.filter(
             funcionario=perfil, estado_validacion__in=(Gestion.EstadoValidacion.RECHAZADA, Gestion.EstadoValidacion.CORRECCION)
         )
@@ -118,6 +122,7 @@ def dashboard(request):
             filas.append({"delegacion": delegacion, **{k: r[k] for k in ("promedio", "pct_tubo", "cumple_colectivo", "semaforos")},
                           "funcionarios": len(r["filas"])})
         contexto["por_delegacion"] = filas
+        contexto["graficos_globales"] = servicio_graficos.graficos_globales(filas, visible_staff, periodo) if filas else None
     hora = timezone.localtime().hour
     saludo = "Buenos días" if 5 <= hora < 12 else "Buenas tardes" if 12 <= hora < 20 else "Buenas noches"
     nombre = user.first_name or user.get_username()
@@ -135,6 +140,7 @@ def ficha(request):
     periodo, hoy = _periodo_seleccionado(request)
     resultado = None
     panel = None
+    graficos = None
     actividades = Gestion.objects.none()
     compromisos = Compromiso.objects.none()
     if funcionario:
@@ -143,6 +149,7 @@ def ficha(request):
         if periodo:
             resultado = calculos.resultado_funcionario(funcionario, periodo, hoy=hoy)
             panel = servicio_panel.panel_metas(funcionario, periodo, hoy, resultado=resultado)
+            graficos = servicio_graficos.graficos_funcionario(funcionario, periodo, hoy, resultado)
             actividades = actividades.filter(fecha__gte=periodo.fecha_inicio, fecha__lte=periodo.fecha_termino)
             compromisos = compromisos.filter(periodo=periodo)
     return render(
@@ -155,6 +162,7 @@ def ficha(request):
             "periodos": PeriodoMedicion.objects.all(),
             "resultado": resultado,
             "panel": panel,
+            "graficos": graficos,
             "es_propia": bool(funcionario) and funcionario.usuario_id == request.user.pk,
             "alerta_rrhh": bool(funcionario and periodo and alerta_rrhh(funcionario, periodo)),
             "actividades": actividades,
@@ -189,6 +197,7 @@ def resumen(request):
         equipo = staff.filter(delegacion=delegacion)
         compromisos = Compromiso.objects.filter(delegacion=delegacion, periodo=periodo)
         contexto["resumen"] = servicio_resumen.resumen_delegacion(equipo, periodo, hoy, compromisos=compromisos)
+        contexto["graficos_delegacion"] = servicio_graficos.graficos_delegacion(contexto["resumen"], compromisos, periodo, hoy)
     elif periodo:
         filas = []
         for d in delegaciones:
@@ -196,6 +205,7 @@ def resumen(request):
                                                     compromisos=Compromiso.objects.filter(delegacion=d, periodo=periodo))
             filas.append({"delegacion": d, **r})
         contexto["por_delegacion"] = filas
+        contexto["graficos_globales"] = servicio_graficos.graficos_globales(filas, staff, periodo) if filas else None
     return render(request, "gestion/resumen.html", contexto)
 
 
