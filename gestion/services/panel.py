@@ -107,7 +107,9 @@ def panel_metas(funcionario, periodo, hoy, resultado=None):
             "marca_meta": posicion_barra(CIEN, tope),
             "marca_esperado": posicion_barra(esperado, tope),
         })
-    return {
+    from gestion.services import mensajes, series
+
+    datos = {
         "resultado": resultado,
         "tarjetas": tarjetas,
         "esperado": esperado,
@@ -117,4 +119,11 @@ def panel_metas(funcionario, periodo, hoy, resultado=None):
         "dias_disponibles": resultado["dias_disponibles"],
         "fecha_termino": periodo.fecha_termino,
         "pendientes_total": sum(t["pendiente"] for t in tarjetas),
+        "proyeccion_cierre": series.proyeccion_cierre(
+            resultado["total"], resultado["dias_transcurridos"], resultado["dias_disponibles"]
+        ),
     }
+    datos["mensajes"] = (
+        mensajes.mensajes_panel(datos, datos["proyeccion_cierre"], periodo.umbral_ambar_pct) if resultado["con_matriz"] else []
+    )
+    return datos

@@ -14,6 +14,7 @@ from gestion.models import (
 )
 from gestion.services import calculos
 from gestion.services import graficos as servicio_graficos
+from gestion.services import mensajes as servicio_mensajes
 from gestion.services import panel as servicio_panel
 from gestion.services import gestiones as servicio_gestiones
 from gestion.services import alertas as alertas_servicio
@@ -197,6 +198,8 @@ def resumen(request):
         equipo = staff.filter(delegacion=delegacion)
         compromisos = Compromiso.objects.filter(delegacion=delegacion, periodo=periodo)
         contexto["resumen"] = servicio_resumen.resumen_delegacion(equipo, periodo, hoy, compromisos=compromisos)
+        tubo = contexto["resumen"]["tubo"]
+        contexto["mensaje_tubo"] = servicio_mensajes.mensaje_tubo(tubo["realizados"], tubo["total"], periodo.umbral_colectivo_pct)
         contexto["graficos_delegacion"] = servicio_graficos.graficos_delegacion(contexto["resumen"], compromisos, periodo, hoy)
     elif periodo:
         filas = []

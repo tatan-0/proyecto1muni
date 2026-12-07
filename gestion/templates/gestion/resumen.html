@@ -25,6 +25,7 @@
             <div class="ls-stat ls-stat--pend"><dt>Ingresos del período</dt><dd>{{ resumen.total_ingresos }}</dd></div>
         </dl>
         <aside class="mb-6 rounded-box border border-info/25 bg-info/5 p-4 text-sm"><strong>Puntaje de equipo (regla 10):</strong> el tubo de {{ delegacion.nombre }} lleva {{ resumen.tubo.realizados }} de {{ resumen.tubo.total }} compromisos realizados ({{ resumen.pct_tubo|floatformat:1 }} %). Cumplimiento colectivo: {{ resumen.cumplimiento_colectivo|floatformat:1 }} % de la meta.</aside>
+        {% include "gestion/_mensaje.html" with m=mensaje_tubo %}
         {% include "gestion/_graficos_delegacion.html" with g=graficos_delegacion nombre=delegacion.nombre %}
         <section class="ls-panel" style="overflow-x:auto" aria-labelledby="equipo-heading">
             <h2 id="equipo-heading" class="ls-h2">{{ delegacion.nombre }}</h2>

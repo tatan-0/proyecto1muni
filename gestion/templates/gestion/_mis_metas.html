@@ -31,6 +31,8 @@ el propio funcionario), cargo (para el mensaje sin matriz).
         {% if propio and sgr_registra_gestiones %}<a class="btn btn-primary sgr-metas-accion" href="{% url 'gestion:registrar_gestion' %}">+ Registrar gestión</a>{% endif %}
     </div>
 
+    {% if panel.mensajes %}<div class="sgr-msjs" aria-label="Resumen en palabras">{% for m in panel.mensajes %}{% include "gestion/_mensaje.html" %}{% endfor %}</div>{% endif %}
+
     <ul class="sgr-metas-tarjetas" role="list">
     {% for t in panel.tarjetas %}
         <li class="sgr-meta sgr-meta--{{ t.estado }}">
@@ -55,6 +57,7 @@ el propio funcionario), cargo (para el mensaje sin matriz).
                 <span class="sgr-barra-esperado" style="left:{{ t.marca_esperado }}%" title="Esperado a hoy"></span>
                 {% endlocalize %}
             </div>
+            {% include "gestion/_mensaje.html" with m=t.mensaje %}
             <p class="sgr-meta-pie">
                 <span><strong>{{ t.cumplimiento_pct|floatformat:1 }} %</strong> de cumplimiento</span>
                 <span>Aporta <strong>{{ t.ponderado|floatformat:2 }}</strong> pts</span>
