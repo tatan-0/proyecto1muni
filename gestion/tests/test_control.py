@@ -121,6 +121,7 @@ class AlertasTests(ControlBase):
         self.vencido = tubo.crear(Compromiso(
             fecha_solicitud=self.hoy - timedelta(days=10), actividad_solicitud_problema="Luminaria",
             delegacion=self.centro, responsable=self.ana.perfil_sgr, fecha_compromiso=self.hoy - timedelta(days=2),
+            solicitante="Vecina Ficticia", telefono_solicitante="+56900000000", territorio="Sector ficticio",
         ), self.ana)
         self.clave = f"compromiso_vencido:{self.vencido.pk}"
 
@@ -218,6 +219,7 @@ class ComentariosTests(ControlBase):
         c = tubo.crear(Compromiso(
             fecha_solicitud=self.hoy, actividad_solicitud_problema="Poda", delegacion=self.centro,
             responsable=self.ana.perfil_sgr, fecha_compromiso=self.hoy + timedelta(days=10),
+            solicitante="Vecina Ficticia", telefono_solicitante="+56900000000", territorio="Sector ficticio",
         ), self.ana)
         self.client.force_login(self.ana)
         self.client.post(reverse("gestion:comentar_compromiso", args=[c.pk]), {"texto": "Coordinado con DISERCO"})

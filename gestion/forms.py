@@ -45,6 +45,20 @@ class SGRModelForm(forms.ModelForm):
             widget.attrs["class"] = f"{existing} {component}".strip()
             field.error_messages.setdefault("required", "Este campo es obligatorio.")
 
+    def add_error(self, field, error):
+        """El formulario y `Model.clean()` validan lo mismo (D-067): no repite un mensaje ya mostrado."""
+        if field is None and isinstance(error, ValidationError) and hasattr(error, "error_dict"):
+            pendientes = {}
+            for campo, errores in error.error_dict.items():
+                ya = set(self._errors.get(campo, [])) if self._errors else set()
+                nuevos = [e for e in errores if not set(e.messages) <= ya]
+                if nuevos:
+                    pendientes[campo] = nuevos
+            if not pendientes:
+                return
+            error = ValidationError(pendientes)
+        super().add_error(field, error)
+
 
 class DelegacionForm(SGRModelForm):
     class Meta:
@@ -275,8 +289,8 @@ class CompromisoForm(SGRModelForm):
         model = Compromiso
         fields = (
             "delegacion", "fecha_solicitud", "origen", "actividad_solicitud_problema", "solicitante",
-            "telefono_solicitante", "territorio", "organizacion", "responsable", "fecha_compromiso",
-            "area_apoyo", "observaciones_avance",
+            "telefono_solicitante", "solicitante_correo", "territorio", "organizacion", "responsable",
+            "fecha_compromiso", "area_apoyo", "observaciones_avance",
         )
         widgets = {
             "fecha_solicitud": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
@@ -310,6 +324,15 @@ class CompromisoForm(SGRModelForm):
         self.fields["organizacion"].required = False
         self.fields["area_apoyo"].queryset = AreaApoyo.objects.filter(activo=True)
         self.fields["area_apoyo"].required = False
+        for campo in Compromiso.CAMPOS_OBLIGATORIOS:
+            self.fields[campo].required = True
+        self.fields["solicitante"].widget.attrs.update({"placeholder": "Nombre del vecino, organización o área"})
+        self.fields["telefono_solicitante"].widget.attrs.update(
+            {"inputmode": "tel", "autocomplete": "off", "placeholder": "+56 9 1234 5678"}
+        )
+        self.fields["telefono_solicitante"].help_text = "Se guarda como +56XXXXXXXXX."
+        self.fields["solicitante_correo"].label = "Correo del solicitante (opcional)"
+        self.fields["territorio"].widget.attrs["placeholder"] = "Sector, calle o lugar"
         self.delegacion = delegacion
 
     def clean(self):

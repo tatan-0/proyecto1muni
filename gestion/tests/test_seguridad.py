@@ -82,11 +82,12 @@ class AccesoHorizontalTests(TestCase):
         self.rita = usuario("rita_rural", "FUNCIONARIO", self.rural, self.cargo)
         self.gestion_rural = registrar(Gestion(
             funcionario=self.rita.perfil_sgr, indicador=self.item, fecha=hoy, titulo="Rural",
-            usuario_nombre="X", usuario_telefono="9",
+            usuario_nombre="X", usuario_telefono="+56900000009",
         ), self.rita)
         self.compromiso_rural = tubo.crear(Compromiso(
             fecha_solicitud=hoy, actividad_solicitud_problema="Rural", delegacion=self.rural,
             responsable=self.rita.perfil_sgr, fecha_compromiso=hoy + timedelta(days=5),
+            solicitante="Vecina Ficticia", telefono_solicitante="+56900000000", territorio="Sector ficticio",
         ), self.rita)
         self.caso_rural = social.crear_caso(CasoSocial(
             funcionario=self.rita.perfil_sgr, fecha_ingreso=hoy, tipo=TipoAtencion.objects.first(),

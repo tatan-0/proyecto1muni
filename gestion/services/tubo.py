@@ -14,7 +14,7 @@ from gestion.services.periodos import exigir_periodo_abierto, parametro, periodo
 E = Compromiso.Estado
 CAMPOS_AUDITADOS = (
     "numero", "fecha_solicitud", "actividad_solicitud_problema", "origen", "solicitante",
-    "telefono_solicitante", "territorio", "delegacion", "responsable", "fecha_compromiso", "area_apoyo",
+    "telefono_solicitante", "solicitante_correo", "territorio", "delegacion", "responsable", "fecha_compromiso", "area_apoyo",
     "observaciones_avance", "estado", "organizacion", "periodo", "version",
 )
 

@@ -130,7 +130,7 @@ class CierreReaperturaTests(PeriodoBase):
             form = GestionForm({
                 "tipo": "actividad", "accion": "realizacion", "fecha": "2026-11-19",
                 "indicador": self.ind_a.pk, "titulo": "Fuera de plazo",
-                "usuario_nombre": "A", "usuario_telefono": "1",
+                "usuario_nombre": "A", "usuario_telefono": "+56911111111",
             }, funcionario=self.funcionario)
             self.assertFalse(form.is_valid())
             self.assertIn("cerrado", form.errors["fecha"][0])
@@ -164,7 +164,7 @@ class CierreReaperturaTests(PeriodoBase):
         with patch.object(Gestion, "periodo_semanal_abierto", return_value=True):
             form = GestionForm({
                 "tipo": "actividad", "accion": "realizacion", "fecha": "2026-11-18",
-                "indicador": self.ind_a.pk, "titulo": "Segunda", "usuario_nombre": "A", "usuario_telefono": "1",
+                "indicador": self.ind_a.pk, "titulo": "Segunda", "usuario_nombre": "A", "usuario_telefono": "+56911111111",
             }, funcionario=self.funcionario)
             self.assertFalse(form.is_valid())
         self.assertIn("máximo de 1 gestiones", form.errors["fecha"][0])

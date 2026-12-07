@@ -182,7 +182,7 @@ class CA01FlujoCompletoTests(TestCase):
         with patch.object(Gestion, "periodo_semanal_abierto", return_value=True):
             self.client.post(reverse("gestion:registrar_gestion"), {
                 "tipo": "actividad", "accion": "realizacion", "fecha": hoy.isoformat(), "indicador": ind.pk,
-                "titulo": "Atención CA01", "usuario_nombre": "Vecino", "usuario_telefono": "+569",
+                "titulo": "Atención CA01", "usuario_nombre": "Vecino", "usuario_telefono": "+56 9 1234 5678",
                 "foto_evidencia": SimpleUploadedFile("f.jpg", buf.getvalue(), content_type="image/jpeg"),
             })
         g = Gestion.objects.get()
