@@ -9,6 +9,7 @@
     {% if mi_perfil %}
     {% include "gestion/_mis_metas.html" with panel=panel periodo=periodo propio=True cargo=mi_perfil.cargo %}
     {% include "gestion/_graficos_funcionario.html" with g=graficos propio=True %}
+    {% include "gestion/_analisis_funcionario.html" with a=analisis propio=True %}
     {% endif %}
 
     {% if pendientes_validar is not None or vencidos is not None %}

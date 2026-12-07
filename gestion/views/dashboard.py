@@ -13,6 +13,7 @@ from gestion.forms import AusenciaForm, GestionForm
 from gestion.models import (
     Ausencia, Compromiso, Delegacion, Funcionario, Gestion, Indicador, PeriodoMedicion, Tarea,
 )
+from gestion.services import analisis as servicio_analisis
 from gestion.services import calculos
 from gestion.services import graficos as servicio_graficos
 from gestion.services import mensajes as servicio_mensajes
@@ -96,6 +97,9 @@ def dashboard(request):
         contexto["graficos"] = (
             servicio_graficos.graficos_funcionario(perfil, periodo, hoy, contexto["mi_resultado"]) if periodo else None
         )
+        contexto["analisis"] = (
+            servicio_analisis.datos_funcionario(perfil, periodo, hoy, contexto["mi_resultado"]) if periodo else None
+        )
         contexto["por_corregir"] = Gestion.objects.filter(
             funcionario=perfil, estado_validacion__in=(Gestion.EstadoValidacion.RECHAZADA, Gestion.EstadoValidacion.CORRECCION)
         )
@@ -143,6 +147,7 @@ def ficha(request):
     resultado = None
     panel = None
     graficos = None
+    analisis = None
     actividades = Gestion.objects.none()
     compromisos = Compromiso.objects.none()
     if funcionario:
@@ -152,6 +157,9 @@ def ficha(request):
             resultado = calculos.resultado_funcionario(funcionario, periodo, hoy=hoy)
             panel = servicio_panel.panel_metas(funcionario, periodo, hoy, resultado=resultado)
             graficos = servicio_graficos.graficos_funcionario(funcionario, periodo, hoy, resultado)
+            analisis = servicio_analisis.datos_funcionario(
+                funcionario, periodo, hoy, resultado, propio=funcionario.usuario_id == request.user.pk
+            )
             actividades = actividades.filter(fecha__gte=periodo.fecha_inicio, fecha__lte=periodo.fecha_termino)
             compromisos = compromisos.filter(periodo=periodo)
     return render(
@@ -165,6 +173,7 @@ def ficha(request):
             "resultado": resultado,
             "panel": panel,
             "graficos": graficos,
+            "analisis": analisis,
             "es_propia": bool(funcionario) and funcionario.usuario_id == request.user.pk,
             "alerta_rrhh": bool(funcionario and periodo and alerta_rrhh(funcionario, periodo)),
             "actividades": actividades,
@@ -201,6 +210,7 @@ def resumen(request):
         contexto["resumen"] = servicio_resumen.resumen_delegacion(equipo, periodo, hoy, compromisos=compromisos)
         tubo = contexto["resumen"]["tubo"]
         contexto["mensaje_tubo"] = servicio_mensajes.mensaje_tubo(tubo["realizados"], tubo["total"], periodo.umbral_colectivo_pct)
+        contexto["analisis_delegacion"] = servicio_analisis.datos_delegacion(contexto["resumen"], periodo, hoy)
         contexto["graficos_delegacion"] = servicio_graficos.graficos_delegacion(contexto["resumen"], compromisos, periodo, hoy)
     elif periodo:
         filas = []

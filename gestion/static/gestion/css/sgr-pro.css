@@ -652,3 +652,11 @@ button[disabled]#sgr-guardar-gestion { cursor: not-allowed; }
 .sgr-buzon-asunto { font-weight: 700; }
 .sgr-buzon-meta { font-size: .8rem; color: #64748b; }
 .sgr-form-mensaje { display: grid; gap: 1rem; }
+
+/* ---------- Análisis con conclusiones ---------- */
+.sgr-analisis-conclusion { margin: 0 0 1rem; padding: .85rem 1rem; border-left: 4px solid var(--sgr-oro); background: #fffaf0; border-radius: .5rem; line-height: 1.55; font-size: .92rem; }
+.sgr-analisis-datos { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: .7rem; }
+.sgr-analisis-datos > div { padding: .65rem .8rem; border: 1px solid #ece5da; border-radius: .6rem; background: #fff; }
+.sgr-analisis-datos dt { font-size: .74rem; text-transform: uppercase; letter-spacing: .05em; color: #64748b; font-weight: 700; }
+.sgr-analisis-datos dd { margin-top: .2rem; font-size: .88rem; }
+.sgr-analisis-h3 { font-weight: 700; margin-bottom: .4rem; }
