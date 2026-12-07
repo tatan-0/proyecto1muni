@@ -107,3 +107,31 @@ class SettingsEnvironmentTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestStorageTests(unittest.TestCase):
+    """CP-ACT-012: la suite no depende de `collectstatic` (D-066)."""
+
+    def _backend(self, argv):
+        codigo = (
+            f"import sys; sys.argv = {argv!r}; import config.settings as s; "
+            "print(s.STORAGES['staticfiles']['BACKEND'])"
+        )
+        env = os.environ.copy()
+        for key in ("DJANGO_DEBUG", "DB_ENGINE", "AWS_STORAGE_BUCKET_NAME"):
+            env.pop(key, None)
+        r = subprocess.run([sys.executable, "-c", codigo], capture_output=True, text=True, env=env, check=False)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        return r.stdout.strip()
+
+    def test_tests_usan_storage_sin_manifiesto(self):
+        self.assertEqual(
+            self._backend(["manage.py", "test"]),
+            "django.contrib.staticfiles.storage.StaticFilesStorage",
+        )
+
+    def test_runserver_mantiene_manifiesto(self):
+        self.assertEqual(
+            self._backend(["manage.py", "runserver"]),
+            "whitenoise.storage.CompressedManifestStaticFilesStorage",
+        )

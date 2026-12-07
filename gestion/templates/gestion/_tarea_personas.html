@@ -1,0 +1,23 @@
+{# Solicitante y responsables de una tarea. Los registros antiguos sin estos datos muestran "—" (D-067). #}
+<div class="grid gap-4 sm:grid-cols-2 mt-4">
+    <section aria-labelledby="sol-{{ tarea.pk }}">
+        <h3 id="sol-{{ tarea.pk }}" class="font-semibold">Solicitante</h3>
+        <dl class="ls-datos">
+            <div><dt>Nombre</dt><dd>{{ tarea.solicitante_nombre|default:"—" }}{% if tarea.solicitante_es_delegado %} <span class="ls-badge">Delegado: no suma</span>{% endif %}</dd></div>
+            <div><dt>Teléfono</dt><dd>{{ tarea.solicitante_telefono|default:"—" }}</dd></div>
+            <div><dt>Correo</dt><dd>{{ tarea.solicitante_correo|default:"—" }}</dd></div>
+            <div><dt>Origen</dt><dd>{{ tarea.get_solicitante_origen_display|default:"—" }}</dd></div>
+            <div><dt>Fecha de solicitud</dt><dd>{{ tarea.fecha_solicitud|date:"d/m/Y"|default:"—" }}</dd></div>
+        </dl>
+    </section>
+    <section aria-labelledby="resp-{{ tarea.pk }}">
+        <h3 id="resp-{{ tarea.pk }}" class="font-semibold">Responsables</h3>
+        <dl class="ls-datos">
+            <div><dt>Funcionario a cargo</dt><dd>{% if tarea.profesional %}{{ tarea.profesional.get_full_name|default:tarea.profesional.username }}{% else %}Disponible para asignación{% endif %}</dd></div>
+            <div><dt>Revisor responsable</dt><dd>{{ tarea.delegado.get_full_name|default:tarea.delegado.username }}</dd></div>
+            <div><dt>Responsable de cumplir la petición</dt><dd>{{ tarea.responsable_nombre|default:"—" }}</dd></div>
+            <div><dt>Teléfono del responsable</dt><dd>{{ tarea.responsable_telefono|default:"—" }}</dd></div>
+            <div><dt>Correo del responsable</dt><dd>{{ tarea.responsable_correo|default:"—" }}</dd></div>
+        </dl>
+    </section>
+</div>

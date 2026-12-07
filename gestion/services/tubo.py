@@ -14,7 +14,7 @@ from gestion.services.periodos import exigir_periodo_abierto, parametro, periodo
 E = Compromiso.Estado
 CAMPOS_AUDITADOS = (
     "numero", "fecha_solicitud", "actividad_solicitud_problema", "origen", "solicitante",
-    "telefono_solicitante", "territorio", "delegacion", "responsable", "fecha_compromiso", "area_apoyo",
+    "telefono_solicitante", "solicitante_correo", "territorio", "delegacion", "responsable", "fecha_compromiso", "area_apoyo",
     "observaciones_avance", "estado", "organizacion", "periodo", "version",
 )
 
@@ -90,7 +90,7 @@ def _exigir_abierto(compromiso):
 
 
 @transaction.atomic
-def crear(compromiso, usuario, gestion=None, request=None):
+def crear(compromiso, usuario, gestion=None, request=None, observacion=None):
     if not puede_crear(usuario):
         raise PermissionDenied("No puedes ingresar compromisos.")
     compromiso.periodo = periodo_para_fecha(compromiso.fecha_solicitud)
@@ -101,7 +101,8 @@ def crear(compromiso, usuario, gestion=None, request=None):
     compromiso.save()
     CompromisoHistorial.objects.create(
         compromiso=compromiso, estado_anterior="", estado_nuevo=E.INGRESADO, autor=usuario,
-        observacion="Ingreso al tubo" + (f" desde la gestión {gestion.codigo_evidencia}" if gestion else ""),
+        observacion=observacion
+        or "Ingreso al tubo" + (f" desde la gestión {gestion.codigo_evidencia}" if gestion else ""),
     )
     if gestion is not None:
         type(gestion).objects.filter(pk=gestion.pk).update(compromiso=compromiso)

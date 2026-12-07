@@ -111,6 +111,9 @@ def gestion_desde_tarea(tarea, usuario):
         funcionario=funcionario, indicador=tarea.indicador, tipo=Gestion.Tipo.ACTIVIDAD,
         accion=Gestion.Accion.REALIZACION, fecha=hoy, titulo=tarea.titulo[:180],
         descripcion=tarea.descripcion, creado_por=tarea.profesional, tarea=tarea,
+        # El "usuario" de la gestión es quien pidió la actividad, no el responsable de cumplirla.
+        usuario_nombre=tarea.solicitante_nombre[:160], usuario_telefono=tarea.solicitante_telefono,
+        usuario_es_delegado=tarea.solicitante_es_delegado,
         estado_validacion=Gestion.EstadoValidacion.APROBADA, validada_por=usuario,
         validada_en=timezone.now(), observacion_validacion="Generada al aprobar la tarea.",
     )

@@ -48,5 +48,18 @@
             </div>
         {% empty %}<p class="ls-vacio">Sin pendientes.</p>{% endfor %}
     </section>
+
+    {% if derivadas %}
+    <section class="ls-panel ls-seccion" aria-labelledby="h-derivadas">
+        <h2 id="h-derivadas" class="ls-h2">Pasadas al tubo (largo plazo)</h2>
+        <p class="ls-meta">Se siguen en la agenda colectiva; no cuentan como pendientes ni en el porcentaje.</p>
+        {% for t in derivadas %}
+            <div class="ls-fila">
+                <a href="{% url 'gestion:detalle_tarea' t.pk %}">{{ t.titulo }}</a>
+                <span class="ls-meta">{% if t.compromiso_id %}<a class="link" href="{% url 'gestion:compromiso_detalle' t.compromiso_id %}">Compromiso N° {{ t.compromiso.numero }}</a>{% else %}Sin compromiso{% endif %}</span>
+            </div>
+        {% endfor %}
+    </section>
+    {% endif %}
 </section>
 {% endblock %}

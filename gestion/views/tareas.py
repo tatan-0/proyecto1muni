@@ -3,12 +3,16 @@ from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db.models import Q
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
+from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from ..forms import EvidenciaForm, TareaForm
-from ..models import Funcionario, PerfilUsuario, Tarea
+from ..models import Tarea
 from ..permissions import roles_de, sector_id_de_usuario
+from ..services import actividades as servicio_actividades
 from ..services import gestiones as servicio_gestiones
+from ..services.periodos import parametro
 
 
 def tareas_visibles(user):
@@ -42,7 +46,7 @@ def solo_roles(user, *roles):
 @login_required
 def mis_tareas(request):
     roles = roles_de(request.user)
-    tareas = tareas_visibles(request.user)
+    tareas = tareas_visibles(request.user).select_related("profesional", "compromiso")
     tareas_disponibles = Tarea.objects.none()
     es_solo_funcionario = "profesional" in roles and not roles.intersection(
         {"admin", "coordinador", "delegado"}
@@ -55,11 +59,11 @@ def mis_tareas(request):
         "tareas": tareas,
         "tareas_disponibles": tareas_disponibles,
         "total": tareas.count(),
-        "pendientes": tareas.filter(
-            estado__in=["pendiente", "en_progreso", "rechazada", "mas_antecedentes"]
-        ).count(),
+        "pendientes": tareas.filter(estado__in=Tarea.ESTADOS_PENDIENTES).count(),
         "por_revisar": tareas.filter(estado="en_revision").count(),
         "cumplidas": tareas.filter(cumplida=True).count(),
+        "derivadas": tareas.filter(estado=Tarea.Estado.DERIVADA_TUBO).count(),
+        "opciones_actividad": servicio_actividades.opciones(request.user),
     })
 
 
@@ -74,30 +78,24 @@ def crear_tarea(request):
     roles = roles_de(request.user)
     form = TareaForm(request.POST or None, funcionario=request.user)
     if request.method == "POST" and form.is_valid():
-        tarea = form.save(commit=False)
-        tarea.creada_por = request.user
-        tarea.sector_id = sector_funcionario_id
-        tarea.profesional = request.user
-        tarea.save()
+        tarea = form.save()  # profesional, creada_por y sector los fija el formulario (D-051)
         messages.success(request, "Tarea creada y asignada a tu cuenta.")
         return redirect("gestion:detalle_tarea", pk=tarea.pk)
-    calles = {}
-    for sector_id, calle in (
-        Tarea.objects.exclude(ubicacion="").exclude(sector__isnull=True)
-        .values_list("sector_id", "ubicacion").distinct().order_by("ubicacion")
-    ):
-        calles.setdefault(str(sector_id), []).append(calle)
-    por_sector = {}
-    usuarios_con_sector = set()
-    for usuario_id, sector_id in PerfilUsuario.objects.exclude(sector__isnull=True).values_list("usuario_id", "sector_id"):
-        por_sector.setdefault(str(sector_id), []).append(usuario_id)
-        usuarios_con_sector.add(usuario_id)
-    for usuario_id, sector_id in Funcionario.objects.exclude(delegacion__isnull=True).values_list("usuario_id", "delegacion_id"):
-        if usuario_id not in usuarios_con_sector:
-            por_sector.setdefault(str(sector_id), []).append(usuario_id)
+    url_tubo = reverse("gestion:compromiso_crear") if servicio_actividades.puede_crear_en_tubo(request.user) else ""
+    supera_plazo = form.is_bound and form.has_error("fecha_limite", code="supera_corto_plazo")
+    if supera_plazo and url_tubo:
+        # Lo escrito se guarda en la sesión para precargar el tubo (sin teléfonos en la URL).
+        request.session[servicio_actividades.CLAVE_PRECARGA] = servicio_actividades.precarga_desde_tarea(
+            request.POST, request.user
+        )
+        url_tubo += "?precarga=tarea"
+    calles = list(
+        Tarea.objects.filter(sector_id=sector_funcionario_id).exclude(ubicacion="")
+        .values_list("ubicacion", flat=True).distinct().order_by("ubicacion")[:300]
+    )
     return render(request, "gestion/tarea_form.html", {
-        "form": form, "roles": roles, "es_funcionario": True, "calles_por_sector": calles,
-        "profesionales_por_sector": por_sector,
+        "form": form, "roles": roles, "calles": calles, "url_tubo": url_tubo, "supera_plazo": supera_plazo,
+        "dias_max_corto_plazo": parametro("dias_max_corto_plazo", fecha=timezone.localdate()),
     })
 
 
@@ -138,6 +136,9 @@ def detalle_tarea(request, pk):
             and tarea.delegado_id == request.user.pk
             and tarea.estado == Tarea.Estado.EN_REVISION
         ),
+        "puede_derivar": (
+            "profesional" in roles and tarea.profesional_id == request.user.pk and tarea.derivable
+        ),
     })
 
 
@@ -145,7 +146,7 @@ def detalle_tarea(request, pk):
 def subir_evidencia(request, pk):
     solo_roles(request.user, "profesional")
     tarea = get_object_or_404(Tarea, pk=pk, profesional=request.user)
-    if tarea.cumplida or tarea.estado == "en_revision":
+    if tarea.cumplida or tarea.estado in (Tarea.Estado.EN_REVISION, Tarea.Estado.DERIVADA_TUBO):
         messages.info(request, "Esta tarea ya no admite más evidencia por ahora.")
         return redirect("gestion:detalle_tarea", pk=tarea.pk)
     form = EvidenciaForm(request.POST or None, request.FILES or None)
@@ -187,7 +188,9 @@ def revisar_tarea(request, pk):
 @login_required
 def panel_cumplimiento(request):
     solo_roles(request.user, "coordinador", "admin")
-    tareas = tareas_visibles(request.user).prefetch_related("evidencias")
+    todas = tareas_visibles(request.user).prefetch_related("evidencias")
+    # Las derivadas al tubo se siguen allá: no cuentan como pendientes ni en el porcentaje (D-072).
+    tareas = todas.exclude(estado=Tarea.Estado.DERIVADA_TUBO)
     total = tareas.count()
     porcentaje = round(100 * tareas.filter(cumplida=True).count() / total) if total else 0
     return render(request, "gestion/panel_cumplimiento.html", {
@@ -196,7 +199,6 @@ def panel_cumplimiento(request):
         "porcentaje": porcentaje,
         "cumplidas": tareas.filter(cumplida=True),
         "en_revision": tareas.filter(estado="en_revision"),
-        "pendientes": tareas.filter(
-            estado__in=["pendiente", "en_progreso", "rechazada", "mas_antecedentes"]
-        ),
+        "pendientes": tareas.filter(estado__in=Tarea.ESTADOS_PENDIENTES),
+        "derivadas": todas.filter(estado=Tarea.Estado.DERIVADA_TUBO).select_related("compromiso"),
     })

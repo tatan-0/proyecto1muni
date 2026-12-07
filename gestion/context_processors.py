@@ -13,6 +13,7 @@ def sgr_roles(request):
         "sgr_alertas_pendientes": SimpleLazyObject(lambda: contar_pendientes(request.user)),
         "sgr_mensajeria": SimpleLazyObject(lambda: _usa_mensajeria(request.user)),
         "sgr_mensajes_no_leidos": SimpleLazyObject(lambda: _mensajes_no_leidos(request.user)),
+        "sgr_crea_actividades": SimpleLazyObject(lambda: _crea_actividades(request.user)),
         "sgr_es_admin": usuario_es_admin(request.user),
         "sgr_roles": roles_de(request.user),
         "sgr_solo_lectura": es_solo_lectura(request.user),
@@ -36,3 +37,9 @@ def _mensajes_no_leidos(user):
     if not user.is_authenticated:
         return 0
     return LecturaMensaje.objects.filter(funcionario__usuario=user, leido_en__isnull=True).count()
+
+
+def _crea_actividades(user):
+    from gestion.services.actividades import puede_crear_en_tubo, puede_crear_tarea
+
+    return user.is_authenticated and (puede_crear_tarea(user) or puede_crear_en_tubo(user))

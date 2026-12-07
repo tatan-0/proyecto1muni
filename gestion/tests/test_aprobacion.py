@@ -86,12 +86,12 @@ class AprobacionTests(TestCase):
 
         self.assertEqual(response.status_code, 403)
 
-    def test_funcionario_ve_boton_nueva_tarea_sin_panel_cumplimiento(self):
+    def test_funcionario_ve_boton_nueva_actividad_sin_panel_cumplimiento(self):
         self.client.login(username="prof", password=CLAVE)
 
         response = self.client.get(reverse("gestion:mis_tareas"))
 
-        self.assertContains(response, "+ Nueva tarea")
+        self.assertContains(response, "+ Nueva actividad")  # punto de entrada único (D-071)
         self.assertNotContains(response, "Panel de cumplimiento")
 
     def test_administrador_no_puede_abrir_el_formulario_de_creacion(self):

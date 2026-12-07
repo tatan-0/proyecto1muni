@@ -48,7 +48,8 @@ class TuboBase(TestCase):
         datos = {
             "fecha_solicitud": date(2026, 11, 2), "actividad_solicitud_problema": "Poda de árbol",
             "delegacion": responsable.perfil_sgr.delegacion, "responsable": responsable.perfil_sgr,
-            "fecha_compromiso": date(2026, 11, 20),
+            "fecha_compromiso": date(2026, 11, 20), "solicitante": "Vecina Ficticia",
+            "telefono_solicitante": "+56900000000", "territorio": "Sector ficticio",
         }
         datos.update(extra)
         return tubo.crear(Compromiso(**datos), responsable)
@@ -68,6 +69,7 @@ class CompromisoReglasTests(TuboBase):
             tubo.crear(Compromiso(
                 fecha_solicitud=date(2026, 11, 2), actividad_solicitud_problema="x", delegacion=self.centro,
                 responsable=self.rita.perfil_sgr, fecha_compromiso=date(2026, 11, 20),
+                solicitante="Vecina Ficticia", telefono_solicitante="+56900000000", territorio="Sector ficticio",
             ), self.ana)
 
     def test_transiciones_historial_y_reapertura_solo_delegado(self):
@@ -201,7 +203,7 @@ class TuboVistasTests(TuboBase):
         self.client.force_login(self.ana)
         resp = self.client.post(reverse("gestion:registrar_gestion"), {
             "tipo": "solicitud", "accion": "realizacion", "fecha": "2026-11-18", "indicador": ind.pk,
-            "titulo": "Vecina pide reparar vereda", "usuario_nombre": "Vecina", "usuario_telefono": "+5691",
+            "titulo": "Vecina pide reparar vereda", "usuario_nombre": "Vecina", "usuario_telefono": "+56 9 1111 2222",
             "ingreso_a_tubo": "on",
         })
         gestion = Gestion.objects.get()
@@ -211,7 +213,8 @@ class TuboVistasTests(TuboBase):
         resp = self.client.post(reverse("gestion:compromiso_crear"), {
             "gestion": gestion.pk, "fecha_solicitud": "2026-11-18", "origen": "EXT",
             "actividad_solicitud_problema": "Reparar vereda", "responsable": self.ana.perfil_sgr.pk,
-            "fecha_compromiso": "2026-11-30",
+            "fecha_compromiso": "2026-11-30", "solicitante": "Vecina", "telefono_solicitante": "+56911112222",
+            "territorio": "Vereda ficticia",
         })
         compromiso = Compromiso.objects.get()
         gestion.refresh_from_db()
@@ -221,7 +224,8 @@ class TuboVistasTests(TuboBase):
         c = self.compromiso(self.ana)
         datos = {
             "fecha_solicitud": "2026-11-02", "origen": "EXT", "actividad_solicitud_problema": "A",
-            "fecha_compromiso": "2026-11-20", "version": c.version,
+            "fecha_compromiso": "2026-11-20", "version": c.version, "solicitante": "Vecina Ficticia",
+            "telefono_solicitante": "+56900000000", "territorio": "Sector ficticio",
         }
         self.client.force_login(self.ana)
         self.client.post(reverse("gestion:compromiso_editar", args=[c.pk]), datos)

@@ -30,13 +30,17 @@ from django.utils import timezone
 from gestion.forms_usuarios import asignar_rol
 from gestion.models import (
     AjusteDesempeno, Ausencia, Cargo, Compromiso, Delegacion, Funcionario, Gestion, LecturaMensaje, MensajeDelegado,
-    PerfilUsuario, PeriodoMedicion, RegistroAuditoria, ResultadoPeriodo, TipoCalculo,
+    PerfilUsuario, PeriodoMedicion, RegistroAuditoria, ResultadoPeriodo, Tarea, TipoCalculo,
 )
 from gestion.periodos import fechas_habiles
 from gestion.services.calculos import filas_funcionario
 from gestion.services.periodos import periodo_vigente
 
 PREFIJO = "vol_"
+TITULOS_TAREA = (
+    "Retiro de escombros", "Revisión de luminaria", "Poda de árbol", "Visita a sede vecinal",
+    "Limpieza de microbasural", "Entrega de información municipal",
+)
 NOMBRES = ("Camila", "Joaquín", "Antonia", "Benjamín", "Florencia", "Vicente", "Josefa", "Martín", "Isidora", "Agustín",
            "Catalina", "Lucas", "Emilia", "Diego", "Trinidad", "Felipe", "Javiera", "Sebastián", "Constanza", "Nicolás")
 APELLIDOS = ("Ficticio", "Inventado", "Simulado", "Ejemplar", "Prueba", "Muestra", "Modelo", "Ensayo")
@@ -111,6 +115,7 @@ class Command(BaseCommand):
         usuarios = User.objects.filter(username__startswith=PREFIJO)
         funcionarios = Funcionario.objects.filter(usuario__in=usuarios)
         conteo = {"gestiones": Gestion.objects.filter(funcionario__in=funcionarios).delete()[0]}
+        conteo["tareas"] = Tarea.objects.filter(profesional__in=usuarios).delete()[0]
         LecturaMensaje.objects.filter(funcionario__in=funcionarios).delete()
         MensajeDelegado.objects.filter(autor__in=usuarios).delete()
         conteo["compromisos"] = Compromiso.objects.filter(responsable__in=funcionarios).delete()[0]
@@ -234,11 +239,13 @@ class Command(BaseCommand):
                     compromisos.append(Compromiso(
                         numero=numeros[f.delegacion_id], fecha_solicitud=solicitud, delegacion=f.delegacion, responsable=f,
                         actividad_solicitud_problema="Solicitud ficticia de volumen", solicitante="Vecino/a ficticio/a",
+                        telefono_solicitante=self._telefono(), territorio=f"{f.delegacion} · sector ficticio",
                         fecha_compromiso=solicitud + timedelta(days=self.rng.randint(5, 30)), estado=estado,
                         fecha_realizado=realizado if estado == Compromiso.Estado.REALIZADO else None,
                         periodo=periodo, creado_por=f.usuario,
                     ))
         Compromiso.objects.bulk_create(compromisos, batch_size=500)
+        self._tareas(funcionarios, indicadores, actual)
 
         # Foto del período cerrado para los funcionarios nuevos (como cerrar_periodo).
         if cerrado is not None:
@@ -255,6 +262,46 @@ class Command(BaseCommand):
                           + ("" if password else " no definida: sin contraseña utilizable") + "):")
         for username, rol in self.cuentas:
             self.stdout.write(f"  {username:<22} {rol}")
+
+    def _telefono(self):
+        return f"+569{self.rng.randint(10_000_000, 99_999_999)}"
+
+    def _tareas(self, funcionarios, indicadores, actual):
+        """Tareas de corto plazo con todos sus datos (D-070) y algunas derivadas al tubo (D-072). Ficticias."""
+        from gestion.services.actividades import pasar_al_tubo
+
+        User = get_user_model()
+        revisor = User.objects.get(username=f"{PREFIJO}coordinador")
+        estados = [Tarea.Estado.PENDIENTE, Tarea.Estado.EN_PROGRESO, Tarea.Estado.EN_REVISION]
+        primera = max(actual.fecha_inicio, self.hoy - timedelta(days=5))
+
+        def tarea(i, f, estado):
+            items = indicadores[f.cargo_id]
+            return Tarea(
+                titulo=f"{self.rng.choice(TITULOS_TAREA)} (volumen)", descripcion="Actividad ficticia de volumen.",
+                sector=f.delegacion, ubicacion=f"Calle Ficticia {self.rng.randint(1, 999)}",
+                prioridad=self.rng.choice(Tarea.Prioridad.values), estado=estado,
+                fecha_limite=self.hoy + timedelta(days=self.rng.randint(1, actual.dias_max_corto_plazo)),
+                creada_por=f.usuario, profesional=f.usuario, delegado=revisor,
+                indicador=self.rng.choice(items) if items else None,
+                solicitante_nombre="Vecino/a ficticio/a", solicitante_telefono=self._telefono(),
+                solicitante_origen=self.rng.choice(Compromiso.Origen.values),
+                fecha_solicitud=primera + timedelta(days=self.rng.randint(0, (self.hoy - primera).days)),
+                responsable_nombre="Encargado/a ficticio/a", responsable_telefono=self._telefono(),
+                responsable_correo=f"encargado{i:03d}@example.cl",
+            )
+
+        Tarea.objects.bulk_create(
+            [tarea(i, f, self.rng.choice(estados)) for i, f in enumerate(funcionarios) for _ in range(2)],
+            batch_size=500,
+        )
+        for i, f in enumerate(funcionarios[::6]):
+            t = tarea(i, f, Tarea.Estado.PENDIENTE)
+            t.save()
+            pasar_al_tubo(
+                t.pk, f.usuario, self.hoy + timedelta(days=self.rng.randint(20, 45)), t.solicitante_nombre,
+                t.solicitante_telefono, f"{f.delegacion} · {t.ubicacion}",
+            )
 
     def _gestion(self, f, dia, items, p_rechazo, verificador, periodo):
         r = self.rng.random()

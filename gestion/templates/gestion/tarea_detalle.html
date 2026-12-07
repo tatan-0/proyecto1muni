@@ -8,7 +8,11 @@
         <div class="flex flex-wrap items-center gap-3">
             <span class="ls-badge">{{ tarea.get_estado_display }}{% if tarea.cumplida %} ✔ Cumplida{% endif %}</span>
             <span class="ls-prio ls-prio-{{ tarea.prioridad }}">Prioridad {{ tarea.get_prioridad_display|lower }}</span>
+            <span class="ls-badge">{% if tarea.derivada %}Tubo (largo plazo){% else %}Corto plazo{% endif %}</span>
         </div>
+        {% if tarea.compromiso_id %}
+            <p class="ls-nota">Esta tarea pasó al tubo de trabajo: se sigue en el <a class="link" href="{% url 'gestion:compromiso_detalle' tarea.compromiso_id %}">compromiso N° {{ tarea.compromiso.numero }}</a>. Ya no admite evidencia.</p>
+        {% endif %}
 
         <ol class="ls-pasos" aria-label="Avance de la tarea">
             <li class="ls-paso {% if tarea.profesional %}is-done{% endif %}">{% if tarea.profesional %}Asignada{% else %}Disponible{% endif %}</li>
@@ -22,12 +26,9 @@
             <div><dt>Sector</dt><dd>{{ tarea.sector|default:"—" }}</dd></div>
             <div><dt>Calle o dirección</dt><dd>{{ tarea.ubicacion|default:"—" }}</dd></div>
             <div><dt>Fecha límite</dt><dd>{{ tarea.fecha_limite|date:"d/m/Y" }}</dd></div>
-            <div><dt>Funcionario asignado</dt><dd>{% if tarea.profesional %}{{ tarea.profesional.get_full_name|default:tarea.profesional.username }}{% else %}Disponible para asignación{% endif %}</dd></div>
-            <div><dt>Revisor responsable</dt><dd>{{ tarea.delegado.get_full_name|default:tarea.delegado.username }}</dd></div>
-            <div><dt>Responsable a cumplir la petición</dt><dd>{{ tarea.responsable_nombre|default:"—" }}</dd></div>
-            <div><dt>Teléfono del responsable</dt><dd>{{ tarea.responsable_telefono|default:"—" }}</dd></div>
-            <div><dt>Correo del responsable</dt><dd>{{ tarea.responsable_correo|default:"—" }}</dd></div>
+            <div><dt>Indicador al que aporta</dt><dd>{{ tarea.indicador|default:"—" }}</dd></div>
         </dl>
+        {% include "gestion/_tarea_personas.html" %}
 
         {% if tarea.cumplida %}
             <p class="ls-nota">Validada por <strong>{{ tarea.validada_por.get_full_name|default:tarea.validada_por.username }}</strong> el {{ tarea.validada_en|date:"d/m/Y H:i" }}.</p>
@@ -43,8 +44,11 @@
                     <button class="btn btn-primary" type="submit">Asignármela</button>
                 </form>
             {% endif %}
-            {% if "profesional" in roles and tarea.profesional_id == request.user.id and not tarea.cumplida and tarea.estado != "en_revision" %}
+            {% if "profesional" in roles and tarea.profesional_id == request.user.id and not tarea.cumplida and tarea.estado != "en_revision" and not tarea.derivada %}
                 <a class="btn btn-primary" href="{% url 'gestion:subir_evidencia' tarea.pk %}">📷 Subir evidencia</a>
+            {% endif %}
+            {% if puede_derivar %}
+                <a class="btn btn-outline" href="{% url 'gestion:pasar_al_tubo' tarea.pk %}">Pasar al tubo (largo plazo)</a>
             {% endif %}
             {% if puede_revisar %}
                 <a class="btn btn-primary" href="{% url 'gestion:revisar_tarea' tarea.pk %}">Revisar evidencia</a>

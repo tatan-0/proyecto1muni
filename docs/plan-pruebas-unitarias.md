@@ -212,3 +212,54 @@ Todos se ejecutan con `python manage.py test` sobre la base temporal de Django, 
 | CP-SEG-008 | `test_seguridad.ErroresYArchivosTests.test_404_sin_trazas_tecnicas` | 404 sin trazas tecnicas | Desarrollo; revisión QA del equipo | PASS — 2026-12-05 |
 | CP-SEG-009 | `test_seguridad.ErroresYArchivosTests.test_nombres_de_archivo_no_conservan_el_original` | Nombres de archivo no conservan el original | Desarrollo; revisión QA del equipo | PASS — 2026-12-05 |
 | CP-SEG-010 | `test_seguridad.ErroresYArchivosTests.test_rutas_nuevas_exigen_sesion` | Rutas nuevas exigen sesion | Desarrollo; revisión QA del equipo | PASS — 2026-12-05 |
+
+
+## Casos de creación de actividades (rama `feat/actividades-obligatorias`)
+
+Módulo **ACT**: campos obligatorios de la tarea, datos del solicitante, teléfonos chilenos, corto o largo plazo, paso de una tarea al tubo y datos demo. Todos con datos ficticios. Se ejecutan con `python manage.py test`, **sin** `collectstatic` (D-066).
+
+| ID | Prueba | Objetivo | Responsable | Resultado de ejecución |
+|---|---|---|---|---|
+| CP-ACT-001 | `test_actividades.TelefonoTests.test_telefonos_validos_se_normalizan` | Telefonos validos se normalizan | Desarrollo; revisión QA del equipo | PASS — 2026-12-07 |
+| CP-ACT-002 | `test_actividades.TelefonoTests.test_telefonos_invalidos` | Telefonos invalidos | Desarrollo; revisión QA del equipo | PASS — 2026-12-07 |
+| CP-ACT-003 | `test_actividades.GestionDesdeTareaTests.test_usa_los_datos_del_solicitante_y_suma` | Usa los datos del solicitante y suma | Desarrollo; revisión QA del equipo | PASS — 2026-12-07 |
+| CP-ACT-004 | `test_actividades.GestionDesdeTareaTests.test_solicitante_delegado_no_suma` | Solicitante delegado no suma | Desarrollo; revisión QA del equipo | PASS — 2026-12-07 |
+| CP-ACT-005 | `test_actividades.CompromisoObligatoriosTests.test_campos_obligatorios` | Campos obligatorios | Desarrollo; revisión QA del equipo | PASS — 2026-12-07 |
+| CP-ACT-006 | `test_actividades.CompromisoObligatoriosTests.test_se_crea_con_los_datos_y_normaliza_el_telefono` | Se crea con los datos y normaliza el telefono | Desarrollo; revisión QA del equipo | PASS — 2026-12-07 |
+| CP-ACT-007 | `test_actividades.CompromisoObligatoriosTests.test_telefono_invalido_se_rechaza` | Telefono invalido se rechaza | Desarrollo; revisión QA del equipo | PASS — 2026-12-07 |
+| CP-ACT-008 | `test_actividades.CompromisoObligatoriosTests.test_modelo_exige_los_campos_al_crear_por_servicio` | Modelo exige los campos al crear por servicio | Desarrollo; revisión QA del equipo | PASS — 2026-12-07 |
+| CP-ACT-009 | `test_actividades.TareaObligatoriosTests.test_falta_cualquier_campo_obligatorio` | Falta cualquier campo obligatorio | Desarrollo; revisión QA del equipo | PASS — 2026-12-07 |
+| CP-ACT-010 | `test_actividades.TareaObligatoriosTests.test_solo_espacios_no_cuentan` | Solo espacios no cuentan | Desarrollo; revisión QA del equipo | PASS — 2026-12-07 |
+| CP-ACT-011 | `test_actividades.TareaObligatoriosTests.test_crea_con_datos_validos` | Crea con datos validos | Desarrollo; revisión QA del equipo | PASS — 2026-12-07 |
+| CP-ACT-012 | `test_actividades.TareaObligatoriosTests.test_fechas_limite_pasada_y_solicitud_futura` | Fechas limite pasada y solicitud futura | Desarrollo; revisión QA del equipo | PASS — 2026-12-07 |
+| CP-ACT-013 | `test_actividades.TareaObligatoriosTests.test_telefono_con_formato_invalido` | Telefono con formato invalido | Desarrollo; revisión QA del equipo | PASS — 2026-12-07 |
+| CP-ACT-014 | `test_actividades.TareaObligatoriosTests.test_indicador_de_otro_cargo_o_inactivo` | Indicador de otro cargo o inactivo | Desarrollo; revisión QA del equipo | PASS — 2026-12-07 |
+| CP-ACT-015 | `test_actividades.TareaObligatoriosTests.test_modelo_rechaza_indicador_de_otro_cargo` | Modelo rechaza indicador de otro cargo | Desarrollo; revisión QA del equipo | PASS — 2026-12-07 |
+| CP-ACT-016 | `test_actividades.TareaObligatoriosTests.test_revisor_de_otra_delegacion` | Revisor de otra delegacion | Desarrollo; revisión QA del equipo | PASS — 2026-12-07 |
+| CP-ACT-017 | `test_actividades.TareaObligatoriosTests.test_coordinacion_puede_ser_revisora` | Coordinacion puede ser revisora | Desarrollo; revisión QA del equipo | PASS — 2026-12-07 |
+| CP-ACT-018 | `test_actividades.TareaObligatoriosTests.test_formulario_marca_obligatorios_y_no_preselecciona_prioridad` | Formulario marca obligatorios y no preselecciona prioridad | Desarrollo; revisión QA del equipo | PASS — 2026-12-07 |
+| CP-ACT-019 | `test_actividades.TareaObligatoriosTests.test_error_conserva_lo_escrito_y_muestra_resumen` | Error conserva lo escrito y muestra resumen | Desarrollo; revisión QA del equipo | PASS — 2026-12-07 |
+| CP-ACT-020 | `test_actividades.TareaObligatoriosTests.test_cargo_sin_matriz_no_exige_indicador` | Cargo sin matriz no exige indicador | Desarrollo; revisión QA del equipo | PASS — 2026-12-07 |
+| CP-ACT-021 | `test_actividades.DatosAntiguosTests.test_tarea_y_compromiso_antiguos_se_muestran` | Tarea y compromiso antiguos se muestran | Desarrollo; revisión QA del equipo | PASS — 2026-12-07 |
+| CP-ACT-022 | `test_actividades.DatosEnPantallasTests.test_detalle_revision_y_lista_muestran_solicitante_y_responsable` | Detalle revision y lista muestran solicitante y responsable | Desarrollo; revisión QA del equipo | PASS — 2026-12-07 |
+| CP-ACT-023 | `test_actividades.PlazoCortoTests.test_parametro_por_defecto_y_editable` | Parametro por defecto y editable | Desarrollo; revisión QA del equipo | PASS — 2026-12-07 |
+| CP-ACT-024 | `test_actividades.PlazoCortoTests.test_limite_dentro_del_plazo_se_acepta` | Limite dentro del plazo se acepta | Desarrollo; revisión QA del equipo | PASS — 2026-12-07 |
+| CP-ACT-025 | `test_actividades.PlazoCortoTests.test_supera_el_plazo_y_ofrece_el_tubo_precargado` | Supera el plazo y ofrece el tubo precargado | Desarrollo; revisión QA del equipo | PASS — 2026-12-07 |
+| CP-ACT-026 | `test_actividades.PlazoCortoTests.test_el_maximo_sale_del_periodo` | El maximo sale del periodo | Desarrollo; revisión QA del equipo | PASS — 2026-12-07 |
+| CP-ACT-027 | `test_actividades.PlazoCortoTests.test_compromiso_con_fecha_corta_se_crea_con_aviso` | Compromiso con fecha corta se crea con aviso | Desarrollo; revisión QA del equipo | PASS — 2026-12-07 |
+| CP-ACT-028 | `test_actividades.NuevaActividadTests.test_funcionario_ve_ambas_opciones` | Funcionario ve ambas opciones | Desarrollo; revisión QA del equipo | PASS — 2026-12-07 |
+| CP-ACT-029 | `test_actividades.NuevaActividadTests.test_delegado_y_coordinacion_solo_el_tubo` | Delegado y coordinacion solo el tubo | Desarrollo; revisión QA del equipo | PASS — 2026-12-07 |
+| CP-ACT-030 | `test_actividades.NuevaActividadTests.test_consulta_no_ve_ninguna` | Consulta no ve ninguna | Desarrollo; revisión QA del equipo | PASS — 2026-12-07 |
+| CP-ACT-031 | `test_actividades.NuevaActividadTests.test_entrada_en_menu_mis_tareas_y_tubo` | Entrada en menu mis tareas y tubo | Desarrollo; revisión QA del equipo | PASS — 2026-12-07 |
+| CP-ACT-032 | `test_actividades.PasarAlTuboTests.test_crea_un_compromiso_vinculado_y_auditado` | Crea un compromiso vinculado y auditado | Desarrollo; revisión QA del equipo | PASS — 2026-12-07 |
+| CP-ACT-033 | `test_actividades.PasarAlTuboTests.test_fecha_de_compromiso_obligatoria` | Fecha de compromiso obligatoria | Desarrollo; revisión QA del equipo | PASS — 2026-12-07 |
+| CP-ACT-034 | `test_actividades.PasarAlTuboTests.test_dos_veces_no_duplica` | Dos veces no duplica | Desarrollo; revisión QA del equipo | PASS — 2026-12-07 |
+| CP-ACT-035 | `test_actividades.PasarAlTuboTests.test_otro_funcionario_recibe_403` | Otro funcionario recibe 403 | Desarrollo; revisión QA del equipo | PASS — 2026-12-07 |
+| CP-ACT-036 | `test_actividades.PasarAlTuboTests.test_aprobada_o_en_revision_no_se_deriva` | Aprobada o en revision no se deriva | Desarrollo; revisión QA del equipo | PASS — 2026-12-07 |
+| CP-ACT-037 | `test_actividades.PasarAlTuboTests.test_exige_csrf` | Exige csrf | Desarrollo; revisión QA del equipo | PASS — 2026-12-07 |
+| CP-ACT-038 | `test_actividades.PasarAlTuboTests.test_derivada_no_admite_evidencia_ni_cuenta_como_pendiente` | Derivada no admite evidencia ni cuenta como pendiente | Desarrollo; revisión QA del equipo | PASS — 2026-12-07 |
+| CP-ACT-039 | `test_actividades.PasarAlTuboTests.test_lista_muestra_el_tipo` | Lista muestra el tipo | Desarrollo; revisión QA del equipo | PASS — 2026-12-07 |
+| CP-ACT-040 | `test_settings.TestStorageTests.test_tests_usan_storage_sin_manifiesto` | La suite no depende de collectstatic | Desarrollo; revisión QA del equipo | PASS — 2026-12-07 |
+| CP-ACT-041 | `test_settings.TestStorageTests.test_runserver_mantiene_manifiesto` | Desarrollo y producción mantienen el manifiesto | Desarrollo; revisión QA del equipo | PASS — 2026-12-07 |
+| CP-ACT-042 | `test_demo.DemoDataTests.test_tareas_completas_y_una_derivada_al_tubo` | Demo con tareas completas y una derivada | Desarrollo; revisión QA del equipo | PASS — 2026-12-07 |
+| CP-ACT-043 | `test_volumen.CargarDatosVolumenTests.test_tareas_y_compromisos_con_datos_completos` | Volumen con tareas y compromisos completos | Desarrollo; revisión QA del equipo | PASS — 2026-12-07 |

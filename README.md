@@ -64,6 +64,7 @@ El comando crea las cuentas `vol_admin`, `vol_coordinador`, `vol_delegado`, `vol
 - **Máximo diario visible**: el formulario muestra "Hoy llevas X de 7" y hay un endpoint JSON protegido, `/gestiones/cupo-diario/`.
 - **Mensajes del delegado** a un funcionario o a toda la delegación, con prioridad, plantillas, acuses de lectura y auditoría.
 - **Análisis** del funcionario y del equipo, con un párrafo de conclusiones automáticas.
+- **Nueva actividad** (`/actividades/nueva/`): elige **corto plazo** (tarea que hace el propio funcionario, hasta `dias_max_corto_plazo` = 15 días) o **largo plazo** (compromiso del tubo de la delegación). Todos los campos de la tarea son obligatorios: detalle, indicador del cargo, **datos del solicitante** y responsables. Los teléfonos se validan y se guardan como `+56XXXXXXXXX`. Una tarea que supera el plazo se ofrece al tubo con los datos precargados, y una tarea ya creada puede **pasar al tubo** (queda "Derivada al tubo", vinculada a su compromiso).
 - Se conservan: tareas con evidencia, catálogos con borrado lógico, importación de organizaciones, recuperación y cambio obligatorio de contraseña.
 
 ## Inicio manual
@@ -105,10 +106,9 @@ El script `iniciar_sgr_local.ps1` ya ejecuta estos pasos si el Excel está en `d
 
 ## Pruebas
 
-En un clon nuevo, ejecuta `collectstatic` **antes** de las pruebas: las vistas usan el almacenamiento de estáticos con manifiesto.
+Las pruebas **no necesitan** `collectstatic`: al ejecutar `manage.py test`, `config/settings.py` cambia el almacenamiento de estáticos a `StaticFilesStorage` (sin manifiesto, D-066). En desarrollo y producción se sigue usando el de WhiteNoise con manifiesto, así que antes de desplegar sí hay que ejecutar `collectstatic`.
 
 ```powershell
-python manage.py collectstatic --noinput
 python manage.py makemigrations --check --dry-run
 python manage.py check
 python manage.py test

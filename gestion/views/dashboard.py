@@ -105,7 +105,7 @@ def dashboard(request):
         )
         contexto["mis_compromisos"] = Compromiso.objects.filter(responsable=perfil).exclude(estado=Compromiso.Estado.REALIZADO).order_by("fecha_compromiso")[:10]
         contexto["mis_tareas_pendientes"] = Tarea.objects.filter(
-            profesional=user, estado__in=("pendiente", "en_progreso", "rechazada", "mas_antecedentes")
+            profesional=user, estado__in=Tarea.ESTADOS_PENDIENTES
         ).count()
     if puede_verificar(user):
         contexto["pendientes_validar"] = servicio_gestiones.bandeja_validacion(user).filter(

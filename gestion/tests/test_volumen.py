@@ -11,7 +11,7 @@ from django.test import TestCase
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 
-from gestion.models import Ausencia, Funcionario, Gestion, PeriodoMedicion, ResultadoPeriodo
+from gestion.models import Ausencia, Compromiso, Funcionario, Gestion, PeriodoMedicion, ResultadoPeriodo, Tarea
 from gestion.periodos import fechas_habiles
 from gestion.services import calculos, resumen
 
@@ -46,6 +46,22 @@ class CargarDatosVolumenTests(TestCase):
         self.assertLess(gestiones.contabilizables().count(), gestiones.count())
         self.assertEqual(len(set(gestiones.values_list("codigo_evidencia", flat=True))), gestiones.count())
 
+    def test_tareas_y_compromisos_con_datos_completos(self, _):
+        """CP-ACT-013: tareas con solicitante, responsables e indicador del cargo; algunas derivadas al tubo."""
+        tareas = Tarea.objects.filter(profesional__username__startswith="vol_func_").select_related("indicador")
+        self.assertGreaterEqual(tareas.count(), 24)
+        cargos = dict(self.vol.values_list("usuario_id", "cargo_id"))
+        for t in tareas:
+            self.assertTrue(t.solicitante_nombre and t.solicitante_telefono.startswith("+56") and t.responsable_correo)
+            if t.indicador_id:
+                self.assertEqual(t.indicador.cargo_id, cargos[t.profesional_id])
+        derivadas = tareas.filter(estado=Tarea.Estado.DERIVADA_TUBO)
+        self.assertTrue(derivadas.exists())
+        self.assertFalse(derivadas.filter(compromiso__isnull=True).exists())
+        vol = Compromiso.objects.filter(responsable__in=self.vol)
+        self.assertFalse(vol.filter(telefono_solicitante="").exists())
+        self.assertFalse(vol.filter(territorio="").exists())
+
     def test_periodo_cerrado_tiene_foto_de_los_nuevos(self, _):
         cerrado = PeriodoMedicion.objects.get(estado=PeriodoMedicion.Estado.CERRADO)
         self.assertTrue(ResultadoPeriodo.objects.filter(periodo=cerrado, funcionario__in=self.vol).exists())
@@ -56,6 +72,7 @@ class CargarDatosVolumenTests(TestCase):
             call_command("cargar_datos_volumen", limpiar=True, stdout=StringIO())
             self.assertFalse(get_user_model().objects.filter(username__startswith="vol_").exists())
             self.assertFalse(Gestion.objects.filter(codigo_evidencia__startswith="V").exists())
+            self.assertFalse(Tarea.objects.filter(profesional__username__startswith="vol_").exists())
             self.assertTrue(Funcionario.objects.filter(nombre__startswith="Valentina").exists())  # no toca la demo
             call_command("cargar_datos_volumen", funcionarios=12, semilla=7, stdout=StringIO())
         nuevos = Funcionario.objects.filter(usuario__username__startswith="vol_func_")

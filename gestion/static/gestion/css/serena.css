@@ -125,6 +125,15 @@
 .ls-form .form-control { margin-bottom: 1.1rem; }
 .ls-form input[type="file"] { padding: 1rem; width: 100%; border: 2px dashed var(--ls-mar); border-radius: .75rem; background: var(--ls-mar-claro); }
 .ls-form input:focus, .ls-form select:focus, .ls-form textarea:focus { outline: 2px solid var(--ls-oro); outline-offset: 2px; }
+.ls-form-seccion { border: 0; border-top: 1px solid var(--ls-arena-osc); padding: 1.1rem 0 .25rem; margin: 0; min-width: 0; }
+.ls-form-seccion:first-of-type { border-top: 0; padding-top: 0; }
+.ls-form-seccion > legend { float: left; width: 100%; margin-bottom: .35rem; }
+.ls-form-seccion > legend + * { clear: both; }
+.ls-form .ls-form-seccion .form-control { margin-bottom: 0; }
+.ls-elegir-plazo { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); }
+.ls-elegir-plazo a { display: block; padding: 1.1rem 1.2rem; border: 2px solid var(--ls-arena-osc); border-radius: .9rem; background: #fff; color: inherit; text-decoration: none; }
+.ls-elegir-plazo a:hover, .ls-elegir-plazo a:focus-visible { border-color: var(--ls-oro); outline: none; }
+.ls-elegir-plazo strong { display: block; font-size: 1.1rem; margin-bottom: .25rem; }
 .ls-form-pie { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .5rem; padding-top: 1rem; border-top: 1px solid var(--ls-arena-osc); }
 
 @media (max-width: 40rem) {

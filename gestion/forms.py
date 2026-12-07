@@ -25,7 +25,7 @@ from gestion.models import (
     TipoCalculo,
 )
 from gestion.services.periodos import exigir_fecha_editable
-from gestion.validators import validar_foto
+from gestion.validators import normalizar_telefono, validar_foto, validar_telefono_cl
 
 
 class SGRModelForm(forms.ModelForm):
@@ -44,6 +44,20 @@ class SGRModelForm(forms.ModelForm):
                 component = "input w-full"
             widget.attrs["class"] = f"{existing} {component}".strip()
             field.error_messages.setdefault("required", "Este campo es obligatorio.")
+
+    def add_error(self, field, error):
+        """El formulario y `Model.clean()` validan lo mismo (D-067): no repite un mensaje ya mostrado."""
+        if field is None and isinstance(error, ValidationError) and hasattr(error, "error_dict"):
+            pendientes = {}
+            for campo, errores in error.error_dict.items():
+                ya = set(self._errors.get(campo, [])) if self._errors else set()
+                nuevos = [e for e in errores if not set(e.messages) <= ya]
+                if nuevos:
+                    pendientes[campo] = nuevos
+            if not pendientes:
+                return
+            error = ValidationError(pendientes)
+        super().add_error(field, error)
 
 
 class DelegacionForm(SGRModelForm):
@@ -275,8 +289,8 @@ class CompromisoForm(SGRModelForm):
         model = Compromiso
         fields = (
             "delegacion", "fecha_solicitud", "origen", "actividad_solicitud_problema", "solicitante",
-            "telefono_solicitante", "territorio", "organizacion", "responsable", "fecha_compromiso",
-            "area_apoyo", "observaciones_avance",
+            "telefono_solicitante", "solicitante_correo", "territorio", "organizacion", "responsable",
+            "fecha_compromiso", "area_apoyo", "observaciones_avance",
         )
         widgets = {
             "fecha_solicitud": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
@@ -310,6 +324,15 @@ class CompromisoForm(SGRModelForm):
         self.fields["organizacion"].required = False
         self.fields["area_apoyo"].queryset = AreaApoyo.objects.filter(activo=True)
         self.fields["area_apoyo"].required = False
+        for campo in Compromiso.CAMPOS_OBLIGATORIOS:
+            self.fields[campo].required = True
+        self.fields["solicitante"].widget.attrs.update({"placeholder": "Nombre del vecino, organización o área"})
+        self.fields["telefono_solicitante"].widget.attrs.update(
+            {"inputmode": "tel", "autocomplete": "off", "placeholder": "+56 9 1234 5678"}
+        )
+        self.fields["telefono_solicitante"].help_text = "Se guarda como +56XXXXXXXXX."
+        self.fields["solicitante_correo"].label = "Correo del solicitante (opcional)"
+        self.fields["territorio"].widget.attrs["placeholder"] = "Sector, calle o lugar"
         self.delegacion = delegacion
 
     def clean(self):
@@ -406,13 +429,41 @@ def _active_or_current(queryset, instance, field_name):
         return queryset.filter(Q(activo=True) | Q(pk=current_id)).distinct()
     return active
 class TareaForm(SGRModelForm):
+    """Tarea de corto plazo que el funcionario crea para sí mismo (D-051, D-067, D-070)."""
+
+    SECCIONES = (
+        ("plazo", "Tipo y plazo", "Corto plazo: la haces tú y subes la evidencia.", ("fecha_limite",)),
+        ("detalle", "Detalle de la actividad", "", ("titulo", "descripcion", "ubicacion", "prioridad", "indicador")),
+        ("solicitante", "Datos del solicitante", "Quién pide la actividad (vecino, organización o área municipal).",
+         ("solicitante_nombre", "solicitante_telefono", "solicitante_correo", "solicitante_origen",
+          "fecha_solicitud", "solicitante_es_delegado")),
+        ("responsables", "Responsables", "", ("delegado", "responsable_nombre", "responsable_telefono",
+                                              "responsable_correo")),
+    )
+
     class Meta:
         model = Tarea
-        fields = ("titulo", "descripcion", "sector", "ubicacion", "prioridad",
-                  "fecha_limite", "profesional", "delegado", "responsable_nombre",
-                  "responsable_telefono", "responsable_correo", "indicador")
+        fields = (
+            "fecha_limite", "titulo", "descripcion", "ubicacion", "prioridad", "indicador",
+            "solicitante_nombre", "solicitante_telefono", "solicitante_correo", "solicitante_origen",
+            "fecha_solicitud", "solicitante_es_delegado", "delegado", "responsable_nombre",
+            "responsable_telefono", "responsable_correo",
+        )
+        labels = {
+            "titulo": "Título",
+            "descripcion": "Descripción",
+            "prioridad": "Prioridad",
+            "fecha_limite": "Fecha límite",
+            "indicador": "Indicador al que aporta",
+            "solicitante_nombre": "Nombre del solicitante",
+            "solicitante_origen": "Origen de la solicitud",
+            "delegado": "Revisor responsable",
+            "responsable_nombre": "Nombre del responsable de cumplir la petición",
+            "responsable_correo": "Correo del responsable",
+        }
         widgets = {
-            "fecha_limite": forms.DateInput(attrs={"type": "date"}),
+            "fecha_limite": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
+            "fecha_solicitud": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
             "descripcion": forms.Textarea(attrs={"rows": 4}),
             "ubicacion": forms.TextInput(attrs={
                 "list": "lista-calles", "autocomplete": "off",
@@ -420,67 +471,69 @@ class TareaForm(SGRModelForm):
             }),
         }
 
-    def __init__(self, *args, funcionario=None, **kwargs):
+    def __init__(self, *args, funcionario, **kwargs):
         super().__init__(*args, **kwargs)
+        from django.utils import timezone
+
+        from .permissions import revisores_de_sector, sector_id_de_usuario
+
         self.funcionario = funcionario
-        if funcionario:
-            self.fields.pop("sector")
-            self.fields.pop("profesional")
+        if not self.instance.pk:
+            # El funcionario que crea es el responsable (D-051): se fija antes de validar el modelo.
+            self.instance.creada_por = funcionario
+            self.instance.profesional = funcionario
+            self.instance.sector_id = sector_id_de_usuario(funcionario)
+            self.initial.pop("prioridad", None)
+            self.initial.setdefault("fecha_solicitud", timezone.localdate())
+        for campo in Tarea.CAMPOS_OBLIGATORIOS:
+            self.fields[campo].required = True
+        vacio = ("", "Selecciona…")
+        self.fields["prioridad"].choices = [vacio, *Tarea.Prioridad.choices]
+        self.fields["prioridad"].initial = None
+        self.fields["solicitante_origen"].choices = [vacio, *Compromiso.Origen.choices]
+
+        indicadores = self.instance.indicadores_permitidos()
+        self.sin_matriz = not indicadores.exists()
+        if self.sin_matriz:
+            # Cargo sin matriz SGR (D-050): la tarea no aporta a un indicador.
+            self.fields.pop("indicador")
         else:
-            self.fields["sector"].queryset = Delegacion.objects.filter(activo=True)
-            self.fields["sector"].required = True
-            self.fields["sector"].empty_label = "Selecciona un sector"
+            self.fields["indicador"].queryset = indicadores
+            self.fields["indicador"].required = True
+            self.fields["indicador"].empty_label = "Selecciona…"
+            self.fields["indicador"].help_text = "Solo los ítems activos de tu cargo: al aprobarse, suma ahí."
+
+        self.fields["delegado"].queryset = revisores_de_sector(self.instance.sector_id)
+        self.fields["delegado"].empty_label = "Selecciona…"
+        self.fields["delegado"].help_text = (
+            "Quién revisará la evidencia: el delegado de tu delegación o alguien de coordinación o administración."
+        )
         self.fields["ubicacion"].help_text = (
-            "Escribe la calle o dirección exacta. Si no está en la lista, "
-            "escríbela y quedará disponible para próximas tareas."
+            "Escribe la calle o dirección exacta. Si no está en la lista, escríbela y quedará disponible para "
+            "próximas tareas."
         )
-        User = get_user_model()
-        self.fields["delegado"].queryset = User.objects.filter(
-            Q(groups__name__in=("DELEGADO", "COORDINADOR", "ADMINISTRADOR"))
-            | Q(is_superuser=True),
-            is_active=True,
-        ).distinct()
-        self.fields["delegado"].label = "Revisor responsable"
-        if funcionario:
-            self.fields["delegado"].help_text = "Elige quién revisará la evidencia de esta tarea."
-        else:
-            self.fields["profesional"].required = False
-            self.fields["profesional"].label = "Funcionario"
-            self.fields["profesional"].help_text = (
-                "Si lo dejas vacío, la tarea quedará disponible para que un funcionario de este sector la tome."
+        self.fields["solicitante_origen"].help_text = (
+            "Interno: lo pide un área o funcionario municipal. Externo: un vecino, vecina u organización."
+        )
+        self.fields["solicitante_correo"].label = "Correo del solicitante (opcional)"
+        self.fields["solicitante_correo"].help_text = "Muchos vecinos no tienen correo: déjalo vacío si no hay."
+        self.fields["fecha_solicitud"].help_text = "Cuándo te pidieron la actividad. Hoy o antes."
+        self.fields["fecha_limite"].help_text = "Hoy o una fecha posterior."
+        for campo in ("solicitante_telefono", "responsable_telefono"):
+            self.fields[campo].widget.attrs.update(
+                {"inputmode": "tel", "autocomplete": "off", "placeholder": "+56 9 1234 5678"}
             )
-            self.fields["profesional"].queryset = User.objects.filter(
-                groups__name__in=("FUNCIONARIO", "PROFESIONAL"),
-                is_active=True,
-            ).filter(
-                Q(perfil_sector__sector__isnull=False)
-                | Q(perfil_sgr__delegacion__isnull=False)
-            ).distinct()
-        self.fields["indicador"].queryset = Indicador.objects.filter(activo=True)
-        self.fields["indicador"].required = False
-        self.fields["indicador"].label = "Indicador al que aporta (opcional)"
-        self.fields["responsable_nombre"].required = True
-        self.fields["responsable_telefono"].required = True
-        self.fields["responsable_correo"].label = "Correo del responsable (opcional)"
-        self.fields["responsable_nombre"].widget.attrs.update(
-            {"autocomplete": "off", "placeholder": "Nombre y apellido"}
-        )
-        self.fields["responsable_telefono"].widget.attrs.update(
-            {"inputmode": "tel", "placeholder": "+56 9 1234 5678"}
-        )
+            self.fields[campo].help_text = "Celular o fijo chileno; se guarda como +56XXXXXXXXX."
+        for campo in ("solicitante_nombre", "responsable_nombre"):
+            self.fields[campo].widget.attrs.update({"autocomplete": "off", "placeholder": "Nombre y apellido"})
 
-    def clean(self):
-        data = super().clean()
-        sector, prof = data.get("sector"), data.get("profesional")
-        if sector and prof:
-            from .permissions import sector_id_de_usuario
-
-            sector_profesional_id = sector_id_de_usuario(prof)
-            if not sector_profesional_id:
-                self.add_error("profesional", "Este funcionario todavía no tiene un sector asignado.")
-            elif sector_profesional_id != sector.pk:
-                self.add_error("profesional", "Este funcionario pertenece a otro sector. Elige a alguien del sector seleccionado.")
-        return data
+    def secciones(self):
+        """Campos agrupados para la plantilla, en el orden de `SECCIONES`."""
+        return [
+            {"id": clave, "titulo": titulo, "ayuda": ayuda,
+             "campos": [self[nombre] for nombre in campos if nombre in self.fields]}
+            for clave, titulo, ayuda, campos in self.SECCIONES
+        ]
 
 
 class EvidenciaForm(SGRModelForm):
@@ -629,3 +682,35 @@ class MensajeDelegadoForm(forms.Form):
         if destino and datos["destinatario"] is None and datos["delegacion"] is None:
             self.add_error("destino", "Destinatario no válido.")
         return datos
+
+
+class PasarAlTuboForm(forms.Form):
+    """Datos que faltan para convertir una tarea en compromiso del tubo (D-072)."""
+
+    fecha_compromiso = forms.DateField(
+        label="Nueva fecha de compromiso", widget=forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
+        help_text="Cuándo se compromete el tubo a resolverla. Hoy o después.",
+    )
+    solicitante = forms.CharField(label="Solicitante", max_length=160)
+    telefono_solicitante = forms.CharField(
+        label="Teléfono del solicitante", max_length=40, validators=[validar_telefono_cl],
+        widget=forms.TextInput(attrs={"inputmode": "tel", "placeholder": "+56 9 1234 5678"}),
+    )
+    territorio = forms.CharField(label="Territorio o sector", max_length=160)
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        for field in self.fields.values():
+            field.widget.attrs["class"] = "input w-full"
+            field.error_messages["required"] = "Este campo es obligatorio."
+
+    def clean_fecha_compromiso(self):
+        from django.utils import timezone
+
+        fecha = self.cleaned_data["fecha_compromiso"]
+        if fecha < timezone.localdate():
+            raise forms.ValidationError("La fecha de compromiso debe ser hoy o posterior.")
+        return fecha
+
+    def clean_telefono_solicitante(self):
+        return normalizar_telefono(self.cleaned_data["telefono_solicitante"])

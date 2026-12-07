@@ -8,11 +8,31 @@ from django.db import models
 from django.db.models import Sum
 from django.utils import timezone
 
+from gestion.validators import normalizar_telefono, validar_telefono_cl
+
 
 class TipoCalculo(models.TextChoices):
     CONTEO = "CONTEO", "Conteo de gestiones aprobadas"
     PORCENTAJE_TUBO = "PORCENTAJE_TUBO", "% de compromisos del tubo realizados"
     CUMPLIMIENTO_DIRECTO = "CUMPLIMIENTO_DIRECTO", "Cumplimiento directo (emergencia)"
+
+
+class OrigenSolicitud(models.TextChoices):
+    """Origen de quien pide una actividad; lo comparten la tarea y el compromiso del tubo."""
+
+    INTERNO = "INT", "Interno"
+    EXTERNO = "EXT", "Externo"
+
+
+def normalizar_telefonos(instancia, campos):
+    """Deja cada teléfono válido como `+56XXXXXXXXX`. Los inválidos ya los reportó `clean_fields`."""
+    for campo in campos:
+        valor = getattr(instancia, campo, "")
+        if valor:
+            try:
+                setattr(instancia, campo, normalizar_telefono(valor))
+            except ValidationError:
+                pass
 
 
 class Tarea(models.Model):
@@ -23,6 +43,10 @@ class Tarea(models.Model):
         APROBADA = "aprobada", "Aprobada"
         RECHAZADA = "rechazada", "Rechazada"
         MAS_ANTECEDENTES = "mas_antecedentes", "Más antecedentes"
+        DERIVADA_TUBO = "derivada_tubo", "Derivada al tubo"
+
+    # Estados en que la tarea sigue en manos del funcionario (cuentan como pendientes).
+    ESTADOS_PENDIENTES = ("pendiente", "en_progreso", "rechazada", "mas_antecedentes")
 
     class Prioridad(models.TextChoices):
         ALTA = "alta", "Alta"
@@ -62,6 +86,17 @@ class Tarea(models.Model):
     creada_en = models.DateTimeField(auto_now_add=True)
 
     @property
+    def derivada(self):
+        return self.estado == self.Estado.DERIVADA_TUBO
+
+    @property
+    def derivable(self):
+        """Puede pasar al tubo: aún no se aprobó, no espera revisión y no se derivó antes."""
+        return not self.cumplida and not self.compromiso_id and self.estado not in (
+            self.Estado.APROBADA, self.Estado.EN_REVISION, self.Estado.DERIVADA_TUBO,
+        )
+
+    @property
     def lugar(self):
         partes = [str(self.sector) if self.sector_id else "", self.ubicacion]
         return " · ".join(p for p in partes if p)
@@ -74,8 +109,33 @@ class Tarea(models.Model):
     validada_en = models.DateTimeField(null=True, blank=True)
     observaciones_revision = models.TextField(blank=True)
     responsable_nombre = models.CharField("Nombre del responsable a cumplir la petición", max_length=160, blank=True)
-    responsable_telefono = models.CharField("Teléfono del responsable", max_length=40, blank=True)
+    responsable_telefono = models.CharField(
+        "Teléfono del responsable", max_length=40, blank=True, validators=[validar_telefono_cl]
+    )
     responsable_correo = models.EmailField("Correo del responsable", blank=True)
+
+    # Quien pide la actividad (vecino, organización o área municipal). Los registros antiguos los
+    # tienen vacíos: la obligatoriedad se exige en el formulario y en clean() (D-067).
+    solicitante_nombre = models.CharField("Nombre del solicitante", max_length=160, blank=True)
+    solicitante_telefono = models.CharField(
+        "Teléfono del solicitante", max_length=40, blank=True, validators=[validar_telefono_cl]
+    )
+    solicitante_correo = models.EmailField("Correo del solicitante", blank=True)
+    solicitante_origen = models.CharField(
+        "Origen de la solicitud", max_length=3, choices=OrigenSolicitud.choices, blank=True
+    )
+    solicitante_es_delegado = models.BooleanField(
+        "El solicitante es delegado", default=False,
+        help_text="Si quien pide la actividad es delegado, al aprobarse no suma avance (regla 5).",
+    )
+    fecha_solicitud = models.DateField("Fecha de solicitud", null=True, blank=True)
+    compromiso = models.ForeignKey(
+        "Compromiso", null=True, blank=True, on_delete=models.SET_NULL, related_name="tareas_derivadas",
+        verbose_name="Compromiso del tubo",
+        help_text="Si la tarea pasó al tubo (largo plazo), el compromiso que la reemplaza. Uno por tarea (D-072).",
+    )
+
+    CAMPOS_TELEFONO = ("responsable_telefono", "solicitante_telefono")
 
     class Meta:
         ordering = ["fecha_limite", "-creada_en"]
@@ -84,6 +144,81 @@ class Tarea(models.Model):
         if not self.pk:
             return None
         return Tarea.objects.filter(pk=self.pk).values_list("estado", flat=True).first()
+
+    # Obligatorios al crear y al editar (D-067). El indicador depende del cargo (ver clean()).
+    CAMPOS_OBLIGATORIOS = (
+        "titulo", "descripcion", "ubicacion", "prioridad", "fecha_limite", "solicitante_nombre",
+        "solicitante_telefono", "solicitante_origen", "fecha_solicitud", "delegado", "responsable_nombre",
+        "responsable_telefono", "responsable_correo",
+    )
+
+    def _guardado(self):
+        """Valores ya guardados de los campos con reglas que dependen del contexto."""
+        if not self.pk:
+            return {}
+        return Tarea.objects.filter(pk=self.pk).values("fecha_limite", "indicador_id", "delegado_id").first() or {}
+
+    def cargo_del_profesional(self):
+        try:
+            return self.profesional.perfil_sgr.cargo if self.profesional_id else None
+        except Funcionario.DoesNotExist:
+            return None
+
+    def indicadores_permitidos(self):
+        """Indicadores activos del cargo del funcionario a cargo (los únicos que suman al aprobar)."""
+        cargo = self.cargo_del_profesional()
+        if cargo is None:
+            return Indicador.objects.none()
+        return Indicador.objects.filter(cargo=cargo, activo=True)
+
+    def clean(self):
+        errores = {}
+        for campo in self.CAMPOS_OBLIGATORIOS:
+            valor = getattr(self, f"{campo}_id" if campo == "delegado" else campo)
+            if isinstance(valor, str):
+                valor = valor.strip()
+                setattr(self, campo, valor)
+            if valor in (None, ""):
+                errores[campo] = "Este campo es obligatorio."
+        normalizar_telefonos(self, self.CAMPOS_TELEFONO)
+
+        hoy = timezone.localdate()
+        antes = self._guardado()
+        if self.fecha_solicitud and self.fecha_solicitud > hoy:
+            errores["fecha_solicitud"] = "La fecha de solicitud no puede ser posterior a hoy."
+        if self.fecha_limite and self.fecha_limite != antes.get("fecha_limite"):
+            from gestion.services.periodos import parametro
+
+            maximo = parametro("dias_max_corto_plazo", fecha=hoy)
+            if self.fecha_limite < hoy:
+                errores["fecha_limite"] = "La fecha límite debe ser hoy o posterior."
+            elif (self.fecha_limite - hoy).days > maximo:
+                errores["fecha_limite"] = ValidationError(
+                    f"Esta actividad supera los {maximo} días de corto plazo. "
+                    "Ingrésala al tubo de trabajo (largo plazo).",
+                    code="supera_corto_plazo",
+                )
+            elif self.fecha_solicitud and self.fecha_limite < self.fecha_solicitud:
+                errores["fecha_limite"] = "La fecha límite no puede ser anterior a la fecha de solicitud."
+
+        permitidos = self.indicadores_permitidos()
+        if self.indicador_id:
+            if self.indicador_id != antes.get("indicador_id") and not permitidos.filter(pk=self.indicador_id).exists():
+                errores["indicador"] = (
+                    "Elige un indicador activo de tu cargo: una tarea con un indicador de otro cargo no suma."
+                )
+        elif permitidos.exists():
+            errores["indicador"] = "Este campo es obligatorio."
+
+        if self.delegado_id and self.delegado_id != antes.get("delegado_id"):
+            from gestion.permissions import revisores_de_sector
+
+            if not revisores_de_sector(self.sector_id).filter(pk=self.delegado_id).exists():
+                errores["delegado"] = (
+                    "El revisor debe ser el delegado de tu delegación o una persona de coordinación o administración."
+                )
+        if errores:
+            raise ValidationError(errores)
 
     def save(self, *args, **kwargs):
         if self._estado_guardado() == self.Estado.APROBADA:
@@ -440,7 +575,9 @@ class Gestion(models.Model):
     titulo = models.CharField("acción realizada", max_length=180)
     descripcion = models.TextField("detalle", blank=True)
     usuario_nombre = models.CharField("nombre del usuario", max_length=160, blank=True)
-    usuario_telefono = models.CharField("teléfono del usuario", max_length=40, blank=True)
+    usuario_telefono = models.CharField(
+        "teléfono del usuario", max_length=40, blank=True, validators=[validar_telefono_cl]
+    )
     usuario_es_delegado = models.BooleanField("el usuario es delegado", default=False)
     creado_por = models.ForeignKey(
         settings.AUTH_USER_MODEL,
@@ -486,6 +623,9 @@ class Gestion(models.Model):
 
     def __str__(self):
         return f"{self.codigo_evidencia or 'sin código'} · {self.titulo} ({self.fecha})"
+
+    def clean(self):
+        normalizar_telefonos(self, ("usuario_telefono",))
 
     @property
     def aprobada(self):
@@ -665,6 +805,10 @@ class PeriodoMedicion(models.Model):
         "días hábiles mínimos para alertar por proyección", default=5,
         help_text="Antes de estos días transcurridos la proyección al cierre es poco confiable y no genera alerta.",
     )
+    dias_max_corto_plazo = models.PositiveSmallIntegerField(
+        "días máximos de una tarea de corto plazo", default=15, validators=[MinValueValidator(1)],
+        help_text="Una tarea con fecha límite más lejana debe ingresarse al tubo de trabajo (largo plazo).",
+    )
 
     creado_en = models.DateTimeField("creado en", auto_now_add=True)
     cerrado_en = models.DateTimeField("cerrado en", null=True, blank=True)
@@ -677,7 +821,7 @@ class PeriodoMedicion(models.Model):
         "tope_item_pct", "tope_total_pct", "umbral_colectivo_pct", "umbral_ambar_pct",
         "valor_felicitacion_pct", "max_felicitaciones", "max_gestiones_diarias",
         "dias_alerta_vencimiento", "dias_alerta_sin_ingreso", "dias_habiles_sin_ingreso",
-        "dias_aviso_fin_periodo", "dias_minimos_proyeccion",
+        "dias_aviso_fin_periodo", "dias_minimos_proyeccion", "dias_max_corto_plazo",
     )
 
     class Meta:
@@ -866,9 +1010,7 @@ class AreaApoyo(models.Model):
 
 
 class Compromiso(models.Model):
-    class Origen(models.TextChoices):
-        INTERNO = "INT", "Interno"
-        EXTERNO = "EXT", "Externo"
+    Origen = OrigenSolicitud
 
     class Estado(models.TextChoices):
         INGRESADO = "INGRESADO", "Ingresado"
@@ -881,7 +1023,10 @@ class Compromiso(models.Model):
     actividad_solicitud_problema = models.TextField("actividad, solicitud o problema")
     origen = models.CharField("origen", max_length=3, choices=Origen.choices, default=Origen.EXTERNO)
     solicitante = models.CharField("solicitante", max_length=160, blank=True)
-    telefono_solicitante = models.CharField("teléfono del solicitante", max_length=40, blank=True)
+    telefono_solicitante = models.CharField(
+        "teléfono del solicitante", max_length=40, blank=True, validators=[validar_telefono_cl]
+    )
+    solicitante_correo = models.EmailField("correo del solicitante", blank=True)
     territorio = models.CharField("territorio o sector", max_length=160, blank=True)
     delegacion = models.ForeignKey(
         Delegacion, on_delete=models.PROTECT, related_name="compromisos", verbose_name="delegación"
@@ -928,8 +1073,16 @@ class Compromiso(models.Model):
     def realizado(self):
         return self.estado == self.Estado.REALIZADO
 
+    CAMPOS_OBLIGATORIOS = ("solicitante", "telefono_solicitante", "territorio")
+
     def clean(self):
         errores = {}
+        # Obligatorios al crear y al editar; los registros antiguos vacíos se siguen mostrando (D-067).
+        for campo in self.CAMPOS_OBLIGATORIOS:
+            setattr(self, campo, (getattr(self, campo) or "").strip())
+            if not getattr(self, campo):
+                errores[campo] = "Este campo es obligatorio."
+        normalizar_telefonos(self, ("telefono_solicitante",))
         if self.responsable_id and self.delegacion_id and self.responsable.delegacion_id != self.delegacion_id:
             errores["responsable"] = "El responsable debe pertenecer a la delegación del compromiso."
         if self.fecha_solicitud and self.fecha_compromiso and self.fecha_compromiso < self.fecha_solicitud:
@@ -1059,7 +1212,9 @@ class CasoSocial(models.Model):
         SubAtencion, null=True, blank=True, on_delete=models.PROTECT, related_name="casos", verbose_name="subatención"
     )
     usuario_nombre = models.CharField("nombre del usuario", max_length=160)
-    usuario_telefono = models.CharField("teléfono del usuario", max_length=40, blank=True)
+    usuario_telefono = models.CharField(
+        "teléfono del usuario", max_length=40, blank=True, validators=[validar_telefono_cl]
+    )
     identificador_usuario = models.CharField(
         "identificador del usuario (RUT u otro)", max_length=20, blank=True,
         help_text="Opcional. Se muestra enmascarado; solo lo ven el gestor social, el delegado y el administrador.",
@@ -1083,6 +1238,7 @@ class CasoSocial(models.Model):
         return enmascarar(self.identificador_usuario)
 
     def clean(self):
+        normalizar_telefonos(self, ("usuario_telefono",))
         if self.subatencion_id and self.tipo_id and self.subatencion.tipo_id != self.tipo_id:
             raise ValidationError({"subatencion": "La subatención no corresponde al tipo de atención elegido."})
 

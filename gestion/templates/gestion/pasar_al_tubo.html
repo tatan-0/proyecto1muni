@@ -1,0 +1,40 @@
+{% extends "gestion/base.html" %}
+{% block title %}Pasar al tubo · SGR La Serena{% endblock %}
+{% block content %}
+<section aria-labelledby="page-title">
+    {% include "gestion/_banner.html" with titulo="Pasar al tubo (largo plazo)" subtitulo=tarea.titulo %}
+
+    <div class="ls-panel mb-4">
+        <p>Se creará un compromiso en la agenda colectiva de tu delegación con los datos de esta tarea. Tú quedas como responsable. La tarea queda <strong>derivada al tubo</strong>: ya no admite evidencia ni cuenta como pendiente.</p>
+        <dl class="ls-datos mt-3">
+            <div><dt>Actividad</dt><dd>{{ tarea.titulo }}. {{ tarea.descripcion|truncatechars:160 }}</dd></div>
+            <div><dt>Fecha de solicitud</dt><dd>{{ tarea.fecha_solicitud|default:tarea.creada_en|date:"d/m/Y" }}</dd></div>
+            <div><dt>Origen</dt><dd>{{ tarea.get_solicitante_origen_display|default:"Externo" }}</dd></div>
+        </dl>
+    </div>
+
+    <form method="post" class="ls-panel ls-form">
+        {% csrf_token %}
+        {% if form.errors %}
+            <div role="alert" class="alert alert-error mb-4"><div>
+                <p class="font-bold">Revisa los campos marcados antes de continuar.</p>
+                {% for error in form.non_field_errors %}<p>{{ error }}</p>{% endfor %}
+            </div></div>
+        {% endif %}
+        <div class="grid gap-4 sm:grid-cols-2">
+        {% for field in form %}
+            <div class="form-control gap-2">
+                <label for="{{ field.id_for_label }}" class="text-sm font-semibold">{{ field.label }}<span aria-hidden="true" class="text-error"> *</span><span class="sr-only"> (obligatorio)</span></label>
+                {{ field }}
+                {% if field.help_text %}<p class="text-sm text-base-content/70">{{ field.help_text }}</p>{% endif %}
+                {% if field.errors %}<div class="space-y-1 text-sm text-error" role="alert">{% for error in field.errors %}<p>{{ error }}</p>{% endfor %}</div>{% endif %}
+            </div>
+        {% endfor %}
+        </div>
+        <div class="ls-form-pie">
+            <a class="btn btn-ghost" href="{% url 'gestion:detalle_tarea' tarea.pk %}">Cancelar</a>
+            <button class="btn btn-primary" type="submit">Pasar al tubo</button>
+        </div>
+    </form>
+</section>
+{% endblock %}
