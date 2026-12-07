@@ -198,3 +198,156 @@ class CompromisoObligatoriosTests(ActividadesBase):
         self.assertEqual(
             {"solicitante", "telefono_solicitante", "territorio"} - set(ctx.exception.message_dict), set()
         )
+
+
+# --- CP-ACT-001 a CP-ACT-005: formulario de tarea con todos los campos obligatorios -------
+class TareaObligatoriosTests(ActividadesBase):
+    CAMPOS = (
+        "titulo", "descripcion", "ubicacion", "prioridad", "indicador", "fecha_limite",
+        "solicitante_nombre", "solicitante_telefono", "solicitante_origen", "fecha_solicitud",
+        "delegado", "responsable_nombre", "responsable_telefono", "responsable_correo",
+    )
+
+    def setUp(self):
+        super().setUp()
+        self.client.login(username="func_act", password=CLAVE)
+        self.url = reverse("gestion:crear_tarea")
+
+    def test_falta_cualquier_campo_obligatorio(self):
+        for campo in self.CAMPOS:
+            with self.subTest(campo=campo):
+                r = self.client.post(self.url, self.datos_tarea(**{campo: ""}))
+                self.assertEqual(r.status_code, 200)
+                self.assertIn(campo, r.context["form"].errors)
+                self.assertFalse(Tarea.objects.exists())
+
+    def test_solo_espacios_no_cuentan(self):
+        for campo in ("titulo", "descripcion", "ubicacion", "solicitante_nombre", "responsable_nombre"):
+            with self.subTest(campo=campo):
+                r = self.client.post(self.url, self.datos_tarea(**{campo: "   "}))
+                self.assertIn(campo, r.context["form"].errors)
+        self.assertFalse(Tarea.objects.exists())
+
+    def test_crea_con_datos_validos(self):
+        r = self.client.post(self.url, self.datos_tarea())
+        tarea = Tarea.objects.get()
+        self.assertRedirects(r, reverse("gestion:detalle_tarea", args=[tarea.pk]))
+        self.assertEqual(tarea.profesional, self.func)
+        self.assertEqual(tarea.creada_por, self.func)
+        self.assertEqual(tarea.sector, self.centro)
+        self.assertEqual(tarea.solicitante_telefono, "+56912345678")
+        self.assertEqual(tarea.responsable_telefono, "+56912345678")
+        self.assertEqual(tarea.solicitante_origen, "EXT")
+        self.assertEqual(tarea.fecha_solicitud, self.hoy)
+
+    def test_fechas_limite_pasada_y_solicitud_futura(self):
+        ayer, manana = self.hoy - timedelta(days=1), self.hoy + timedelta(days=1)
+        r = self.client.post(self.url, self.datos_tarea(fecha_limite=ayer.isoformat()))
+        self.assertIn("La fecha límite debe ser hoy o posterior.", r.context["form"].errors["fecha_limite"])
+        r = self.client.post(self.url, self.datos_tarea(fecha_solicitud=manana.isoformat()))
+        self.assertIn("fecha_solicitud", r.context["form"].errors)
+        self.assertFalse(Tarea.objects.exists())
+
+    def test_telefono_con_formato_invalido(self):
+        r = self.client.post(self.url, self.datos_tarea(responsable_telefono="abc", solicitante_telefono="123"))
+        self.assertIn("responsable_telefono", r.context["form"].errors)
+        self.assertIn("solicitante_telefono", r.context["form"].errors)
+
+    def test_indicador_de_otro_cargo_o_inactivo(self):
+        for indicador in (self.ind_otro_cargo, self.ind_inactivo):
+            with self.subTest(indicador=indicador.nombre):
+                r = self.client.post(self.url, self.datos_tarea(indicador=indicador.pk))
+                self.assertIn("indicador", r.context["form"].errors)
+        form = self.client.get(self.url).context["form"]
+        self.assertEqual(list(form.fields["indicador"].queryset), [self.indicador])
+
+    def test_modelo_rechaza_indicador_de_otro_cargo(self):
+        tarea = Tarea(**{
+            **{k: v for k, v in self.datos_tarea().items() if k not in ("indicador", "delegado")},
+            "fecha_limite": self.hoy, "fecha_solicitud": self.hoy, "indicador": self.ind_otro_cargo,
+            "delegado": self.delegado, "profesional": self.func, "creada_por": self.func, "sector": self.centro,
+        })
+        with self.assertRaises(ValidationError) as ctx:
+            tarea.full_clean()
+        self.assertIn("indicador", ctx.exception.message_dict)
+
+    def test_revisor_de_otra_delegacion(self):
+        r = self.client.post(self.url, self.datos_tarea(delegado=self.delegado_rural.pk))
+        self.assertIn("delegado", r.context["form"].errors)
+        revisores = set(r.context["form"].fields["delegado"].queryset)
+        self.assertEqual(revisores, {self.delegado, self.coord, self.admin})
+
+    def test_coordinacion_puede_ser_revisora(self):
+        self.client.post(self.url, self.datos_tarea(delegado=self.coord.pk))
+        self.assertEqual(Tarea.objects.get().delegado, self.coord)
+
+    def test_formulario_marca_obligatorios_y_no_preselecciona_prioridad(self):
+        r = self.client.get(self.url)
+        form = r.context["form"]
+        self.assertEqual(form.fields["prioridad"].choices[0], ("", "Selecciona…"))
+        self.assertEqual(form["prioridad"].value(), None)
+        self.assertEqual(form["solicitante_origen"].value(), None)
+        for campo in self.CAMPOS:
+            with self.subTest(campo=campo):
+                self.assertTrue(form.fields[campo].required)
+        html = r.content.decode()
+        self.assertIn('name="responsable_correo"', html)
+        self.assertRegex(html, r'name="responsable_correo"[^>]*required')
+        for titulo in ("Tipo y plazo", "Detalle de la actividad", "Datos del solicitante", "Responsables"):
+            self.assertIn(titulo, html)
+
+    def test_error_conserva_lo_escrito_y_muestra_resumen(self):
+        r = self.client.post(self.url, self.datos_tarea(responsable_correo=""))
+        self.assertContains(r, "Retiro de escombros en pasaje")
+        self.assertContains(r, "Vecina Ficticia")
+        self.assertContains(r, "Revisa los campos marcados")
+
+    def test_cargo_sin_matriz_no_exige_indicador(self):
+        cargo_sin_matriz = Cargo.objects.create(nombre="Gestor sin matriz", prefijo="GSM")
+        crear_usuario("sin_matriz_act", "FUNCIONARIO", self.centro, cargo_sin_matriz)
+        self.client.login(username="sin_matriz_act", password=CLAVE)
+        r = self.client.post(self.url, self.datos_tarea(indicador=""))
+        self.assertEqual(r.status_code, 302)
+        self.assertIsNone(Tarea.objects.get().indicador)
+
+
+# --- CP-ACT-011: los registros antiguos con campos vacíos se siguen mostrando -------------
+class DatosAntiguosTests(ActividadesBase):
+    def test_tarea_y_compromiso_antiguos_se_muestran(self):
+        tarea = self.tarea_orm(ubicacion="", indicador=None, responsable_correo="")
+        compromiso = Compromiso.objects.create(
+            fecha_solicitud=self.hoy, actividad_solicitud_problema="Compromiso antiguo", delegacion=self.centro,
+            responsable=self.func.perfil_sgr, fecha_compromiso=self.hoy + timedelta(days=5),
+            creado_por=self.func, periodo=self.periodo,
+        )
+        self.client.login(username="func_act", password=CLAVE)
+        self.assertContains(self.client.get(reverse("gestion:detalle_tarea", args=[tarea.pk])), "Tarea ficticia")
+        self.assertContains(self.client.get(reverse("gestion:mis_tareas")), "Tarea ficticia")
+        self.assertContains(
+            self.client.get(reverse("gestion:compromiso_detalle", args=[compromiso.pk])), "Compromiso antiguo"
+        )
+        self.assertContains(self.client.get(reverse("gestion:tubo")), "Compromiso antiguo")
+        self.client.logout()
+        self.client.login(username="coord_act", password=CLAVE)
+        self.assertContains(self.client.get(reverse("gestion:panel_cumplimiento")), "Tarea ficticia")
+
+
+class DatosEnPantallasTests(ActividadesBase):
+    def test_detalle_revision_y_lista_muestran_solicitante_y_responsable(self):
+        tarea = self.tarea_orm(
+            estado=Tarea.Estado.EN_REVISION, solicitante_nombre="Vecino Visible", solicitante_telefono="+56987654321",
+            solicitante_origen="EXT", fecha_solicitud=self.hoy, responsable_nombre="Encargada Visible",
+            responsable_telefono="+56911111111", responsable_correo="encargada@example.cl",
+        )
+        self.client.login(username="func_act", password=CLAVE)
+        detalle = self.client.get(reverse("gestion:detalle_tarea", args=[tarea.pk]))
+        for texto in ("Vecino Visible", "+56987654321", "Externo", "Encargada Visible", "encargada@example.cl"):
+            self.assertContains(detalle, texto)
+        lista = self.client.get(reverse("gestion:mis_tareas"))
+        self.assertContains(lista, "Vecino Visible")
+        self.assertContains(lista, "Encargada Visible")
+        self.client.logout()
+        self.client.login(username="deleg_act", password=CLAVE)
+        revision = self.client.get(reverse("gestion:revisar_tarea", args=[tarea.pk]))
+        self.assertContains(revision, "Vecino Visible")
+        self.assertContains(revision, "Encargada Visible")

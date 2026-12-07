@@ -125,8 +125,71 @@ class Tarea(models.Model):
             return None
         return Tarea.objects.filter(pk=self.pk).values_list("estado", flat=True).first()
 
+    # Obligatorios al crear y al editar (D-067). El indicador depende del cargo (ver clean()).
+    CAMPOS_OBLIGATORIOS = (
+        "titulo", "descripcion", "ubicacion", "prioridad", "fecha_limite", "solicitante_nombre",
+        "solicitante_telefono", "solicitante_origen", "fecha_solicitud", "delegado", "responsable_nombre",
+        "responsable_telefono", "responsable_correo",
+    )
+
+    def _guardado(self):
+        """Valores ya guardados de los campos con reglas que dependen del contexto."""
+        if not self.pk:
+            return {}
+        return Tarea.objects.filter(pk=self.pk).values("fecha_limite", "indicador_id", "delegado_id").first() or {}
+
+    def cargo_del_profesional(self):
+        try:
+            return self.profesional.perfil_sgr.cargo if self.profesional_id else None
+        except Funcionario.DoesNotExist:
+            return None
+
+    def indicadores_permitidos(self):
+        """Indicadores activos del cargo del funcionario a cargo (los únicos que suman al aprobar)."""
+        cargo = self.cargo_del_profesional()
+        if cargo is None:
+            return Indicador.objects.none()
+        return Indicador.objects.filter(cargo=cargo, activo=True)
+
     def clean(self):
+        errores = {}
+        for campo in self.CAMPOS_OBLIGATORIOS:
+            valor = getattr(self, f"{campo}_id" if campo == "delegado" else campo)
+            if isinstance(valor, str):
+                valor = valor.strip()
+                setattr(self, campo, valor)
+            if valor in (None, ""):
+                errores[campo] = "Este campo es obligatorio."
         normalizar_telefonos(self, self.CAMPOS_TELEFONO)
+
+        hoy = timezone.localdate()
+        antes = self._guardado()
+        if self.fecha_solicitud and self.fecha_solicitud > hoy:
+            errores["fecha_solicitud"] = "La fecha de solicitud no puede ser posterior a hoy."
+        if self.fecha_limite and self.fecha_limite != antes.get("fecha_limite"):
+            if self.fecha_limite < hoy:
+                errores["fecha_limite"] = "La fecha límite debe ser hoy o posterior."
+            elif self.fecha_solicitud and self.fecha_limite < self.fecha_solicitud:
+                errores["fecha_limite"] = "La fecha límite no puede ser anterior a la fecha de solicitud."
+
+        permitidos = self.indicadores_permitidos()
+        if self.indicador_id:
+            if self.indicador_id != antes.get("indicador_id") and not permitidos.filter(pk=self.indicador_id).exists():
+                errores["indicador"] = (
+                    "Elige un indicador activo de tu cargo: una tarea con un indicador de otro cargo no suma."
+                )
+        elif permitidos.exists():
+            errores["indicador"] = "Este campo es obligatorio."
+
+        if self.delegado_id and self.delegado_id != antes.get("delegado_id"):
+            from gestion.permissions import revisores_de_sector
+
+            if not revisores_de_sector(self.sector_id).filter(pk=self.delegado_id).exists():
+                errores["delegado"] = (
+                    "El revisor debe ser el delegado de tu delegación o una persona de coordinación o administración."
+                )
+        if errores:
+            raise ValidationError(errores)
 
     def save(self, *args, **kwargs):
         if self._estado_guardado() == self.Estado.APROBADA:

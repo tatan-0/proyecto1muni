@@ -22,12 +22,9 @@
             <div><dt>Sector</dt><dd>{{ tarea.sector|default:"—" }}</dd></div>
             <div><dt>Calle o dirección</dt><dd>{{ tarea.ubicacion|default:"—" }}</dd></div>
             <div><dt>Fecha límite</dt><dd>{{ tarea.fecha_limite|date:"d/m/Y" }}</dd></div>
-            <div><dt>Funcionario asignado</dt><dd>{% if tarea.profesional %}{{ tarea.profesional.get_full_name|default:tarea.profesional.username }}{% else %}Disponible para asignación{% endif %}</dd></div>
-            <div><dt>Revisor responsable</dt><dd>{{ tarea.delegado.get_full_name|default:tarea.delegado.username }}</dd></div>
-            <div><dt>Responsable a cumplir la petición</dt><dd>{{ tarea.responsable_nombre|default:"—" }}</dd></div>
-            <div><dt>Teléfono del responsable</dt><dd>{{ tarea.responsable_telefono|default:"—" }}</dd></div>
-            <div><dt>Correo del responsable</dt><dd>{{ tarea.responsable_correo|default:"—" }}</dd></div>
+            <div><dt>Indicador al que aporta</dt><dd>{{ tarea.indicador|default:"—" }}</dd></div>
         </dl>
+        {% include "gestion/_tarea_personas.html" %}
 
         {% if tarea.cumplida %}
             <p class="ls-nota">Validada por <strong>{{ tarea.validada_por.get_full_name|default:tarea.validada_por.username }}</strong> el {{ tarea.validada_en|date:"d/m/Y H:i" }}.</p>

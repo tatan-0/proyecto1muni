@@ -2,65 +2,67 @@
 {% block title %}Nueva tarea · SGR La Serena{% endblock %}
 {% block content %}
 <section aria-labelledby="page-title">
-    {% if es_funcionario %}
-        {% include "gestion/_banner.html" with titulo="Crear tarea para mí" subtitulo="La tarea quedará a tu nombre en tu sector. Elige quién revisará la evidencia." %}
-    {% else %}
-        {% include "gestion/_banner.html" with titulo="Nueva tarea" subtitulo="Asigna el trabajo a un funcionario ahora o déjalo disponible para que alguien del sector lo tome. Elige también quién revisará la evidencia." %}
-    {% endif %}
+    {% include "gestion/_banner.html" with titulo="Nueva tarea (corto plazo)" subtitulo="La tarea quedará a tu nombre en tu sector. Completa todos los campos marcados con *." %}
 
     <form method="post" class="ls-panel ls-form">
         {% csrf_token %}
-        {% if form.non_field_errors %}
-            <div role="alert" class="alert alert-error mb-4">{% for error in form.non_field_errors %}<p>{{ error }}</p>{% endfor %}</div>
+        {% if form.errors %}
+            <div role="alert" class="alert alert-error mb-4" id="resumen-errores" tabindex="-1">
+                <div>
+                    <p class="font-bold">Revisa los campos marcados antes de guardar.</p>
+                    {% for error in form.non_field_errors %}<p>{{ error }}</p>{% endfor %}
+                    <ul class="list-disc ps-5 text-sm">
+                        {% for field in form.visible_fields %}{% if field.errors %}
+                            <li><a class="link" href="#{{ field.id_for_label }}">{{ field.label }}</a>: {{ field.errors|join:" " }}</li>
+                        {% endif %}{% endfor %}
+                    </ul>
+                </div>
+            </div>
         {% endif %}
         {% for hidden in form.hidden_fields %}{{ hidden }}{% endfor %}
-        {% for field in form.visible_fields %}
-            <div class="form-control gap-2">
-                <label for="{{ field.id_for_label }}" class="text-sm font-semibold">{{ field.label }}{% if field.field.required %}<span aria-hidden="true"> *</span><span class="sr-only"> (obligatorio)</span>{% endif %}</label>
-                {{ field }}
-                {% if field.help_text %}<p class="text-sm">{{ field.help_text }}</p>{% endif %}
-                {% if field.errors %}<div class="space-y-1 text-sm text-error" role="alert">{% for error in field.errors %}<p>{{ error }}</p>{% endfor %}</div>{% endif %}
-            </div>
+
+        {% for seccion in form.secciones %}
+            <fieldset class="ls-form-seccion" aria-labelledby="sec-{{ seccion.id }}">
+                <legend id="sec-{{ seccion.id }}" class="ls-h2">{{ forloop.counter }}. {{ seccion.titulo }}</legend>
+                {% if seccion.ayuda %}<p class="ls-meta mb-3">{{ seccion.ayuda }}</p>{% endif %}
+                {% if seccion.id == "plazo" %}
+                    <p class="ls-nota mb-3">
+                        <strong>Corto plazo · Tarea.</strong>{% if dias_max_corto_plazo %} Se resuelve en {{ dias_max_corto_plazo }} días o menos.{% endif %}
+                        {% if url_tubo %}Si requiere coordinación con otras áreas o más tiempo, <a class="link" href="{{ url_tubo }}">ingrésala al tubo de trabajo (largo plazo)</a>.{% endif %}
+                    </p>
+                {% endif %}
+                {% if seccion.id == "detalle" and form.sin_matriz %}
+                    <p class="ls-nota mb-3">Tu cargo no tiene matriz SGR: esta tarea no suma a un indicador.</p>
+                {% endif %}
+                {% if seccion.id == "responsables" %}
+                    <div class="form-control gap-1 mb-3">
+                        <span class="text-sm font-semibold">Funcionario a cargo</span>
+                        <p>{{ request.user.get_full_name|default:request.user.username }} <span class="ls-meta">(tú: la tarea queda asignada a tu cuenta)</span></p>
+                    </div>
+                {% endif %}
+                <div class="grid gap-4 sm:grid-cols-2">
+                {% for field in seccion.campos %}
+                    <div class="form-control gap-2 {% if field.name == 'descripcion' or field.name == 'titulo' or field.name == 'ubicacion' %}sm:col-span-2{% endif %}">
+                        {% if field.field.widget.input_type == "checkbox" %}
+                            <label class="flex items-center gap-2 text-sm font-semibold" for="{{ field.id_for_label }}">{{ field }} {{ field.label }}</label>
+                        {% else %}
+                            <label for="{{ field.id_for_label }}" class="text-sm font-semibold">{{ field.label }}{% if field.field.required %}<span aria-hidden="true" class="text-error"> *</span><span class="sr-only"> (obligatorio)</span>{% endif %}</label>
+                            {{ field }}
+                        {% endif %}
+                        {% if field.help_text %}<p class="text-sm text-base-content/70">{{ field.help_text }}</p>{% endif %}
+                        {% if field.errors %}<div class="space-y-1 text-sm text-error" role="alert">{% for error in field.errors %}<p>{{ error }}</p>{% endfor %}</div>{% endif %}
+                    </div>
+                {% endfor %}
+                </div>
+            </fieldset>
         {% endfor %}
-        <datalist id="lista-calles"></datalist>
-        <p class="text-sm"><span aria-hidden="true">*</span> Campo obligatorio.</p>
+
+        <datalist id="lista-calles">{% for calle in calles %}<option value="{{ calle }}">{% endfor %}</datalist>
+        <p class="text-sm"><span aria-hidden="true" class="text-error">*</span> Campo obligatorio.</p>
         <div class="ls-form-pie">
             <a class="btn btn-ghost" href="{% url 'gestion:mis_tareas' %}">Cancelar</a>
-            <button class="btn btn-primary" type="submit">{% if es_funcionario %}Crear tarea y asignármela{% else %}Crear tarea{% endif %}</button>
+            <button class="btn btn-primary" type="submit">Crear tarea y asignármela</button>
         </div>
     </form>
 </section>
-{% if not es_funcionario %}
-{{ calles_por_sector|json_script:"calles-data" }}
-{{ profesionales_por_sector|json_script:"prof-data" }}
-<script>
-(function () {
-    var calles = JSON.parse(document.getElementById("calles-data").textContent);
-    var sector = document.getElementById("id_sector");
-    var lista = document.getElementById("lista-calles");
-    function cargar() {
-        lista.innerHTML = "";
-        (calles[sector.value] || []).forEach(function (c) {
-            var o = document.createElement("option"); o.value = c; lista.appendChild(o);
-        });
-    }
-    var porSector = JSON.parse(document.getElementById("prof-data").textContent);
-    var prof = document.getElementById("id_profesional");
-    var asignado = {};
-    Object.keys(porSector).forEach(function (s) { porSector[s].forEach(function (u) { asignado[u] = s; }); });
-    function filtrarProfesionales() {
-        Array.prototype.forEach.call(prof.options, function (o) {
-            if (!o.value) return;
-            var s = asignado[o.value];
-            var ok = !sector.value || !s || s === sector.value;
-            o.hidden = !ok; o.disabled = !ok;
-        });
-        if (prof.selectedOptions[0] && prof.selectedOptions[0].disabled) prof.value = "";
-    }
-    sector.addEventListener("change", function () { cargar(); filtrarProfesionales(); });
-    cargar();
-    filtrarProfesionales();
-})();
-</script>
-{% endif %}
 {% endblock %}

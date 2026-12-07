@@ -65,21 +65,28 @@ class RolesUsuariosTests(TestCase):
         self.admin = User.objects.create_superuser("admin", "admin@example.com", "Clave123!")
         self.client.login(username="admin", password="Clave123!")
 
-    def test_formulario_tarea_identifica_al_campo_como_funcionario(self):
-        form = TareaForm()
+    def _form_tarea(self):
+        funcionario = User.objects.create_user("func_form", password="Clave123!")
+        funcionario.groups.add(Group.objects.get_or_create(name="FUNCIONARIO")[0])
+        return TareaForm(funcionario=funcionario)
 
-        self.assertEqual(form.fields["profesional"].label, "Funcionario")
+    def test_formulario_tarea_fija_al_funcionario_que_crea(self):
+        form = self._form_tarea()
+
+        # D-051: el funcionario a cargo es quien crea; no se elige en el formulario.
+        self.assertNotIn("profesional", form.fields)
+        self.assertEqual(form.instance.profesional.username, "func_form")
 
     def test_formulario_tarea_incluye_datos_del_responsable(self):
-        form = TareaForm()
+        form = self._form_tarea()
 
         self.assertIn("responsable_nombre", form.fields)
         self.assertIn("responsable_telefono", form.fields)
         self.assertIn("responsable_correo", form.fields)
         self.assertTrue(form.fields["responsable_nombre"].required)
         self.assertTrue(form.fields["responsable_telefono"].required)
-        self.assertFalse(form.fields["responsable_correo"].required)
-        self.assertEqual(form.fields["responsable_correo"].label, "Correo del responsable (opcional)")
+        self.assertTrue(form.fields["responsable_correo"].required)  # obligatorio desde D-070
+        self.assertEqual(form.fields["responsable_correo"].label, "Correo del responsable")
         self.assertEqual(form.fields["responsable_nombre"].widget.attrs["autocomplete"], "off")
         self.assertEqual(form.fields["responsable_nombre"].widget.attrs["placeholder"], "Nombre y apellido")
         self.assertEqual(form.fields["responsable_telefono"].widget.attrs["inputmode"], "tel")

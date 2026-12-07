@@ -119,3 +119,19 @@ def sector_id_de_usuario(user):
         return user.perfil_sgr.delegacion_id
     except Funcionario.DoesNotExist:
         return None
+
+
+def revisores_de_sector(sector_id):
+    """Quién puede revisar la evidencia de una tarea del sector (D-070).
+
+    El delegado de esa delegación, o cualquier persona activa de coordinación o administración.
+    """
+    from django.contrib.auth import get_user_model
+    from django.db.models import Q
+
+    globales = Q(groups__name__in=("COORDINADOR", "ADMINISTRADOR")) | Q(is_superuser=True)
+    delegado = Q(groups__name="DELEGADO") & (
+        Q(perfil_sgr__delegacion_id=sector_id) | Q(perfil_sector__sector_id=sector_id)
+    )
+    condicion = globales | delegado if sector_id else globales
+    return get_user_model().objects.filter(is_active=True).filter(condicion).distinct()

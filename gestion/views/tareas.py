@@ -6,7 +6,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
 
 from ..forms import EvidenciaForm, TareaForm
-from ..models import Funcionario, PerfilUsuario, Tarea
+from ..models import Tarea
 from ..permissions import roles_de, sector_id_de_usuario
 from ..services import gestiones as servicio_gestiones
 
@@ -74,30 +74,15 @@ def crear_tarea(request):
     roles = roles_de(request.user)
     form = TareaForm(request.POST or None, funcionario=request.user)
     if request.method == "POST" and form.is_valid():
-        tarea = form.save(commit=False)
-        tarea.creada_por = request.user
-        tarea.sector_id = sector_funcionario_id
-        tarea.profesional = request.user
-        tarea.save()
+        tarea = form.save()  # profesional, creada_por y sector los fija el formulario (D-051)
         messages.success(request, "Tarea creada y asignada a tu cuenta.")
         return redirect("gestion:detalle_tarea", pk=tarea.pk)
-    calles = {}
-    for sector_id, calle in (
-        Tarea.objects.exclude(ubicacion="").exclude(sector__isnull=True)
-        .values_list("sector_id", "ubicacion").distinct().order_by("ubicacion")
-    ):
-        calles.setdefault(str(sector_id), []).append(calle)
-    por_sector = {}
-    usuarios_con_sector = set()
-    for usuario_id, sector_id in PerfilUsuario.objects.exclude(sector__isnull=True).values_list("usuario_id", "sector_id"):
-        por_sector.setdefault(str(sector_id), []).append(usuario_id)
-        usuarios_con_sector.add(usuario_id)
-    for usuario_id, sector_id in Funcionario.objects.exclude(delegacion__isnull=True).values_list("usuario_id", "delegacion_id"):
-        if usuario_id not in usuarios_con_sector:
-            por_sector.setdefault(str(sector_id), []).append(usuario_id)
+    calles = list(
+        Tarea.objects.filter(sector_id=sector_funcionario_id).exclude(ubicacion="")
+        .values_list("ubicacion", flat=True).distinct().order_by("ubicacion")[:300]
+    )
     return render(request, "gestion/tarea_form.html", {
-        "form": form, "roles": roles, "es_funcionario": True, "calles_por_sector": calles,
-        "profesionales_por_sector": por_sector,
+        "form": form, "roles": roles, "calles": calles,
     })
 
 

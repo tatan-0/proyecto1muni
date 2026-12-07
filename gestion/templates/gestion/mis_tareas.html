@@ -51,6 +51,7 @@
                             <h3><a href="{% url 'gestion:detalle_tarea' t.pk %}">{{ t.titulo }}</a></h3>
                             <p class="ls-meta">Sector: {{ t.sector|default:"—" }}</p>
                             {% if t.ubicacion %}<p class="ls-meta">Lugar: {{ t.ubicacion }}</p>{% endif %}
+                            <p class="ls-meta">Solicitante: {{ t.solicitante_nombre|default:"—" }}</p>
                             <div class="ls-task-pie">
                                 <span class="ls-meta">Límite {{ t.fecha_limite|date:"d/m/Y" }}</span>
                                 <form method="post" action="{% url 'gestion:tomar_tarea' t.pk %}">
@@ -77,7 +78,9 @@
                         <span class="ls-prio ls-prio-{{ t.prioridad }}">Prioridad {{ t.get_prioridad_display|lower }}</span>
                     </div>
                     <h3><a href="{% url 'gestion:detalle_tarea' t.pk %}">{{ t.titulo }}</a></h3>
- {% if t.ubicacion %}<p class="ls-meta">Lugar: {{ t.ubicacion }}</p>{% endif %}
+                    {% if t.ubicacion %}<p class="ls-meta">Lugar: {{ t.ubicacion }}</p>{% endif %}
+                    <p class="ls-meta">Solicitante: {{ t.solicitante_nombre|default:"—" }}</p>
+                    <p class="ls-meta">Responsable: {{ t.responsable_nombre|default:"—" }}</p>
                     <p class="ls-meta">Funcionario: {{ t.profesional.get_full_name|default:t.profesional.username }}</p>
                     <div class="ls-task-pie">
                         <span class="ls-meta">Límite {{ t.fecha_limite|date:"d/m/Y" }}</span>
