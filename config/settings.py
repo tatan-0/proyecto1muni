@@ -182,6 +182,18 @@ if os.environ.get("AWS_STORAGE_BUCKET_NAME"):
     }
 
 
+# Durante `manage.py test` se usa el almacenamiento de estáticos sin manifiesto (D-066):
+# así las pruebas no dependen de haber ejecutado `collectstatic` antes.
+TESTING = len(sys.argv) > 1 and sys.argv[1] == "test"
+if TESTING:
+    STORAGES = {
+        **STORAGES,
+        "staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"},
+    }
+    import warnings
+
+    warnings.filterwarnings("ignore", message="No directory at", category=UserWarning)
+
 # Limitación de intentos de inicio de sesión (por usuario + IP y por IP), en la caché de Django.
 # En producción con varios workers de Gunicorn conviene una caché compartida (ver README · Limitaciones).
 LOGIN_MAX_INTENTOS = int(os.environ.get("SGR_LOGIN_MAX_INTENTOS", "5"))

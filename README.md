@@ -105,10 +105,9 @@ El script `iniciar_sgr_local.ps1` ya ejecuta estos pasos si el Excel está en `d
 
 ## Pruebas
 
-En un clon nuevo, ejecuta `collectstatic` **antes** de las pruebas: las vistas usan el almacenamiento de estáticos con manifiesto.
+Las pruebas **no necesitan** `collectstatic`: al ejecutar `manage.py test`, `config/settings.py` cambia el almacenamiento de estáticos a `StaticFilesStorage` (sin manifiesto, D-066). En desarrollo y producción se sigue usando el de WhiteNoise con manifiesto, así que antes de desplegar sí hay que ejecutar `collectstatic`.
 
 ```powershell
-python manage.py collectstatic --noinput
 python manage.py makemigrations --check --dry-run
 python manage.py check
 python manage.py test
