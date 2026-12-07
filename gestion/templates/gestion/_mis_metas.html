@@ -1,0 +1,68 @@
+{% load l10n %}
+{% comment %}
+"Mis metas del período". Parámetros: panel (services.panel.panel_metas o None), periodo, propio (True si es
+el propio funcionario), cargo (para el mensaje sin matriz).
+{% endcomment %}
+<section class="ls-panel sgr-metas mb-6" aria-labelledby="mis-metas-heading">
+    <div class="flex flex-wrap items-center justify-between gap-3">
+        <h2 id="mis-metas-heading" class="ls-h2">{% if propio %}Mis metas del período{% else %}Metas del período{% endif %}</h2>
+        {% if periodo %}<span class="text-sm text-base-content/70">{{ periodo.nombre }}</span>{% endif %}
+    </div>
+
+    {% if not periodo %}
+        <div role="status" class="alert alert-warning"><span>No hay un período de medición vigente. Cuando el administrador abra el período verás aquí tus metas y tu avance.</span></div>
+    {% elif not panel.resultado.con_matriz %}
+        <div role="status" class="alert alert-info"><span>{% if propio %}Tu cargo{% else %}El cargo{% endif %} ({{ cargo.nombre|default:"sin cargo" }}) no tiene ítems de la matriz SGR en este período, por eso no hay metas ni semáforo de cumplimiento. Si crees que es un error, consulta con {% if propio %}tu delegado o con {% endif %}administración.</span></div>
+    {% else %}
+    {% with r=panel.resultado %}
+    <div class="sgr-metas-resumen">
+        <div class="sgr-metas-total">
+            <span class="sgr-metas-etiqueta">{% if propio %}Mi semáforo{% else %}Semáforo{% endif %} · cumplimiento total</span>
+            <span class="sgr-metas-cifra">{{ r.total|floatformat:1 }} %</span>
+            {% include "gestion/_semaforo.html" with r=r %}
+            <span class="sgr-metas-detalle">Gestión {{ r.cumplimiento_gestion|floatformat:1 }} %{% if r.felicitaciones_pct %} + felicitaciones {{ r.felicitaciones_pct|floatformat:0 }} %{% endif %}{% if r.reclamos_pct %} − reclamos {{ r.reclamos_pct|floatformat:0 }} %{% endif %} · esperado a hoy {{ r.esperado|floatformat:1 }} %</span>
+        </div>
+        <dl class="sgr-metas-dias">
+            <div><dt>Días hábiles restantes</dt><dd>{{ panel.dias_restantes }}</dd></div>
+            <div><dt>Días transcurridos</dt><dd>{{ panel.dias_transcurridos }} <small>de {{ panel.dias_disponibles }}</small></dd></div>
+            <div><dt>Cierre del período</dt><dd>{{ panel.fecha_termino|date:"d-m-Y" }}</dd></div>
+            {% if panel.pendientes_total %}<div><dt>Pendientes de validar</dt><dd>{{ panel.pendientes_total }}</dd></div>{% endif %}
+        </dl>
+        {% if propio and sgr_registra_gestiones %}<a class="btn btn-primary sgr-metas-accion" href="{% url 'gestion:registrar_gestion' %}">+ Registrar gestión</a>{% endif %}
+    </div>
+
+    <ul class="sgr-metas-tarjetas" role="list">
+    {% for t in panel.tarjetas %}
+        <li class="sgr-meta sgr-meta--{{ t.estado }}">
+            <div class="sgr-meta-cabeza">
+                <h3>{{ t.nombre }}</h3>
+                <span class="sgr-estado sgr-estado--{{ t.estado }}">{{ t.estado_txt }}</span>
+            </div>
+            <p class="sgr-meta-datos">
+                Ponderador <strong>{{ t.ponderador|floatformat:0 }} %</strong> ·
+                Meta <strong>{% if t.es_directo %}cumplir 1 vez{% else %}{{ t.meta_ajustada }}{% if t.es_porcentaje %} %{% endif %}{% endif %}</strong>{% if t.ajustada_por_ausencia %} <span class="text-base-content/60">(base {{ t.meta_base }}, ajustada por ausencias)</span>{% endif %}
+            </p>
+            <p class="sgr-meta-avance">
+                {% if t.es_porcentaje %}<strong>{{ t.avance|floatformat:1 }} %</strong> del tubo realizado
+                {% elif t.es_directo %}<strong>{% if t.avance %}Cumplido{% else %}Pendiente{% endif %}</strong>
+                {% else %}<strong>{{ t.avance }}</strong> aprobada{{ t.avance|pluralize }}{% if t.pendiente %} · <span class="sgr-meta-pend">{{ t.pendiente }} pendiente{{ t.pendiente|pluralize }} de validar</span>{% endif %}{% endif %}
+            </p>
+            <div class="sgr-barra" role="img" aria-label="Cumplimiento {{ t.cumplimiento_pct|floatformat:1 }} % de la meta; esperado a hoy {{ panel.esperado|floatformat:1 }} %">
+                {% localize off %}
+                <span class="sgr-barra-avance" style="width:{{ t.barra_avance }}%"></span>
+                {% if t.barra_pendiente %}<span class="sgr-barra-pend" style="left:{{ t.barra_avance }}%;width:{{ t.barra_pendiente }}%"></span>{% endif %}
+                <span class="sgr-barra-meta" style="left:{{ t.marca_meta }}%" title="Meta (100 %)"></span>
+                <span class="sgr-barra-esperado" style="left:{{ t.marca_esperado }}%" title="Esperado a hoy"></span>
+                {% endlocalize %}
+            </div>
+            <p class="sgr-meta-pie">
+                <span><strong>{{ t.cumplimiento_pct|floatformat:1 }} %</strong> de cumplimiento</span>
+                <span>Aporta <strong>{{ t.ponderado|floatformat:2 }}</strong> pts</span>
+            </p>
+        </li>
+    {% endfor %}
+    </ul>
+    <p class="sgr-metas-leyenda"><span class="sgr-ley sgr-ley--avance"></span> aprobado <span class="sgr-ley sgr-ley--pend"></span> pendiente de validar (aún no suma) <span class="sgr-ley sgr-ley--esperado"></span> esperado a hoy <span class="sgr-ley sgr-ley--meta"></span> meta 100 % · la barra llega hasta el tope de {{ panel.tope_item_pct|floatformat:0 }} %.</p>
+    {% endwith %}
+    {% endif %}
+</section>

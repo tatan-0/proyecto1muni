@@ -13,6 +13,7 @@ from gestion.models import (
     Ausencia, Compromiso, Delegacion, Funcionario, Gestion, Indicador, PeriodoMedicion, Tarea,
 )
 from gestion.services import calculos
+from gestion.services import panel as servicio_panel
 from gestion.services import gestiones as servicio_gestiones
 from gestion.services import alertas as alertas_servicio
 from gestion.services import resumen as servicio_resumen
@@ -85,6 +86,10 @@ def dashboard(request):
     perfil = _profile(user)
     if perfil is not None and "profesional" in roles:
         contexto["mi_resultado"] = calculos.resultado_funcionario(perfil, periodo, hoy=hoy) if periodo else None
+        contexto["mi_perfil"] = perfil
+        contexto["panel"] = (
+            servicio_panel.panel_metas(perfil, periodo, hoy, resultado=contexto["mi_resultado"]) if periodo else None
+        )
         contexto["por_corregir"] = Gestion.objects.filter(
             funcionario=perfil, estado_validacion__in=(Gestion.EstadoValidacion.RECHAZADA, Gestion.EstadoValidacion.CORRECCION)
         )
@@ -129,6 +134,7 @@ def ficha(request):
         funcionario = funcionarios.filter(usuario=request.user).first() or funcionarios.first()
     periodo, hoy = _periodo_seleccionado(request)
     resultado = None
+    panel = None
     actividades = Gestion.objects.none()
     compromisos = Compromiso.objects.none()
     if funcionario:
@@ -136,6 +142,7 @@ def ficha(request):
         compromisos = Compromiso.objects.filter(responsable=funcionario).select_related("area_apoyo")
         if periodo:
             resultado = calculos.resultado_funcionario(funcionario, periodo, hoy=hoy)
+            panel = servicio_panel.panel_metas(funcionario, periodo, hoy, resultado=resultado)
             actividades = actividades.filter(fecha__gte=periodo.fecha_inicio, fecha__lte=periodo.fecha_termino)
             compromisos = compromisos.filter(periodo=periodo)
     return render(
@@ -147,6 +154,8 @@ def ficha(request):
             "periodo": periodo,
             "periodos": PeriodoMedicion.objects.all(),
             "resultado": resultado,
+            "panel": panel,
+            "es_propia": bool(funcionario) and funcionario.usuario_id == request.user.pk,
             "alerta_rrhh": bool(funcionario and periodo and alerta_rrhh(funcionario, periodo)),
             "actividades": actividades,
             "compromisos": compromisos,

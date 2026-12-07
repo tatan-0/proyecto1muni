@@ -6,16 +6,8 @@
     <p class="mb-4 text-sm text-base-content/70">{% if periodo %}Período {{ periodo.nombre }} · cálculo al {{ hoy|date:"d-m-Y" }}{% else %}Sin período de medición vigente.{% endif %}</p>
 
 
-    {% if mi_resultado %}
-    <section class="ls-panel mb-6" aria-labelledby="mi-semaforo">
-        <h2 id="mi-semaforo" class="ls-h2">Mi semáforo</h2>
-        <div class="flex flex-wrap items-center gap-6">
-            {% include "gestion/_semaforo.html" with r=mi_resultado %}
-            <p><span class="text-3xl font-extrabold tabular-nums">{{ mi_resultado.total|floatformat:1 }} %</span> <span class="text-sm text-base-content/70">de avance · objetivo al día {{ mi_resultado.esperado|floatformat:1 }} %</span></p>
-            {% if sgr_registra_gestiones %}<a class="btn btn-primary" href="{% url 'gestion:registrar_gestion' %}">+ Registrar gestión</a>{% endif %}
-            <a class="btn btn-ghost btn-sm" href="{% url 'gestion:ficha' %}">Ver mi ficha</a>
-        </div>
-    </section>
+    {% if mi_perfil %}
+    {% include "gestion/_mis_metas.html" with panel=panel periodo=periodo propio=True cargo=mi_perfil.cargo %}
     {% endif %}
 
     {% if pendientes_validar is not None or vencidos is not None %}
