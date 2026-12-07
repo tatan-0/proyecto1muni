@@ -2,7 +2,8 @@ from functools import wraps
 
 from django.contrib.auth.decorators import login_required
 from django.contrib import messages
-from django.http import HttpResponseForbidden
+from django.http import HttpResponseForbidden, JsonResponse
+from django.utils.dateparse import parse_date
 from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.utils import timezone
@@ -337,5 +338,31 @@ def registrar_gestion(request):
                 return redirect(f"{reverse('gestion:compromiso_crear')}?gestion={gestion.pk}")
             return redirect("gestion:gestion_detalle", pk=gestion.pk)
     else:
-        form = GestionForm(funcionario=funcionario)
-    return render(request, "gestion/registrar_gestion.html", {"form": form, "funcionario": funcionario})
+        form = GestionForm(funcionario=funcionario, initial={"fecha": timezone.localdate()})
+    fecha = form["fecha"].value()
+    fecha = parse_date(fecha) if isinstance(fecha, str) else fecha
+    cupo = servicio_gestiones.cupo_diario(funcionario, fecha or timezone.localdate())
+    return render(request, "gestion/registrar_gestion.html", {
+        "form": form, "funcionario": funcionario, "cupo": cupo, "hoy": timezone.localdate(),
+        "cupo_url": reverse("gestion:cupo_diario"),
+    })
+
+
+@login_required
+@require_GET
+def cupo_diario(request):
+    """JSON con las gestiones del propio funcionario en una fecha frente al máximo diario (regla 3).
+
+    Solo cuenta las del usuario que consulta: no recibe funcionario por parámetro.
+    """
+    try:
+        funcionario = request.user.perfil_sgr
+    except Funcionario.DoesNotExist:
+        return JsonResponse({"error": "Tu cuenta no tiene un perfil de funcionario."}, status=403)
+    if not funcionario.activo:
+        return JsonResponse({"error": "El perfil de funcionario está inactivo."}, status=403)
+    fecha = parse_date(request.GET.get("fecha") or "") if request.GET.get("fecha") else timezone.localdate()
+    if fecha is None:
+        return JsonResponse({"error": "Fecha inválida; usa el formato AAAA-MM-DD."}, status=400)
+    cupo = servicio_gestiones.cupo_diario(funcionario, fecha)
+    return JsonResponse({**cupo, "fecha": cupo["fecha"].isoformat()})

@@ -24,7 +24,7 @@ from gestion.models import (
     Tarea,
     TipoCalculo,
 )
-from gestion.services.periodos import exigir_fecha_editable, parametro
+from gestion.services.periodos import exigir_fecha_editable
 from gestion.validators import validar_foto
 
 
@@ -195,7 +195,16 @@ class GestionForm(SGRModelForm):
         self.fields["organizacion"].required = False
         self.fields["usuario_nombre"].required = False
         self.fields["usuario_telefono"].required = False
-        self.fields["usuario_nombre"].help_text = "Sin nombre y teléfono la gestión se guarda, pero no suma avance."
+        self.fields["tipo"].help_text = "«Otra gestión» se guarda como respaldo, pero no suma a ningún ítem (regla 1)."
+        self.fields["accion"].help_text = (
+            "Solo suma la acción realizada; la coordinación o preparación se guarda, pero no suma (regla 2)."
+        )
+        self.fields["fecha"].help_text = (
+            "Fecha en que hiciste la gestión. Se pueden registrar hasta el máximo diario por fecha (regla 3) y solo de "
+            "la semana actual; la semana anterior cierra el lunes (regla 4)."
+        )
+        self.fields["usuario_es_delegado"].help_text = "Si atendiste a un delegado, la gestión no suma (regla 5)."
+        self.fields["usuario_nombre"].help_text = "Sin nombre y teléfono la gestión se guarda, pero no suma avance (regla 5)."
         self.fields["usuario_telefono"].help_text = "Se requiere un teléfono de contacto para contabilizarla."
         self.fields["titulo"].widget.attrs["placeholder"] = "Ej.: Orientación realizada a vecino/a"
         self.fields["descripcion"].widget.attrs["placeholder"] = "Describe brevemente la acción efectivamente realizada."
@@ -232,12 +241,11 @@ class GestionForm(SGRModelForm):
             self.add_error("indicador", "El indicador no corresponde al cargo de este funcionario.")
 
         if fecha:
-            existing = Gestion.objects.filter(funcionario=self.funcionario, fecha=fecha)
-            if self.instance.pk:
-                existing = existing.exclude(pk=self.instance.pk)
-            maximo = parametro("max_gestiones_diarias", fecha=fecha)
-            if existing.count() >= maximo:
-                self.add_error("fecha", f"Ya se alcanzó el máximo de {maximo} gestiones para este día.")
+            from gestion.services.gestiones import cupo_diario
+
+            cupo = cupo_diario(self.funcionario, fecha, excluir_pk=self.instance.pk)
+            if not cupo["restantes"]:
+                self.add_error("fecha", f"Ya se alcanzó el máximo de {cupo['maximo']} gestiones para este día.")
         return cleaned_data
 
     def save(self, commit=True):

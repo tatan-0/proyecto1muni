@@ -2,7 +2,7 @@ from django.urls import path
 
 from gestion.views import (
     crear_tarea, dashboard, detalle_tarea, ficha, health_check, login_view,
-    logout_view, mis_tareas, panel_cumplimiento, registrar_gestion, resumen, tomar_tarea,
+    cupo_diario, logout_view, mis_tareas, panel_cumplimiento, registrar_gestion, resumen, tomar_tarea,
     revisar_tarea, semaforo, subir_evidencia,
 )
 from gestion.views import ajustes as ajustes_views
@@ -24,6 +24,7 @@ urlpatterns = [
     path("", dashboard, name="dashboard"),
     path("ficha/", ficha, name="ficha"),
     path("gestiones/nueva/", registrar_gestion, name="registrar_gestion"),
+    path("gestiones/cupo-diario/", cupo_diario, name="cupo_diario"),
     path("gestiones/", gestiones_views.gestiones_lista, name="gestiones_lista"),
     path("gestiones/buscar/", gestiones_views.buscar_gestion, name="buscar_gestion"),
     path("gestiones/<int:pk>/", gestiones_views.gestion_detalle, name="gestion_detalle"),

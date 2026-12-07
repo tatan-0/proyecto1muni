@@ -634,3 +634,12 @@ body > footer::before { content: ""; position: absolute; inset: 0 0 auto 0; heig
 .sgr-campana { margin-left: auto; min-width: 1.35rem; height: 1.35rem; padding: 0 .4rem; display: inline-grid; place-items: center; border-radius: 999px; background: #d99a1e; color: #1f1300; font-size: .72rem; font-weight: 800; line-height: 1; box-shadow: 0 0 0 2px rgba(0,0,0,.15); }
 @media (prefers-reduced-motion: no-preference) { .sgr-campana { animation: sgr-campana-pulso 2.4s ease-in-out 2; } }
 @keyframes sgr-campana-pulso { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.15); } }
+
+/* ---------- Máximo diario visible (regla 3) ---------- */
+.sgr-cupo { display: flex; align-items: center; gap: .9rem; margin-top: 1rem; padding: .75rem 1rem; border-radius: .8rem; border: 1px solid #d5e4ec; background: #f2f8fb; color: #1f4a5f; transition: background .3s, border-color .3s; }
+.sgr-cupo-cifra { flex: none; font-size: 1.6rem; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
+.sgr-cupo-cifra small { font-size: .85rem; font-weight: 600; opacity: .75; }
+.sgr-cupo-texto { display: grid; gap: .1rem; font-size: .85rem; }
+.sgr-cupo--casi { background: #fdf6e7; border-color: #ecd08e; color: #6b4a07; }
+.sgr-cupo--lleno { background: #fdeeee; border-color: #eeb0ad; color: #7d1b16; }
+button[disabled]#sgr-guardar-gestion { cursor: not-allowed; }
