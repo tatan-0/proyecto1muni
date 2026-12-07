@@ -643,3 +643,12 @@ body > footer::before { content: ""; position: absolute; inset: 0 0 auto 0; heig
 .sgr-cupo--casi { background: #fdf6e7; border-color: #ecd08e; color: #6b4a07; }
 .sgr-cupo--lleno { background: #fdeeee; border-color: #eeb0ad; color: #7d1b16; }
 button[disabled]#sgr-guardar-gestion { cursor: not-allowed; }
+
+/* ---------- Mensajes del delegado ---------- */
+.sgr-buzon { display: grid; gap: .5rem; }
+.sgr-buzon-item a { display: grid; gap: .15rem; padding: .7rem .9rem; border-radius: .7rem; border: 1px solid #ece5da; background: #fff; transition: border-color .2s, transform .2s var(--sgr-ease); }
+.sgr-buzon-item a:hover { border-color: var(--sgr-oro); transform: translateY(-1px); }
+.sgr-buzon-item.is-nuevo a { border-left: 4px solid var(--sgr-rojo); background: #fffaf6; }
+.sgr-buzon-asunto { font-weight: 700; }
+.sgr-buzon-meta { font-size: .8rem; color: #64748b; }
+.sgr-form-mensaje { display: grid; gap: 1rem; }

@@ -1,0 +1,45 @@
+{% extends "gestion/base.html" %}
+{% block title %}Mensajes · SGR La Serena{% endblock %}
+{% block content %}
+<section aria-labelledby="page-title">
+    {% include "gestion/_banner.html" with titulo="Mensajes" subtitulo="Avisos de tu delegado o coordinación y, si diriges un equipo, los mensajes que enviaste con sus acuses de lectura." %}
+    {% if puede_enviar %}<div class="ls-acciones"><a class="btn btn-primary" href="{% url 'gestion:mensaje_nuevo' %}">+ Nuevo mensaje</a></div>{% endif %}
+
+    {% if recibidos is not None %}
+    <section class="ls-panel mb-6" aria-labelledby="recibidos-heading">
+        <h2 id="recibidos-heading" class="ls-h2">Recibidos</h2>
+        <ul class="sgr-buzon" role="list">
+        {% for l in recibidos %}
+            <li class="sgr-buzon-item{% if not l.leido_en %} is-nuevo{% endif %}">
+                <a href="{% url 'gestion:mensaje_detalle' l.mensaje.pk %}">
+                    <span class="sgr-buzon-asunto">{% if not l.leido_en %}<span class="badge badge-sm badge-primary">Nuevo</span> {% endif %}{% if l.mensaje.prioridad == "alta" %}<span class="badge badge-sm badge-error">Prioridad alta</span> {% endif %}{{ l.mensaje.asunto }}</span>
+                    <span class="sgr-buzon-meta">{{ l.mensaje.autor.get_full_name|default:l.mensaje.autor.get_username }} · {{ l.mensaje.creado_en|date:"d-m-Y H:i" }}{% if not l.mensaje.destinatario_id %} · para toda la {{ l.mensaje.delegacion.nombre }}{% endif %}</span>
+                </a>
+            </li>
+        {% empty %}<li class="text-sm text-base-content/65">No has recibido mensajes.</li>{% endfor %}
+        </ul>
+    </section>
+    {% endif %}
+
+    {% if enviados is not None %}
+    <section class="ls-panel" style="overflow-x:auto" aria-labelledby="enviados-heading">
+        <h2 id="enviados-heading" class="ls-h2">Enviados</h2>
+        <table class="table table-zebra w-full">
+            <caption class="sr-only">Mensajes enviados y cuántos destinatarios los leyeron</caption>
+            <thead><tr><th scope="col">Asunto</th><th scope="col">Para</th><th scope="col">Prioridad</th><th scope="col">Enviado</th><th scope="col">Leído por</th></tr></thead>
+            <tbody>
+            {% for m in enviados %}
+                <tr>
+                    <th scope="row"><a class="link" href="{% url 'gestion:mensaje_detalle' m.pk %}">{{ m.asunto }}</a></th>
+                    <td>{% if m.destinatario %}{{ m.destinatario.nombre }}{% else %}Toda la {{ m.delegacion.nombre }}{% endif %}</td>
+                    <td>{{ m.get_prioridad_display }}</td>
+                    <td>{{ m.creado_en|date:"d-m-Y H:i" }}</td>
+                    <td class="tabular-nums">{{ m.leidos }} de {{ m.total }}</td>
+                </tr>
+            {% empty %}<tr><td colspan="5" class="py-6 text-center text-base-content/70">Aún no envías mensajes.</td></tr>{% endfor %}
+            </tbody>
+        </table>
+    </section>
+    {% endif %}
+</section>
+{% endblock %}

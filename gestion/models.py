@@ -1168,3 +1168,66 @@ class Comentario(models.Model):
 
     def __str__(self):
         return f"Comentario de {self.autor} ({self.creado_en:%d-%m-%Y})"
+
+
+# --- Mensajes del delegado al funcionario (fase 7) ------------------------------------
+class MensajeDelegado(models.Model):
+    """Mensaje de un delegado (o coordinación) a un funcionario o a toda su delegación.
+
+    Al enviarlo se crea una `LecturaMensaje` por destinatario: así el remitente ve quién lo leyó y
+    los funcionarios que se sumen después a la delegación no reciben mensajes antiguos.
+    """
+
+    class Prioridad(models.TextChoices):
+        NORMAL = "normal", "Normal"
+        ALTA = "alta", "Alta"
+
+    autor = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="mensajes_enviados", verbose_name="autor"
+    )
+    delegacion = models.ForeignKey(
+        Delegacion, on_delete=models.PROTECT, related_name="mensajes", verbose_name="delegación"
+    )
+    destinatario = models.ForeignKey(
+        Funcionario, null=True, blank=True, on_delete=models.PROTECT, related_name="mensajes_directos",
+        verbose_name="funcionario destinatario", help_text="Vacío: el mensaje es para toda la delegación.",
+    )
+    asunto = models.CharField("asunto", max_length=120)
+    cuerpo = models.TextField("mensaje", max_length=2000)
+    prioridad = models.CharField("prioridad", max_length=8, choices=Prioridad.choices, default=Prioridad.NORMAL)
+    plantilla = models.CharField("plantilla usada", max_length=30, blank=True)
+    creado_en = models.DateTimeField("enviado en", auto_now_add=True, db_index=True)
+
+    class Meta:
+        ordering = ["-creado_en"]
+        verbose_name = "mensaje del delegado"
+        verbose_name_plural = "mensajes del delegado"
+
+    def __str__(self):
+        return f"{self.asunto} ({self.creado_en:%d-%m-%Y})"
+
+    @property
+    def para_toda_la_delegacion(self):
+        return self.destinatario_id is None
+
+
+class LecturaMensaje(models.Model):
+    """Entrega de un mensaje a un funcionario; `leido_en` vacío = aún no lo abre (acuse de lectura)."""
+
+    mensaje = models.ForeignKey(MensajeDelegado, on_delete=models.CASCADE, related_name="lecturas", verbose_name="mensaje")
+    funcionario = models.ForeignKey(
+        Funcionario, on_delete=models.CASCADE, related_name="lecturas_mensajes", verbose_name="funcionario"
+    )
+    leido_en = models.DateTimeField("leído en", null=True, blank=True)
+
+    class Meta:
+        ordering = ["funcionario__nombre"]
+        verbose_name = "lectura de mensaje"
+        verbose_name_plural = "lecturas de mensajes"
+        constraints = [
+            models.UniqueConstraint(fields=["mensaje", "funcionario"], name="lectura_unica_por_funcionario"),
+        ]
+        indexes = [models.Index(fields=["funcionario", "leido_en"], name="lectura_pendientes_idx")]
+
+    def __str__(self):
+        return f"{self.funcionario} · {'leído' if self.leido_en else 'sin leer'}"

@@ -48,6 +48,9 @@ def alertas_para(user, hoy=None, incluir_revisadas=False):
         perfil = Funcionario.objects.filter(usuario=user, activo=True).select_related("cargo").first()
         if perfil is not None:
             alertas.extend(alertas_funcionario(perfil, periodo, hoy))
+    perfil_msj = Funcionario.objects.filter(usuario=user, activo=True).first() if user.is_authenticated else None
+    if perfil_msj is not None:
+        alertas.extend(alertas_mensajes(perfil_msj))
 
     if puede_verificar(user):
         from gestion.services.gestiones import bandeja_validacion
@@ -168,6 +171,21 @@ def alertas_funcionario(funcionario, periodo, hoy):
             funcionario.nombre, periodo.fecha_termino, url_panel,
         ))
     return alertas
+
+
+def alertas_mensajes(funcionario):
+    """Un aviso por mensaje del delegado sin leer; prioridad alta = urgente."""
+    from gestion.models import LecturaMensaje, MensajeDelegado
+
+    return [
+        _alerta(
+            "mensaje_nuevo", l.mensaje_id,
+            f"Mensaje nuevo de {l.mensaje.autor.get_full_name() or l.mensaje.autor.get_username()}: {l.mensaje.asunto}",
+            funcionario.nombre, l.mensaje.creado_en.date(), reverse("gestion:mensaje_detalle", args=[l.mensaje_id]),
+            "error" if l.mensaje.prioridad == MensajeDelegado.Prioridad.ALTA else "warning",
+        )
+        for l in LecturaMensaje.objects.filter(funcionario=funcionario, leido_en__isnull=True).select_related("mensaje__autor")[:20]
+    ]
 
 
 def contar_pendientes(user, hoy=None):

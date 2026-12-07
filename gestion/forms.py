@@ -575,3 +575,57 @@ class GestionCasoForm(SGRModelForm):
         if datos.get("tipo") == GestionCaso.Tipo.VISITA and not (programada or realizada):
             self.add_error("fecha_programada_visita", "Una visita necesita fecha programada o realizada.")
         return datos
+
+
+class MensajeDelegadoForm(forms.Form):
+    """Mensaje del delegado: destino (un funcionario o toda la delegación), prioridad y plantilla opcional."""
+
+    destino = forms.ChoiceField(label="Para")
+    prioridad = forms.ChoiceField(label="Prioridad", choices=())
+    plantilla = forms.ChoiceField(label="Plantilla (opcional)", required=False, choices=())
+    asunto = forms.CharField(label="Asunto", max_length=120, required=False)
+    cuerpo = forms.CharField(label="Mensaje", max_length=2000, required=False, widget=forms.Textarea(attrs={"rows": 6}))
+
+    def __init__(self, *args, user, **kwargs):
+        from gestion.models import MensajeDelegado
+        from gestion.services import mensajeria
+
+        super().__init__(*args, **kwargs)
+        self.user = user
+        self.funcionarios = {f.pk: f for f in mensajeria.destinatarios_posibles(user)}
+        self.delegaciones = {d.pk: d for d in mensajeria.delegaciones_posibles(user)}
+        grupos = []
+        for d in self.delegaciones.values():
+            opciones = [(f"d:{d.pk}", f"Toda la {d.nombre}")]
+            opciones += [(f"f:{f.pk}", f.nombre) for f in self.funcionarios.values() if f.delegacion_id == d.pk]
+            grupos.append((d.nombre, opciones))
+        self.fields["destino"].choices = [("", "Elige destinatario")] + grupos
+        self.fields["prioridad"].choices = MensajeDelegado.Prioridad.choices
+        self.fields["plantilla"].choices = [("", "Sin plantilla")] + list(mensajeria.ETIQUETAS_PLANTILLAS.items())
+        self.fields["plantilla"].help_text = "Rellena el asunto y el mensaje; puedes editarlos antes de enviar."
+        self.fields["prioridad"].help_text = "La prioridad alta aparece como alerta urgente para el funcionario."
+        for field in self.fields.values():
+            w = field.widget
+            w.attrs["class"] = ("select w-full" if isinstance(w, forms.Select) else
+                                "textarea w-full" if isinstance(w, forms.Textarea) else "input w-full")
+
+    def clean(self):
+        from gestion.services import mensajeria
+
+        datos = super().clean()
+        plantilla = datos.get("plantilla") or ""
+        if plantilla in mensajeria.PLANTILLAS:
+            asunto, cuerpo = mensajeria.PLANTILLAS[plantilla]
+            datos["asunto"] = datos.get("asunto") or asunto
+            datos["cuerpo"] = datos.get("cuerpo") or cuerpo
+        if not datos.get("asunto"):
+            self.add_error("asunto", "Escribe un asunto o elige una plantilla.")
+        if not datos.get("cuerpo"):
+            self.add_error("cuerpo", "Escribe el mensaje o elige una plantilla.")
+        destino = datos.get("destino") or ""
+        tipo, _, pk = destino.partition(":")
+        datos["destinatario"] = self.funcionarios.get(int(pk)) if tipo == "f" and pk.isdigit() else None
+        datos["delegacion"] = self.delegaciones.get(int(pk)) if tipo == "d" and pk.isdigit() else None
+        if destino and datos["destinatario"] is None and datos["delegacion"] is None:
+            self.add_error("destino", "Destinatario no válido.")
+        return datos
