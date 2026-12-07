@@ -52,6 +52,16 @@ Duración sugerida: **15 minutos de demostración y 5 de preguntas**. Todos los 
    - Cambia la fecha y comenta que el contador se actualiza solo.
 6. **Campana de alertas**: según el día aparecen "ayer no registraste", el cierre semanal del lunes, la proyección o el fin de período.
 
+### 2 bis. Nueva actividad: corto plazo o tubo (2 minutos) — ventana `vol_func_007`
+
+1. Menú **Tareas y evidencias → Nueva actividad**: muestra las dos opciones y lee la línea de cada una ("se resuelve en hasta 15 días" / "requiere coordinación con otras áreas o más de 15 días").
+2. Elige **Corto plazo · Tarea**. Muestra las cuatro secciones (tipo y plazo, detalle, solicitante, responsables) y los `*` de obligatorio.
+3. Pulsa **Crear** con el formulario vacío: aparece el resumen de errores arriba y cada error junto a su campo.
+4. Completa con datos ficticios (solicitante "Vecina Ficticia", teléfono `9 1234 5678`) y pon una fecha límite a **20 días**. Al guardar aparece: *"Esta actividad supera los 15 días de corto plazo. Ingrésala al tubo de trabajo (largo plazo)."*
+5. Pulsa **Ingresar al tubo con estos datos →**: el formulario del tubo se abre con la actividad, el solicitante, el teléfono y el territorio ya escritos. Ingresa el compromiso.
+6. Otra variante: en "Mis tareas", abre una tarea pendiente → **Pasar al tubo (largo plazo)** → elige la fecha de compromiso. La tarea queda "Derivada al tubo", sin opción de subir evidencia y con enlace al compromiso.
+7. Abre **Agenda de compromisos**: el compromiso aparece con la etiqueta "Desde tarea N° …" en la agenda colectiva de la delegación.
+
 ## 3. El delegado: "¿quién necesita apoyo?" (4 minutos) — ventana `vol_delegado`
 
 1. **Resumen territorial**, en la delegación del delegado:

@@ -64,6 +64,7 @@ El comando crea las cuentas `vol_admin`, `vol_coordinador`, `vol_delegado`, `vol
 - **Máximo diario visible**: el formulario muestra "Hoy llevas X de 7" y hay un endpoint JSON protegido, `/gestiones/cupo-diario/`.
 - **Mensajes del delegado** a un funcionario o a toda la delegación, con prioridad, plantillas, acuses de lectura y auditoría.
 - **Análisis** del funcionario y del equipo, con un párrafo de conclusiones automáticas.
+- **Nueva actividad** (`/actividades/nueva/`): elige **corto plazo** (tarea que hace el propio funcionario, hasta `dias_max_corto_plazo` = 15 días) o **largo plazo** (compromiso del tubo de la delegación). Todos los campos de la tarea son obligatorios: detalle, indicador del cargo, **datos del solicitante** y responsables. Los teléfonos se validan y se guardan como `+56XXXXXXXXX`. Una tarea que supera el plazo se ofrece al tubo con los datos precargados, y una tarea ya creada puede **pasar al tubo** (queda "Derivada al tubo", vinculada a su compromiso).
 - Se conservan: tareas con evidencia, catálogos con borrado lógico, importación de organizaciones, recuperación y cambio obligatorio de contraseña.
 
 ## Inicio manual

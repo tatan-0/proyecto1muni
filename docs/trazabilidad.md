@@ -63,6 +63,23 @@ Permisos verificados en las pruebas:
 - un mensaje ajeno responde 404;
 - coordinación y administración ven todo.
 
+## Creación de actividades: campos obligatorios, solicitante y corto/largo plazo (rama `feat/actividades-obligatorias`)
+
+Ejecutado el **2026-12-07**, con TDD: los tests de cada fase se escribieron antes que el código. Casos `CP-ACT-001` a `CP-ACT-043` en [plan-pruebas-unitarias.md](plan-pruebas-unitarias.md).
+
+| Sección del prompt | Implementación (archivos · commit) | Pruebas | Resultado |
+|---|---|---|---|
+| §2 Tests sin `collectstatic` | `config/settings.py` (`TESTING`, `StaticFilesStorage`) · `de8cae9` (D-066) | `test_settings.TestStorageTests`; suite completa sin `staticfiles/` | PASS |
+| §3 Validador de teléfonos y solicitante | `validators.validar_telefono_cl` / `normalizar_telefono`; campos del solicitante en `Tarea`; `Compromiso.solicitante_correo` y obligatorios; `gestion_desde_tarea`; migración 0027 · `45911ab` (D-067, D-068, D-069) | `TelefonoTests`, `GestionDesdeTareaTests`, `CompromisoObligatoriosTests` | PASS |
+| §4 Todos los campos obligatorios en la tarea | `Tarea.clean()`, `TareaForm` por secciones, `permissions.revisores_de_sector`, `tarea_form.html`, `_tarea_personas.html` · `4eb3f44` (D-070) | `TareaObligatoriosTests`, `DatosAntiguosTests`, `DatosEnPantallasTests` | PASS |
+| §5 Corto plazo o tubo | `dias_max_corto_plazo`, `Tarea.Estado.DERIVADA_TUBO`, `Tarea.compromiso` (migración 0028), `services/actividades.py`, `views/actividades.py`, `nueva_actividad.html`, `pasar_al_tubo.html` · `5916c94` (D-071, D-072) | `PlazoCortoTests`, `NuevaActividadTests`, `PasarAlTuboTests` | PASS |
+| §7 Datos demo | `load_demo_data` y `cargar_datos_volumen` con tareas completas y derivadas · `06efb6a` | `test_demo`, `test_volumen` | PASS |
+
+Permisos verificados en el servidor:
+- solo el funcionario crea tareas de corto plazo, asignadas a él (D-051);
+- el tubo mantiene `tubo.puede_crear`; CONSULTA no ve ninguna opción de "Nueva actividad";
+- "Pasar al tubo" es POST con CSRF y solo para el funcionario a cargo (otro recibe 403).
+
 ## Funcionalidades opcionales no implementadas
 
 | Funcionalidad | Prioridad | Estado | Motivo |
