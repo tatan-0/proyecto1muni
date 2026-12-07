@@ -22,12 +22,18 @@
         <div class="ls-stat ls-stat--pend"><dt>Por hacer</dt><dd>{{ pendientes }}</dd></div>
         <div class="ls-stat ls-stat--rev"><dt>En revisión</dt><dd>{{ por_revisar }}</dd></div>
         <div class="ls-stat ls-stat--ok"><dt>Cumplidas</dt><dd>{{ cumplidas }}</dd></div>
+        {% if derivadas %}<div class="ls-stat"><dt>Pasadas al tubo</dt><dd>{{ derivadas }}</dd></div>{% endif %}
     </dl>
 
     {% if "profesional" in roles %}
         <div class="ls-acciones">
-            <a class="btn btn-primary" href="{% url 'gestion:crear_tarea' %}">+ Nueva tarea</a>
+            <a class="btn btn-primary" href="{% url 'gestion:nueva_actividad' %}">+ Nueva actividad</a>
             {% if sgr_registra_gestiones %}<a class="btn btn-outline" href="{% url 'gestion:registrar_gestion' %}">+ Registrar gestión</a>{% endif %}
+        </div>
+    {% endif %}
+    {% if opciones_actividad and "profesional" not in roles %}
+        <div class="ls-acciones">
+            <a class="btn btn-primary" href="{% url 'gestion:nueva_actividad' %}">+ Nueva actividad</a>
         </div>
     {% endif %}
     {% if "coordinador" in roles or "admin" in roles %}
@@ -77,6 +83,7 @@
                         <span class="ls-badge">{{ t.get_estado_display }}{% if t.cumplida %} ✔{% endif %}</span>
                         <span class="ls-prio ls-prio-{{ t.prioridad }}">Prioridad {{ t.get_prioridad_display|lower }}</span>
                     </div>
+                    <p class="ls-meta"><span class="ls-badge">{% if t.derivada %}Tubo (largo plazo){% else %}Corto plazo{% endif %}</span>{% if t.compromiso_id %} <a class="link" href="{% url 'gestion:compromiso_detalle' t.compromiso_id %}">Compromiso N° {{ t.compromiso.numero }}</a>{% endif %}</p>
                     <h3><a href="{% url 'gestion:detalle_tarea' t.pk %}">{{ t.titulo }}</a></h3>
                     {% if t.ubicacion %}<p class="ls-meta">Lugar: {{ t.ubicacion }}</p>{% endif %}
                     <p class="ls-meta">Solicitante: {{ t.solicitante_nombre|default:"—" }}</p>

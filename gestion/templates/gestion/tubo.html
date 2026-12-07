@@ -5,7 +5,8 @@
     {% include "gestion/_banner.html" with titulo="Agenda de compromisos" subtitulo="Tubo de trabajo colectivo de la delegación: solicitudes, responsables, plazos y avance." %}
     <div class="mb-4">{% include "gestion/_exportar.html" with que="tubo" filtros=request.GET.urlencode %}</div>
     <div class="ls-acciones">
-        {% if puede_crear %}<a class="btn btn-primary" href="{% url 'gestion:compromiso_crear' %}">+ Nuevo compromiso</a>{% endif %}
+        {% if puede_crear %}<a class="btn btn-primary" href="{% url 'gestion:nueva_actividad' %}">+ Nueva actividad</a>
+        <a class="btn btn-outline" href="{% url 'gestion:compromiso_crear' %}">+ Nuevo compromiso</a>{% endif %}
         <a class="btn btn-outline" href="?situacion=vencidos">Ver vencidos ({{ vencidos }})</a>
     </div>
 
@@ -53,7 +54,8 @@
                 {% for c in items %}
                     <tr class="{% if c.situacion == 'vencido' %}ls-fila-vencido{% endif %}">
                         <th scope="row"><a class="link" href="{% url 'gestion:compromiso_detalle' c.pk %}?volver={{ request.get_full_path|urlencode }}">{{ c.numero }}</a></th>
-                        <td>{{ c.actividad_solicitud_problema|truncatechars:90 }} <span class="text-xs text-base-content/60">({{ c.get_origen_display }})</span></td>
+                        <td>{{ c.actividad_solicitud_problema|truncatechars:90 }} <span class="text-xs text-base-content/60">({{ c.get_origen_display }})</span>
+                            <span class="ls-badge ls-badge--tubo">Tubo</span>{% if c.tarea_origen_id %} <a class="ls-badge" href="{% url 'gestion:detalle_tarea' c.tarea_origen_id %}">Desde tarea N° {{ c.tarea_origen_id }}</a>{% endif %}</td>
                         <td>{{ c.solicitante|default:"—" }}{% if c.telefono_solicitante %}<span class="block text-xs">{{ c.telefono_solicitante }}</span>{% endif %}</td>
                         <td>{{ c.territorio|default:"—" }}</td>
                         <td>{{ c.responsable.nombre }}</td>

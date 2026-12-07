@@ -43,6 +43,10 @@ class Tarea(models.Model):
         APROBADA = "aprobada", "Aprobada"
         RECHAZADA = "rechazada", "Rechazada"
         MAS_ANTECEDENTES = "mas_antecedentes", "Más antecedentes"
+        DERIVADA_TUBO = "derivada_tubo", "Derivada al tubo"
+
+    # Estados en que la tarea sigue en manos del funcionario (cuentan como pendientes).
+    ESTADOS_PENDIENTES = ("pendiente", "en_progreso", "rechazada", "mas_antecedentes")
 
     class Prioridad(models.TextChoices):
         ALTA = "alta", "Alta"
@@ -82,6 +86,17 @@ class Tarea(models.Model):
     creada_en = models.DateTimeField(auto_now_add=True)
 
     @property
+    def derivada(self):
+        return self.estado == self.Estado.DERIVADA_TUBO
+
+    @property
+    def derivable(self):
+        """Puede pasar al tubo: aún no se aprobó, no espera revisión y no se derivó antes."""
+        return not self.cumplida and not self.compromiso_id and self.estado not in (
+            self.Estado.APROBADA, self.Estado.EN_REVISION, self.Estado.DERIVADA_TUBO,
+        )
+
+    @property
     def lugar(self):
         partes = [str(self.sector) if self.sector_id else "", self.ubicacion]
         return " · ".join(p for p in partes if p)
@@ -114,6 +129,11 @@ class Tarea(models.Model):
         help_text="Si quien pide la actividad es delegado, al aprobarse no suma avance (regla 5).",
     )
     fecha_solicitud = models.DateField("Fecha de solicitud", null=True, blank=True)
+    compromiso = models.ForeignKey(
+        "Compromiso", null=True, blank=True, on_delete=models.SET_NULL, related_name="tareas_derivadas",
+        verbose_name="Compromiso del tubo",
+        help_text="Si la tarea pasó al tubo (largo plazo), el compromiso que la reemplaza. Uno por tarea (D-072).",
+    )
 
     CAMPOS_TELEFONO = ("responsable_telefono", "solicitante_telefono")
 
@@ -167,8 +187,17 @@ class Tarea(models.Model):
         if self.fecha_solicitud and self.fecha_solicitud > hoy:
             errores["fecha_solicitud"] = "La fecha de solicitud no puede ser posterior a hoy."
         if self.fecha_limite and self.fecha_limite != antes.get("fecha_limite"):
+            from gestion.services.periodos import parametro
+
+            maximo = parametro("dias_max_corto_plazo", fecha=hoy)
             if self.fecha_limite < hoy:
                 errores["fecha_limite"] = "La fecha límite debe ser hoy o posterior."
+            elif (self.fecha_limite - hoy).days > maximo:
+                errores["fecha_limite"] = ValidationError(
+                    f"Esta actividad supera los {maximo} días de corto plazo. "
+                    "Ingrésala al tubo de trabajo (largo plazo).",
+                    code="supera_corto_plazo",
+                )
             elif self.fecha_solicitud and self.fecha_limite < self.fecha_solicitud:
                 errores["fecha_limite"] = "La fecha límite no puede ser anterior a la fecha de solicitud."
 
@@ -776,6 +805,10 @@ class PeriodoMedicion(models.Model):
         "días hábiles mínimos para alertar por proyección", default=5,
         help_text="Antes de estos días transcurridos la proyección al cierre es poco confiable y no genera alerta.",
     )
+    dias_max_corto_plazo = models.PositiveSmallIntegerField(
+        "días máximos de una tarea de corto plazo", default=15, validators=[MinValueValidator(1)],
+        help_text="Una tarea con fecha límite más lejana debe ingresarse al tubo de trabajo (largo plazo).",
+    )
 
     creado_en = models.DateTimeField("creado en", auto_now_add=True)
     cerrado_en = models.DateTimeField("cerrado en", null=True, blank=True)
@@ -788,7 +821,7 @@ class PeriodoMedicion(models.Model):
         "tope_item_pct", "tope_total_pct", "umbral_colectivo_pct", "umbral_ambar_pct",
         "valor_felicitacion_pct", "max_felicitaciones", "max_gestiones_diarias",
         "dias_alerta_vencimiento", "dias_alerta_sin_ingreso", "dias_habiles_sin_ingreso",
-        "dias_aviso_fin_periodo", "dias_minimos_proyeccion",
+        "dias_aviso_fin_periodo", "dias_minimos_proyeccion", "dias_max_corto_plazo",
     )
 
     class Meta:

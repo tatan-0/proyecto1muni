@@ -3,6 +3,7 @@
 {% block content %}
 <section aria-labelledby="page-title">
     {% include "gestion/_banner.html" with titulo=titulo subtitulo="El responsable debe ser de la delegación. La fecha de compromiso define cuándo vence." %}
+    {% if desde_tarea %}<div role="status" class="alert alert-info mb-4"><span>Se precargaron los datos que escribiste en la tarea. Revisa la fecha de compromiso y el responsable antes de ingresar.</span></div>{% endif %}
     {% if gestion %}<div role="status" class="alert alert-info mb-4"><span>Se vinculará a la gestión <strong>{{ gestion.codigo_evidencia }}</strong>.</span></div>{% endif %}
     <form method="post" class="ls-panel ls-form" autocomplete="off">
         {% csrf_token %}

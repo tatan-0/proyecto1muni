@@ -8,7 +8,11 @@
         <div class="flex flex-wrap items-center gap-3">
             <span class="ls-badge">{{ tarea.get_estado_display }}{% if tarea.cumplida %} ✔ Cumplida{% endif %}</span>
             <span class="ls-prio ls-prio-{{ tarea.prioridad }}">Prioridad {{ tarea.get_prioridad_display|lower }}</span>
+            <span class="ls-badge">{% if tarea.derivada %}Tubo (largo plazo){% else %}Corto plazo{% endif %}</span>
         </div>
+        {% if tarea.compromiso_id %}
+            <p class="ls-nota">Esta tarea pasó al tubo de trabajo: se sigue en el <a class="link" href="{% url 'gestion:compromiso_detalle' tarea.compromiso_id %}">compromiso N° {{ tarea.compromiso.numero }}</a>. Ya no admite evidencia.</p>
+        {% endif %}
 
         <ol class="ls-pasos" aria-label="Avance de la tarea">
             <li class="ls-paso {% if tarea.profesional %}is-done{% endif %}">{% if tarea.profesional %}Asignada{% else %}Disponible{% endif %}</li>
@@ -40,8 +44,11 @@
                     <button class="btn btn-primary" type="submit">Asignármela</button>
                 </form>
             {% endif %}
-            {% if "profesional" in roles and tarea.profesional_id == request.user.id and not tarea.cumplida and tarea.estado != "en_revision" %}
+            {% if "profesional" in roles and tarea.profesional_id == request.user.id and not tarea.cumplida and tarea.estado != "en_revision" and not tarea.derivada %}
                 <a class="btn btn-primary" href="{% url 'gestion:subir_evidencia' tarea.pk %}">📷 Subir evidencia</a>
+            {% endif %}
+            {% if puede_derivar %}
+                <a class="btn btn-outline" href="{% url 'gestion:pasar_al_tubo' tarea.pk %}">Pasar al tubo (largo plazo)</a>
             {% endif %}
             {% if puede_revisar %}
                 <a class="btn btn-primary" href="{% url 'gestion:revisar_tarea' tarea.pk %}">Revisar evidencia</a>

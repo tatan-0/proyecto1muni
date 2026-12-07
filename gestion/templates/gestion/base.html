@@ -80,6 +80,7 @@
                         <details open data-grupo="tareas">
                             <summary class="font-semibold text-secondary-content/80">Tareas y evidencias</summary>
                             <ul>
+                            {% if sgr_crea_actividades %}<li><a href="{% url 'gestion:nueva_actividad' %}"><svg class="size-5" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Nueva actividad</a></li>{% endif %}
                             <li><a href="{% url 'gestion:mis_tareas' %}"><svg class="size-5" aria-hidden="true"><use href="#icon-calendar"/></svg>Mis tareas</a></li>
                             {% if 'coordinador' in sgr_roles or 'admin' in sgr_roles %}<li><a href="{% url 'gestion:panel_cumplimiento' %}"><svg class="size-5" aria-hidden="true"><use href="#icon-target"/></svg>Panel de cumplimiento</a></li>{% endif %}
                             {% if 'coordinador' in sgr_roles or 'admin' in sgr_roles %}<li><a href="{% url 'gestion:metas_lista' %}"><svg class="size-5" aria-hidden="true"><use href="#icon-group"/></svg>Metas individuales</a></li>{% endif %}

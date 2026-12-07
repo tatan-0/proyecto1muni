@@ -10,11 +10,12 @@ from django.utils.dateparse import parse_date
 from django.views.decorators.http import require_GET, require_POST
 
 from gestion.forms import CompromisoForm
-from gestion.models import Compromiso, Delegacion, Funcionario
+from gestion.models import Compromiso, Delegacion, Funcionario, Tarea
 from gestion.permissions import delegacion_id_de_usuario, usuario_tiene_acceso_sgr
 from gestion.services import tubo as servicio
 from gestion.services.gestiones import gestiones_visibles
 from gestion.services.social import casos_visibles
+from gestion.services.actividades import CLAVE_PRECARGA
 from gestion.services.periodos import parametro
 
 
@@ -70,6 +71,11 @@ def agenda(request):
         c.situacion = servicio.situacion(c, hoy, dias_alerta)
         c.situacion_txt = servicio.ETIQUETAS_SITUACION[c.situacion]
         c.editable = servicio.puede_editar(request.user, c)
+    desde_tarea = dict(
+        Tarea.objects.filter(compromiso__in=[c.pk for c in lista]).values_list("compromiso_id", "pk")
+    )
+    for c in lista:
+        c.tarea_origen_id = desde_tarea.get(c.pk)
     grupos = [(fecha, list(items)) for fecha, items in groupby(lista, key=lambda c: c.fecha_compromiso)]
     filas, total = servicio.resumen_colectivo(compromisos)
     delegacion_id = delegacion_id_de_usuario(request.user)
@@ -102,6 +108,10 @@ def compromiso_crear(request):
     if (gestion_id := _int(request.GET.get("gestion") or request.POST.get("gestion"))):
         gestion = gestiones_visibles(request.user).filter(pk=gestion_id, compromiso__isnull=True).first()
     inicial = {"fecha_solicitud": timezone.localdate()}
+    precarga = request.session.get(CLAVE_PRECARGA) if request.GET.get("precarga") == "tarea" else None
+    if precarga:
+        # Viene de una tarea que superó el corto plazo (D-071): se abre con lo ya escrito.
+        inicial.update(precarga)
     if gestion is not None:
         inicial.update({
             "fecha_solicitud": gestion.fecha,
@@ -128,7 +138,7 @@ def compromiso_crear(request):
         })
         if not es_global:
             delegacion = caso.funcionario.delegacion
-    elif not es_global:
+    elif not es_global and not precarga:
         try:
             inicial["responsable"] = request.user.perfil_sgr.pk
         except Funcionario.DoesNotExist:
@@ -145,9 +155,17 @@ def compromiso_crear(request):
                 form.add_error(None, texto)
         else:
             messages.success(request, f"Compromiso N° {compromiso.numero} ingresado al tubo.")
+            request.session.pop(CLAVE_PRECARGA, None)
+            dias = parametro("dias_max_corto_plazo", fecha=timezone.localdate())
+            if (compromiso.fecha_compromiso - timezone.localdate()).days <= dias:
+                messages.warning(request, (
+                    f"Este compromiso vence en {dias} días o menos: podría registrarse como tarea de corto plazo. "
+                    "Se ingresó igual al tubo."
+                ))
             return redirect("gestion:compromiso_detalle", pk=compromiso.pk)
     return render(request, "gestion/compromiso_form.html", {
         "form": form, "titulo": "Nuevo compromiso", "boton": "Ingresar al tubo", "gestion": gestion,
+        "desde_tarea": bool(precarga),
     })
 
 
@@ -163,6 +181,7 @@ def compromiso_detalle(request, pk):
         "situacion": situacion,
         "situacion_txt": servicio.ETIQUETAS_SITUACION[situacion],
         "historial": compromiso.historial.select_related("autor"),
+        "tareas_origen": compromiso.tareas_derivadas.all(),
         "gestiones": compromiso.gestiones.all(),
         "puede_editar": servicio.puede_editar(request.user, compromiso),
         "puede_reabrir": supervisor,

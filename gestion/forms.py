@@ -25,7 +25,7 @@ from gestion.models import (
     TipoCalculo,
 )
 from gestion.services.periodos import exigir_fecha_editable
-from gestion.validators import validar_foto
+from gestion.validators import normalizar_telefono, validar_foto, validar_telefono_cl
 
 
 class SGRModelForm(forms.ModelForm):
@@ -682,3 +682,35 @@ class MensajeDelegadoForm(forms.Form):
         if destino and datos["destinatario"] is None and datos["delegacion"] is None:
             self.add_error("destino", "Destinatario no válido.")
         return datos
+
+
+class PasarAlTuboForm(forms.Form):
+    """Datos que faltan para convertir una tarea en compromiso del tubo (D-072)."""
+
+    fecha_compromiso = forms.DateField(
+        label="Nueva fecha de compromiso", widget=forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
+        help_text="Cuándo se compromete el tubo a resolverla. Hoy o después.",
+    )
+    solicitante = forms.CharField(label="Solicitante", max_length=160)
+    telefono_solicitante = forms.CharField(
+        label="Teléfono del solicitante", max_length=40, validators=[validar_telefono_cl],
+        widget=forms.TextInput(attrs={"inputmode": "tel", "placeholder": "+56 9 1234 5678"}),
+    )
+    territorio = forms.CharField(label="Territorio o sector", max_length=160)
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        for field in self.fields.values():
+            field.widget.attrs["class"] = "input w-full"
+            field.error_messages["required"] = "Este campo es obligatorio."
+
+    def clean_fecha_compromiso(self):
+        from django.utils import timezone
+
+        fecha = self.cleaned_data["fecha_compromiso"]
+        if fecha < timezone.localdate():
+            raise forms.ValidationError("La fecha de compromiso debe ser hoy o posterior.")
+        return fecha
+
+    def clean_telefono_solicitante(self):
+        return normalizar_telefono(self.cleaned_data["telefono_solicitante"])

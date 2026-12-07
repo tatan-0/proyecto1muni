@@ -351,3 +351,188 @@ class DatosEnPantallasTests(ActividadesBase):
         revision = self.client.get(reverse("gestion:revisar_tarea", args=[tarea.pk]))
         self.assertContains(revision, "Vecino Visible")
         self.assertContains(revision, "Encargada Visible")
+
+
+# --- CP-ACT-004: plazo máximo de corto plazo y enlace al tubo precargado -------------------
+class PlazoCortoTests(ActividadesBase):
+    def setUp(self):
+        super().setUp()
+        self.client.login(username="func_act", password=CLAVE)
+        self.url = reverse("gestion:crear_tarea")
+
+    def test_parametro_por_defecto_y_editable(self):
+        from gestion.forms import PeriodoMedicionForm
+
+        self.assertEqual(self.periodo.dias_max_corto_plazo, 15)
+        self.assertIn("dias_max_corto_plazo", PeriodoMedicionForm().fields)
+
+    def test_limite_dentro_del_plazo_se_acepta(self):
+        r = self.client.post(self.url, self.datos_tarea(fecha_limite=(self.hoy + timedelta(days=15)).isoformat()))
+        self.assertEqual(r.status_code, 302)
+
+    def test_supera_el_plazo_y_ofrece_el_tubo_precargado(self):
+        r = self.client.post(self.url, self.datos_tarea(fecha_limite=(self.hoy + timedelta(days=16)).isoformat()))
+        self.assertFalse(Tarea.objects.exists())
+        self.assertIn(
+            "Esta actividad supera los 15 días de corto plazo. Ingrésala al tubo de trabajo (largo plazo).",
+            r.context["form"].errors["fecha_limite"],
+        )
+        enlace = reverse("gestion:compromiso_crear") + "?precarga=tarea"
+        self.assertContains(r, f'href="{enlace}"')
+        form = self.client.get(enlace).context["form"]
+        self.assertEqual(form["solicitante"].value(), "Vecina Ficticia")
+        self.assertIn("Retiro de escombros en pasaje", form["actividad_solicitud_problema"].value())
+        self.assertIn("Pasaje Ficticio 123", form["territorio"].value())
+        self.assertEqual(str(form["fecha_compromiso"].value()), (self.hoy + timedelta(days=16)).isoformat())
+        self.assertEqual(form["responsable"].value(), self.func.perfil_sgr.pk)
+
+    def test_el_maximo_sale_del_periodo(self):
+        PeriodoMedicion.objects.filter(pk=self.periodo.pk).update(dias_max_corto_plazo=5)
+        r = self.client.post(self.url, self.datos_tarea(fecha_limite=(self.hoy + timedelta(days=6)).isoformat()))
+        self.assertIn("supera los 5 días", r.context["form"].errors["fecha_limite"][0])
+
+    def test_compromiso_con_fecha_corta_se_crea_con_aviso(self):
+        r = self.client.post(reverse("gestion:compromiso_crear"), {
+            "fecha_solicitud": self.hoy.isoformat(), "origen": "EXT", "actividad_solicitud_problema": "Poda corta",
+            "solicitante": "Vecino Ficticio", "telefono_solicitante": "912345678", "territorio": "Plaza Ficticia",
+            "responsable": self.func.perfil_sgr.pk, "fecha_compromiso": (self.hoy + timedelta(days=3)).isoformat(),
+        }, follow=True)
+        self.assertEqual(Compromiso.objects.count(), 1)
+        self.assertContains(r, "podría registrarse como tarea de corto plazo")
+
+
+# --- CP-ACT-009: punto de entrada "Nueva actividad" según el rol --------------------------
+class NuevaActividadTests(ActividadesBase):
+    def opciones(self, username):
+        self.client.login(username=username, password=CLAVE)
+        r = self.client.get(reverse("gestion:nueva_actividad"))
+        self.assertEqual(r.status_code, 200)
+        html = r.content.decode()
+        return (
+            f'href="{reverse("gestion:crear_tarea")}"' in html,
+            f'href="{reverse("gestion:compromiso_crear")}"' in html,
+            r,
+        )
+
+    def test_funcionario_ve_ambas_opciones(self):
+        corto, largo, r = self.opciones("func_act")
+        self.assertTrue(corto and largo)
+        self.assertContains(r, "Corto plazo")
+        self.assertContains(r, "Largo plazo")
+        self.assertContains(r, "15 días")
+
+    def test_delegado_y_coordinacion_solo_el_tubo(self):
+        for username in ("deleg_act", "coord_act"):
+            with self.subTest(username=username):
+                corto, largo, _ = self.opciones(username)
+                self.assertFalse(corto)
+                self.assertTrue(largo)
+
+    def test_consulta_no_ve_ninguna(self):
+        corto, largo, r = self.opciones("consulta_act")
+        self.assertFalse(corto or largo)
+        self.assertContains(r, "no puedes crear actividades")
+        self.assertNotContains(self.client.get(reverse("gestion:mis_tareas")), reverse("gestion:nueva_actividad"))
+
+    def test_entrada_en_menu_mis_tareas_y_tubo(self):
+        self.client.login(username="func_act", password=CLAVE)
+        enlace = f'href="{reverse("gestion:nueva_actividad")}"'
+        for nombre in ("gestion:mis_tareas", "gestion:tubo", "gestion:dashboard"):
+            with self.subTest(pagina=nombre):
+                self.assertContains(self.client.get(reverse(nombre)), enlace)
+
+
+# --- CP-ACT-010: pasar una tarea al tubo ----------------------------------------------------
+class PasarAlTuboTests(ActividadesBase):
+    def setUp(self):
+        super().setUp()
+        self.tarea = self.tarea_orm(
+            titulo="Reparar escala", descripcion="Escala de la plaza en mal estado.", ubicacion="Pasaje Ficticio 9",
+            solicitante_nombre="Vecino Ficticio", solicitante_telefono="+56987654321", solicitante_origen="EXT",
+            fecha_solicitud=self.hoy, responsable_nombre="Encargada", responsable_telefono="+56911111111",
+            responsable_correo="encargada@example.cl",
+        )
+        self.url = reverse("gestion:pasar_al_tubo", args=[self.tarea.pk])
+        self.fecha = (self.hoy + timedelta(days=45)).isoformat()
+
+    def pasar(self, username="func_act", **extra):
+        self.client.login(username=username, password=CLAVE)
+        return self.client.post(self.url, {"fecha_compromiso": self.fecha, **extra})
+
+    def test_crea_un_compromiso_vinculado_y_auditado(self):
+        from gestion.models import RegistroAuditoria
+
+        self.client.login(username="func_act", password=CLAVE)
+        form = self.client.get(self.url)
+        self.assertContains(form, "Vecino Ficticio")
+        r = self.pasar()
+        c = Compromiso.objects.get()
+        self.assertRedirects(r, reverse("gestion:compromiso_detalle", args=[c.pk]))
+        self.tarea.refresh_from_db()
+        self.assertEqual(self.tarea.estado, Tarea.Estado.DERIVADA_TUBO)
+        self.assertEqual(self.tarea.compromiso, c)
+        self.assertEqual(c.responsable, self.func.perfil_sgr)
+        self.assertEqual(c.delegacion, self.centro)
+        self.assertEqual(c.solicitante, "Vecino Ficticio")
+        self.assertEqual(c.telefono_solicitante, "+56987654321")
+        self.assertIn("Pasaje Ficticio 9", c.territorio)
+        self.assertIn("Reparar escala", c.actividad_solicitud_problema)
+        self.assertEqual(c.fecha_solicitud, self.hoy)
+        self.assertIn(f"tarea N° {self.tarea.pk}", c.historial.get().observacion)
+        self.assertTrue(RegistroAuditoria.objects.filter(
+            accion="derivar_al_tubo", entidad="tarea", entidad_id=str(self.tarea.pk)
+        ).exists())
+
+    def test_fecha_de_compromiso_obligatoria(self):
+        r = self.pasar(fecha_compromiso="")
+        self.assertEqual(r.status_code, 200)
+        self.assertIn("fecha_compromiso", r.context["form"].errors)
+        self.assertFalse(Compromiso.objects.exists())
+
+    def test_dos_veces_no_duplica(self):
+        self.pasar()
+        self.pasar()
+        self.assertEqual(Compromiso.objects.count(), 1)
+
+    def test_otro_funcionario_recibe_403(self):
+        self.assertEqual(self.pasar("func2_act").status_code, 403)
+        self.assertFalse(Compromiso.objects.exists())
+
+    def test_aprobada_o_en_revision_no_se_deriva(self):
+        for estado in (Tarea.Estado.EN_REVISION, Tarea.Estado.APROBADA):
+            with self.subTest(estado=estado):
+                Tarea.objects.filter(pk=self.tarea.pk).update(estado=estado)
+                self.pasar()
+                self.assertFalse(Compromiso.objects.exists())
+                self.tarea.refresh_from_db()
+                self.assertEqual(self.tarea.estado, estado)
+
+    def test_exige_csrf(self):
+        from django.test import Client
+
+        cliente = Client(enforce_csrf_checks=True)
+        cliente.login(username="func_act", password=CLAVE)
+        self.assertEqual(cliente.post(self.url, {"fecha_compromiso": self.fecha}).status_code, 403)
+
+    def test_derivada_no_admite_evidencia_ni_cuenta_como_pendiente(self):
+        self.pasar()
+        r = self.client.get(reverse("gestion:subir_evidencia", args=[self.tarea.pk]))
+        self.assertRedirects(r, reverse("gestion:detalle_tarea", args=[self.tarea.pk]))
+        lista = self.client.get(reverse("gestion:mis_tareas"))
+        self.assertEqual(lista.context["pendientes"], 0)
+        self.assertContains(lista, "Derivada al tubo")
+        detalle = self.client.get(reverse("gestion:detalle_tarea", args=[self.tarea.pk]))
+        c = Compromiso.objects.get()
+        self.assertContains(detalle, reverse("gestion:compromiso_detalle", args=[c.pk]))
+        self.assertNotContains(detalle, reverse("gestion:subir_evidencia", args=[self.tarea.pk]))
+        self.assertContains(self.client.get(reverse("gestion:tubo")), "Desde tarea")
+        self.client.logout()
+        self.client.login(username="coord_act", password=CLAVE)
+        panel = self.client.get(reverse("gestion:panel_cumplimiento"))
+        self.assertNotIn(self.tarea, list(panel.context["pendientes"]))
+
+    def test_lista_muestra_el_tipo(self):
+        self.client.login(username="func_act", password=CLAVE)
+        self.assertContains(self.client.get(reverse("gestion:mis_tareas")), "Corto plazo")
+        self.assertContains(self.client.get(reverse("gestion:detalle_tarea", args=[self.tarea.pk])),
+                            "Pasar al tubo (largo plazo)")

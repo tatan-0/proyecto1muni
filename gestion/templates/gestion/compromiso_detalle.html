@@ -23,6 +23,8 @@
             <div><dt class="text-sm text-base-content/70">Organización</dt><dd>{{ c.organizacion|default:"—" }}</dd></div>
             <div><dt class="text-sm text-base-content/70">Período</dt><dd>{{ c.periodo|default:"Sin período" }}</dd></div>
             <div class="sm:col-span-3"><dt class="text-sm text-base-content/70">Observaciones de avance</dt><dd>{{ c.observaciones_avance|default:"—"|linebreaksbr }}</dd></div>
+            {% if tareas_origen %}<div class="sm:col-span-3"><dt class="text-sm text-base-content/70">Viene de la tarea (corto plazo)</dt><dd>{% for t in tareas_origen %}<a class="link" href="{% url 'gestion:detalle_tarea' t.pk %}">N° {{ t.pk }} · {{ t.titulo }}</a>{% if not forloop.last %}, {% endif %}{% endfor %}</dd></div>{% endif %}
+            {% if c.solicitante_correo %}<div><dt class="text-sm text-base-content/70">Correo del solicitante</dt><dd>{{ c.solicitante_correo }}</dd></div>{% endif %}
             {% if gestiones %}<div class="sm:col-span-3"><dt class="text-sm text-base-content/70">Gestiones vinculadas</dt><dd>{% for g in gestiones %}<a class="link" href="{% url 'gestion:gestion_detalle' g.pk %}">{{ g.codigo_evidencia }}</a>{% if not forloop.last %}, {% endif %}{% endfor %}</dd></div>{% endif %}
         </dl>
     </div>

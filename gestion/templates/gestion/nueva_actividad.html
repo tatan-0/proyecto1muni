@@ -1,0 +1,28 @@
+{% extends "gestion/base.html" %}
+{% block title %}Nueva actividad · SGR La Serena{% endblock %}
+{% block content %}
+<section aria-labelledby="page-title">
+    {% include "gestion/_banner.html" with titulo="Nueva actividad" subtitulo="Elige el plazo: así la actividad queda donde corresponde." %}
+
+    {% if opciones %}
+        <h2 class="ls-h2">¿En cuánto tiempo se resuelve?</h2>
+        <ul class="ls-elegir-plazo" role="list">
+            {% for o in opciones %}
+                <li>
+                    <a href="{{ o.url }}" data-plazo="{{ o.clave }}">
+                        <strong>{{ o.titulo }}</strong>
+                        <span>{{ o.explicacion }}</span>
+                    </a>
+                </li>
+            {% endfor %}
+        </ul>
+    {% else %}
+        <div role="status" class="alert alert-info mt-4">
+            <span>Tu rol es de solo consulta o tu cuenta no tiene delegación asignada: no puedes crear actividades. Si lo necesitas, pídelo a administración.</span>
+        </div>
+    {% endif %}
+    <div class="ls-acciones mt-4">
+        <a class="btn btn-ghost" href="{% url 'gestion:mis_tareas' %}">Volver a mis tareas</a>
+    </div>
+</section>
+{% endblock %}

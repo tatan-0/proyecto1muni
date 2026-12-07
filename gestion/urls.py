@@ -13,6 +13,7 @@ from gestion.views import periodos as periodos_views
 from gestion.views import control as control_views
 from gestion.views import social as social_views
 from gestion.views import tubo as tubo_views
+from gestion.views import actividades as actividades_views
 from gestion.views.metas import metas_crear, metas_editar, metas_eliminar, metas_lista
 from gestion.views.usuarios import usuario_clave, usuario_crear, usuario_editar, usuarios_lista
 
@@ -65,6 +66,8 @@ urlpatterns = [
     path("tareas/<int:pk>/tomar/", tomar_tarea, name="tomar_tarea"),
     path("tareas/<int:pk>/evidencia/", subir_evidencia, name="subir_evidencia"),
     path("tareas/<int:pk>/revisar/", revisar_tarea, name="revisar_tarea"),
+    path("tareas/<int:pk>/pasar-al-tubo/", actividades_views.pasar_al_tubo, name="pasar_al_tubo"),
+    path("actividades/nueva/", actividades_views.nueva_actividad, name="nueva_actividad"),
     path("cumplimiento/", panel_cumplimiento, name="panel_cumplimiento"),
     # Metas individuales (administrador y coordinador)
     path("metas/", metas_lista, name="metas_lista"),
