@@ -479,6 +479,10 @@ class Gestion(models.Model):
         ordering = ["-fecha", "-creado_en"]
         verbose_name = "gestión"
         verbose_name_plural = "gestiones"
+        indexes = [
+            # Cálculo, cupo diario, ingresos y series: siempre filtran por funcionario y rango de fechas.
+            models.Index(fields=["funcionario", "fecha"], name="gestion_func_fecha_idx"),
+        ]
 
     def __str__(self):
         return f"{self.codigo_evidencia or 'sin código'} · {self.titulo} ({self.fecha})"
@@ -912,6 +916,7 @@ class Compromiso(models.Model):
         ordering = ["fecha_compromiso", "numero"]
         verbose_name = "compromiso"
         verbose_name_plural = "compromisos"
+        indexes = [models.Index(fields=["periodo", "responsable"], name="compromiso_periodo_resp_idx")]
         constraints = [
             models.UniqueConstraint(fields=["delegacion", "numero"], name="uniq_compromiso_numero_delegacion"),
         ]

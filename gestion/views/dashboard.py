@@ -151,7 +151,9 @@ def ficha(request):
     actividades = Gestion.objects.none()
     compromisos = Compromiso.objects.none()
     if funcionario:
-        actividades = Gestion.objects.filter(funcionario=funcionario).select_related("indicador__cargo", "organizacion")
+        actividades = Gestion.objects.filter(funcionario=funcionario).select_related(
+            "indicador__cargo", "organizacion", "funcionario"
+        )
         compromisos = Compromiso.objects.filter(responsable=funcionario).select_related("area_apoyo")
         if periodo:
             resultado = calculos.resultado_funcionario(funcionario, periodo, hoy=hoy)

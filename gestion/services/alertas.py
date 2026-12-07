@@ -9,7 +9,7 @@ from gestion.models import AlertaRevisada, Compromiso, Funcionario, Gestion
 from gestion.periodos import fechas_habiles
 from gestion.permissions import funcionarios_visibles, puede_registrar_gestiones, puede_verificar, roles_de
 from gestion.services import calculos
-from gestion.services.ajustes import alerta_rrhh
+from gestion.services.ajustes import alertas_rrhh
 from gestion.services.periodos import periodo_vigente
 from gestion.services.tubo import compromisos_visibles
 
@@ -70,8 +70,9 @@ def alertas_para(user, hoy=None, incluir_revisadas=False):
             Gestion.objects.filter(funcionario__in=equipo).values("funcionario_id")
             .annotate(u=Max("creado_en")).values_list("funcionario_id", "u")
         )
-        for f in equipo:
-            resultado = calculos.resultado_funcionario(f, periodo, hoy=hoy)
+        rrhh = alertas_rrhh(equipo, periodo)
+        for resultado in calculos.resultados_funcionarios(equipo, periodo, hoy=hoy):
+            f = resultado["funcionario"]
             if not resultado["con_matriz"]:
                 continue  # cargo sin matriz SGR: no tiene ítems que registrar ni avance que medir (D-050)
             ultimo = ultimos.get(f.pk)
@@ -88,13 +89,14 @@ def alertas_para(user, hoy=None, incluir_revisadas=False):
                     f"Avance {resultado['total']} % bajo lo esperado ({resultado['esperado']} %)",
                     f.nombre, hoy, f"{reverse('gestion:ficha')}?funcionario={f.pk}", "error",
                 ))
-            if alerta_rrhh(f, periodo):
+            if f.pk in rrhh:
                 alertas.append(_alerta(
                     "informar_rrhh", f"{f.pk}:{periodo.pk}", "Reclamos en dos períodos seguidos: informar a RRHH",
                     f.nombre, hoy, f"{reverse('gestion:ficha')}?funcionario={f.pk}", "error",
                 ))
     if not incluir_revisadas:
         alertas = filtrar_revisadas(user, alertas)
+        _recordar_conteo(user, hoy, len(alertas))  # la campana del menú no vuelve a calcularlas
     return sorted(alertas, key=lambda a: (a["gravedad"] != "error", str(a["fecha"] or "")))
 
 
@@ -188,6 +190,17 @@ def alertas_mensajes(funcionario):
     ]
 
 
+def _clave_campana(user, hoy):
+    return f"sgr:campana:{user.pk}:{hoy:%Y%m%d}"
+
+
+def _recordar_conteo(user, hoy, n):
+    from django.core.cache import cache
+
+    if getattr(user, "is_authenticated", False):
+        cache.set(_clave_campana(user, hoy), n, 120)
+
+
 def contar_pendientes(user, hoy=None):
     """Número para la campana del menú. Se guarda 2 minutos en caché para no recalcular en cada página."""
     from django.core.cache import cache
@@ -195,11 +208,9 @@ def contar_pendientes(user, hoy=None):
     if not user.is_authenticated:
         return 0
     hoy = hoy or timezone.localdate()
-    clave = f"sgr:campana:{user.pk}:{hoy:%Y%m%d}"
-    n = cache.get(clave)
+    n = cache.get(_clave_campana(user, hoy))
     if n is None:
-        n = len(alertas_para(user, hoy=hoy))
-        cache.set(clave, n, 120)
+        n = len(alertas_para(user, hoy=hoy))  # alertas_para deja el conteo en caché
     return n
 
 
@@ -207,7 +218,7 @@ def olvidar_conteo(user, hoy=None):
     from django.core.cache import cache
 
     hoy = hoy or timezone.localdate()
-    cache.delete(f"sgr:campana:{user.pk}:{hoy:%Y%m%d}")
+    cache.delete(_clave_campana(user, hoy))
 
 
 def filtrar_revisadas(user, alertas):
