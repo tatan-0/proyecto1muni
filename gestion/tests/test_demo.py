@@ -7,7 +7,7 @@ from django.core.management import call_command
 from django.test import TestCase
 
 from gestion.models import (
-    AjusteDesempeno, Ausencia, Cargo, CasoSocial, Compromiso, Funcionario, Gestion, Indicador, PeriodoMedicion,
+    AjusteDesempeno, Ausencia, Cargo, CasoSocial, Compromiso, Funcionario, Gestion, Indicador, PeriodoMedicion, Tarea,
 )
 from gestion.services import calculos
 from gestion.services.periodos import estado_ponderaciones
@@ -57,6 +57,20 @@ class DemoDataTests(TestCase):
         self.assertEqual(set(AjusteDesempeno.objects.values_list("tipo", flat=True)), {"FELICITACION", "RECLAMO"})
         self.assertEqual(AjusteDesempeno.objects.get(tipo="RECLAMO").valor_pct, Decimal("20"))
         self.assertEqual(CasoSocial.objects.get().gestiones_caso.count(), 3)
+
+    def test_tareas_completas_y_una_derivada_al_tubo(self, _):
+        """CP-ACT-013: la demo trae tareas con todos los datos y una derivada al tubo (D-070, D-072)."""
+        self.cargar()
+        tareas = Tarea.objects.all()
+        self.assertEqual(tareas.count(), 3)
+        for t in tareas:
+            self.assertTrue(all([t.solicitante_nombre, t.solicitante_telefono, t.solicitante_origen,
+                                 t.responsable_correo, t.ubicacion, t.indicador_id]))
+            self.assertEqual(t.indicador.cargo_id, t.profesional.perfil_sgr.cargo_id)
+        derivada = tareas.get(estado=Tarea.Estado.DERIVADA_TUBO)
+        self.assertEqual(derivada.compromiso.responsable.usuario, derivada.profesional)
+        self.cargar()
+        self.assertEqual(Tarea.objects.count(), 3)  # idempotente
 
     def test_calculo_verificable_territorial_demo(self, _):
         """Valor documentado en docs/reglas-negocio.md (ejemplo con el dataset demo)."""

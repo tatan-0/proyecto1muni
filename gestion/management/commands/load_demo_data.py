@@ -22,7 +22,7 @@ from django.utils import timezone
 from gestion.forms_usuarios import NOMBRES_ROL
 from gestion.models import (
     AjusteDesempeno, Ausencia, Cargo, CasoSocial, Compromiso, Delegacion, Funcionario, Gestion, GestionCaso,
-    Indicador, PerfilUsuario, PeriodoMedicion, Servicio, SubAtencion, TipoAtencion, TipoCalculo,
+    Indicador, PerfilUsuario, PeriodoMedicion, Servicio, SubAtencion, Tarea, TipoAtencion, TipoCalculo,
 )
 from gestion.services import ajustes, gestiones, social, tubo
 from gestion.services.periodos import cerrar_periodo, copiar_indicadores, crear_periodo, registrar_excepcion
@@ -231,6 +231,38 @@ class Command(BaseCommand):
             self._gestion(toc, "Visitas y reuniones con organizaciones", T3[0] + timedelta(days=7 * semana + 1),
                           "Reunión con junta de vecinos ficticia")
 
+    def _tareas_demo(self, funcionario, hoy):
+        from gestion.services.actividades import pasar_al_tubo
+
+        item = self._item(funcionario, "Levantamiento de incivilidades")
+        comunes = {
+            "sector": funcionario.delegacion, "creada_por": funcionario.usuario, "profesional": funcionario.usuario,
+            "delegado": self.sistema, "indicador": item, "solicitante_nombre": USUARIO_FICTICIO[0],
+            "solicitante_telefono": "+56" + USUARIO_FICTICIO[1], "solicitante_origen": Compromiso.Origen.EXTERNO,
+            "fecha_solicitud": hoy, "responsable_nombre": "Encargado Ficticio de Operaciones",
+            "responsable_telefono": "+56911111111", "responsable_correo": "operaciones.ficticio@example.cl",
+        }
+        Tarea.objects.create(
+            titulo="Visita a junta de vecinos ficticia", descripcion="Coordinar la reunión mensual con la directiva.",
+            ubicacion="Camino Ficticio 120", prioridad=Tarea.Prioridad.MEDIA, fecha_limite=hoy + timedelta(days=5),
+            **comunes,
+        )
+        Tarea.objects.create(
+            titulo="Entrega de afiches del operativo", descripcion="Repartir afiches del operativo de limpieza.",
+            ubicacion="Plaza Ficticia s/n", prioridad=Tarea.Prioridad.BAJA, fecha_limite=hoy + timedelta(days=2),
+            estado=Tarea.Estado.EN_REVISION, **comunes,
+        )
+        derivada = Tarea.objects.create(
+            titulo="Reparación de multicancha ficticia",
+            descripcion="Requiere coordinación con la Dirección de Obras: no se resuelve en el corto plazo.",
+            ubicacion="Multicancha Ficticia, sector alto", prioridad=Tarea.Prioridad.ALTA,
+            fecha_limite=hoy + timedelta(days=10), **comunes,
+        )
+        pasar_al_tubo(
+            derivada.pk, funcionario.usuario, hoy + timedelta(days=40), derivada.solicitante_nombre,
+            derivada.solicitante_telefono, f"{funcionario.delegacion} · {derivada.ubicacion}",
+        )
+
     def _actividad_t4(self, t4, hoy):
         e = self.equipo
         toc, social_f, apoyo = e["demo_rural_toc"], e["demo_rural_social"], e["demo_rural_apoyo"]
@@ -287,6 +319,9 @@ class Command(BaseCommand):
         compromiso(toc, "Reparación de sede ficticia", hoy - timedelta(days=1), hoy + timedelta(days=20))
         c = compromiso(csc, "Limpieza de canal ficticio", dia(5), dia(12))
         tubo.cambiar_estado(c.pk, Compromiso.Estado.REALIZADO, csc.usuario, "Operativo realizado", hoy=dia(11))
+
+        # Tareas de corto plazo con todos sus datos (D-070) y una derivada al tubo (D-072).
+        self._tareas_demo(seg, hoy)
 
         # Ausencias (ajustan la meta de los ítems de conteo).
         Ausencia.objects.create(funcionario=toc, tipo=Ausencia.Tipo.VACACIONES, fecha_desde=date(2026, 11, 16),
