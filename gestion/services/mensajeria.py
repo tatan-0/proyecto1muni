@@ -53,7 +53,9 @@ def destinatarios_posibles(user):
     """Funcionarios activos con cuenta a los que el usuario puede escribir (su delegación; coordinación, todos)."""
     if not puede_enviar(user):
         return funcionarios_visibles(user).none()
-    return funcionarios_visibles(user).filter(activo=True, usuario__isnull=False).order_by("delegacion__nombre", "nombre")
+    # Nunca uno mismo: el delegado con ficha no se escribe a sí mismo al enviar a toda la delegación.
+    return (funcionarios_visibles(user).filter(activo=True, usuario__isnull=False).exclude(usuario=user)
+            .order_by("delegacion__nombre", "nombre"))
 
 
 def delegaciones_posibles(user):

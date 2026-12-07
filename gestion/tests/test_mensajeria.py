@@ -56,9 +56,11 @@ class MensajeriaTests(TestCase):
     def test_a_toda_la_delegacion_crea_una_lectura_por_funcionario_con_cuenta(self, _):
         self.enviar(f"d:{self.rural.pk}")
         m = MensajeDelegado.objects.get()
-        esperados = Funcionario.objects.filter(delegacion=self.rural, activo=True, usuario__isnull=False).count()
+        esperados = Funcionario.objects.filter(delegacion=self.rural, activo=True, usuario__isnull=False).exclude(
+            usuario=self.delegada).count()
         self.assertIsNone(m.destinatario)
         self.assertEqual(m.lecturas.count(), esperados)
+        self.assertFalse(m.lecturas.filter(funcionario__usuario=self.delegada).exists())  # no se escribe a sí misma
 
     def test_delegado_no_escribe_fuera_de_su_delegacion(self, _):
         r = self.enviar(f"f:{self.otro.pk}")
