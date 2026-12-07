@@ -5,8 +5,9 @@ from django.db.models import Max
 from django.urls import reverse
 from django.utils import timezone
 
-from gestion.models import AlertaRevisada, Compromiso, Gestion
-from gestion.permissions import funcionarios_visibles, puede_verificar, roles_de
+from gestion.models import AlertaRevisada, Compromiso, Funcionario, Gestion
+from gestion.periodos import fechas_habiles
+from gestion.permissions import funcionarios_visibles, puede_registrar_gestiones, puede_verificar, roles_de
 from gestion.services import calculos
 from gestion.services.ajustes import alerta_rrhh
 from gestion.services.periodos import periodo_vigente
@@ -42,6 +43,11 @@ def alertas_para(user, hoy=None, incluir_revisadas=False):
             c.responsable.nombre, c.fecha_compromiso, reverse("gestion:compromiso_detalle", args=[c.pk]),
             "error" if vencido else "warning",
         ))
+
+    if periodo is not None and puede_registrar_gestiones(user):
+        perfil = Funcionario.objects.filter(usuario=user, activo=True).select_related("cargo").first()
+        if perfil is not None:
+            alertas.extend(alertas_funcionario(perfil, periodo, hoy))
 
     if puede_verificar(user):
         from gestion.services.gestiones import bandeja_validacion
@@ -89,6 +95,103 @@ def alertas_para(user, hoy=None, incluir_revisadas=False):
     return sorted(alertas, key=lambda a: (a["gravedad"] != "error", str(a["fecha"] or "")))
 
 
+def dias_habiles_sin_ingreso(funcionario, periodo, hoy):
+    """Días hábiles seguidos, hacia atrás desde ayer, sin gestiones registradas (por fecha de realización).
+
+    No cuentan los días de ausencia del funcionario ni los anteriores al inicio del período.
+    Devuelve (días, última fecha con gestión o None).
+    """
+    desde = max(periodo.fecha_inicio, hoy - timedelta(days=60))
+    ayer = hoy - timedelta(days=1)
+    if ayer < desde:
+        return 0, None
+    habiles = sorted(fechas_habiles(desde, ayer), reverse=True)
+    ausentes = calculos.dias_ausente(funcionario, desde, ayer)
+    con_gestion = set(
+        Gestion.objects.filter(funcionario=funcionario, fecha__gte=desde, fecha__lte=ayer).values_list("fecha", flat=True)
+    )
+    dias = 0
+    for dia in habiles:
+        if dia in ausentes:
+            continue
+        if dia in con_gestion:
+            return dias, dia
+        dias += 1
+    return dias, max(con_gestion) if con_gestion else None
+
+
+def alertas_funcionario(funcionario, periodo, hoy):
+    """Alertas propias del funcionario: sin ingreso, cierre semanal (regla 4), proyección y fin de período."""
+    from gestion.services import mensajes, panel as servicio_panel, series
+
+    resultado = calculos.resultado_funcionario(funcionario, periodo, hoy=hoy)
+    if not resultado["con_matriz"]:
+        return []
+    url_panel = reverse("gestion:dashboard")
+    url_registrar = reverse("gestion:registrar_gestion")
+    alertas = []
+
+    if hoy.weekday() < 5 and periodo.contiene(hoy):
+        dias, ultima = dias_habiles_sin_ingreso(funcionario, periodo, hoy)
+        if dias:
+            grave = dias >= periodo.dias_habiles_sin_ingreso
+            motivo = ("Ayer (día hábil) no registraste gestiones." if dias == 1 else
+                      f"Llevas {dias} días hábiles sin registrar gestiones.")
+            motivo += f" Tu último registro es del {ultima:%d-%m-%Y}." if ultima else " Aún no registras gestiones en el período."
+            alertas.append(_alerta("mi_sin_ingreso", f"{funcionario.pk}:{hoy:%Y%m%d}", motivo, funcionario.nombre,
+                                   ultima, url_registrar, "error" if grave else "warning"))
+
+    if hoy.weekday() == 0:
+        lunes = hoy - timedelta(days=7)
+        viernes = lunes + timedelta(days=4)
+        n = Gestion.objects.filter(funcionario=funcionario, fecha__gte=lunes, fecha__lte=viernes).count()
+        alertas.append(_alerta(
+            "cierre_semanal", f"{funcionario.pk}:{hoy:%Y%m%d}",
+            f"Hoy lunes es el último día para registrar gestiones de la semana del {lunes:%d-%m} al {viernes:%d-%m} "
+            f"(regla 4). Registraste {n} {'gestión' if n == 1 else 'gestiones'} esa semana.",
+            funcionario.nombre, hoy, url_registrar,
+        ))
+
+    proyeccion = series.proyeccion_cierre(resultado["total"], resultado["dias_transcurridos"], resultado["dias_disponibles"])
+    restantes = servicio_panel.dias_restantes(resultado["dias_transcurridos"], resultado["dias_disponibles"])
+    if (proyeccion is not None and proyeccion < calculos.CIEN
+            and resultado["dias_transcurridos"] >= periodo.dias_minimos_proyeccion and restantes):
+        m = mensajes.mensaje_proyeccion(resultado["total"], proyeccion, restantes)
+        alertas.append(_alerta("proyeccion_baja", f"{funcionario.pk}:{periodo.pk}:{hoy:%Y%m%d}", m["texto"],
+                               funcionario.nombre, hoy, url_panel, "error" if m["nivel"] == mensajes.ALERTA else "warning"))
+
+    if 0 < restantes <= periodo.dias_aviso_fin_periodo and resultado["total"] < calculos.CIEN:
+        alertas.append(_alerta(
+            "fin_periodo", f"{funcionario.pk}:{periodo.pk}:{hoy:%Y%m%d}",
+            f"Quedan {restantes} {'día hábil' if restantes == 1 else 'días hábiles'} para el cierre del período "
+            f"({periodo.fecha_termino:%d-%m-%Y}) y llevas {mensajes._n(resultado['total'])} %. Revisa en tus metas qué ítems faltan.",
+            funcionario.nombre, periodo.fecha_termino, url_panel,
+        ))
+    return alertas
+
+
+def contar_pendientes(user, hoy=None):
+    """Número para la campana del menú. Se guarda 2 minutos en caché para no recalcular en cada página."""
+    from django.core.cache import cache
+
+    if not user.is_authenticated:
+        return 0
+    hoy = hoy or timezone.localdate()
+    clave = f"sgr:campana:{user.pk}:{hoy:%Y%m%d}"
+    n = cache.get(clave)
+    if n is None:
+        n = len(alertas_para(user, hoy=hoy))
+        cache.set(clave, n, 120)
+    return n
+
+
+def olvidar_conteo(user, hoy=None):
+    from django.core.cache import cache
+
+    hoy = hoy or timezone.localdate()
+    cache.delete(f"sgr:campana:{user.pk}:{hoy:%Y%m%d}")
+
+
 def filtrar_revisadas(user, alertas):
     revisadas = set(AlertaRevisada.objects.filter(usuario=user).values_list("clave", flat=True))
     return [a for a in alertas if a["clave"] not in revisadas]
@@ -107,4 +210,5 @@ def marcar_revisada(user, clave, hoy=None):
     if clave not in vigentes:
         return False
     AlertaRevisada.objects.get_or_create(usuario=user, clave=clave)
+    olvidar_conteo(user, hoy)
     return True

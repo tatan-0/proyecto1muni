@@ -629,3 +629,8 @@ body > footer::before { content: ""; position: absolute; inset: 0 0 auto 0; heig
 .sgr-msj--alerta { background: #fdeeee; border-color: #eeb0ad; color: #7d1b16; }
 .sgr-msj--alerta .sgr-msj-ico { background: #b3261e; }
 .sgr-meta .sgr-msj { font-size: .78rem; padding: .45rem .55rem; }
+
+/* ---------- Campana de alertas en el menú ---------- */
+.sgr-campana { margin-left: auto; min-width: 1.35rem; height: 1.35rem; padding: 0 .4rem; display: inline-grid; place-items: center; border-radius: 999px; background: #d99a1e; color: #1f1300; font-size: .72rem; font-weight: 800; line-height: 1; box-shadow: 0 0 0 2px rgba(0,0,0,.15); }
+@media (prefers-reduced-motion: no-preference) { .sgr-campana { animation: sgr-campana-pulso 2.4s ease-in-out 2; } }
+@keyframes sgr-campana-pulso { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.15); } }

@@ -649,6 +649,18 @@ class PeriodoMedicion(models.Model):
     )
     dias_alerta_vencimiento = models.PositiveSmallIntegerField("días de alerta antes del vencimiento", default=3)
     dias_alerta_sin_ingreso = models.PositiveSmallIntegerField("días de alerta sin ingresos", default=5)
+    dias_habiles_sin_ingreso = models.PositiveSmallIntegerField(
+        "días hábiles sin ingreso para alerta grave al funcionario", default=3, validators=[MinValueValidator(1)],
+        help_text="Con 1 día hábil sin registrar (ayer) se avisa; desde este número de días hábiles la alerta es grave.",
+    )
+    dias_aviso_fin_periodo = models.PositiveSmallIntegerField(
+        "días hábiles de aviso antes del cierre", default=10,
+        help_text="Desde cuántos días hábiles antes del cierre se avisa al funcionario lo que le falta.",
+    )
+    dias_minimos_proyeccion = models.PositiveSmallIntegerField(
+        "días hábiles mínimos para alertar por proyección", default=5,
+        help_text="Antes de estos días transcurridos la proyección al cierre es poco confiable y no genera alerta.",
+    )
 
     creado_en = models.DateTimeField("creado en", auto_now_add=True)
     cerrado_en = models.DateTimeField("cerrado en", null=True, blank=True)
@@ -660,7 +672,8 @@ class PeriodoMedicion(models.Model):
     PARAMETROS = (
         "tope_item_pct", "tope_total_pct", "umbral_colectivo_pct", "umbral_ambar_pct",
         "valor_felicitacion_pct", "max_felicitaciones", "max_gestiones_diarias",
-        "dias_alerta_vencimiento", "dias_alerta_sin_ingreso",
+        "dias_alerta_vencimiento", "dias_alerta_sin_ingreso", "dias_habiles_sin_ingreso",
+        "dias_aviso_fin_periodo", "dias_minimos_proyeccion",
     )
 
     class Meta:

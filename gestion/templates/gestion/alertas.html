@@ -2,7 +2,7 @@
 {% block title %}Alertas · SGR La Serena{% endblock %}
 {% block content %}
 <section aria-labelledby="page-title">
-    {% include "gestion/_banner.html" with titulo="Alertas" subtitulo="Compromisos vencidos o por vencer, validaciones atrasadas, funcionarios sin ingresos, avance bajo y reclamos para informar a RRHH." %}
+    {% include "gestion/_banner.html" with titulo="Alertas" subtitulo="Tus avisos (días sin registrar, cierre semanal, proyección y fin de período) y, si supervisas, compromisos, validaciones atrasadas, funcionarios sin ingresos, avance bajo y reclamos para RRHH." %}
     <div class="ls-acciones">
         {% if ver_revisadas %}<a class="btn btn-ghost" href="{% url 'gestion:alertas' %}">Ocultar las revisadas</a>
         {% else %}<a class="btn btn-ghost" href="{% url 'gestion:alertas' %}?revisadas=1">Incluir las revisadas</a>{% endif %}
