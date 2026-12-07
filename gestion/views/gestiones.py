@@ -9,6 +9,7 @@ from gestion.forms import GestionCorregirForm
 from gestion.models import Gestion, RegistroAuditoria
 from gestion.permissions import puede_verificar
 from gestion.services import gestiones as servicio
+from gestion.services import mensajes
 from gestion.services.periodos import periodo_para_fecha
 
 
@@ -38,6 +39,7 @@ def gestion_detalle(request, pk):
         "puede_validar": not gestion.aprobada and servicio.bandeja_validacion(request.user).filter(pk=pk).exists(),
         "puede_corregir": _puede_corregir(gestion, request.user),
         "volver": request.GET.get("volver", ""),
+        "mensaje_validacion": mensajes.mensaje_validacion(gestion),
     })
 
 

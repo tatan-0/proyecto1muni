@@ -6,7 +6,7 @@ from django.db.models import Count, Max
 from gestion.models import Compromiso, Gestion
 from gestion.periodos import dias_habiles
 from gestion.services import calculos
-from gestion.services.ajustes import alerta_rrhh
+from gestion.services.ajustes import alertas_rrhh
 from gestion.services.tubo import porcentaje, resumen_colectivo
 
 CERO = Decimal("0")
@@ -40,12 +40,11 @@ def resumen_delegacion(funcionarios, periodo, hoy, compromisos=None):
     """Filas por funcionario + promedio, % del tubo y cumplimiento colectivo frente al umbral (regla 10)."""
     funcionarios = list(funcionarios)
     datos_ingreso = ingresos(funcionarios, periodo, hoy)
-    filas = []
-    for f in funcionarios:
-        r = calculos.resultado_funcionario(f, periodo, hoy=hoy)
-        r.update(datos_ingreso[f.pk])
-        r["alerta_rrhh"] = alerta_rrhh(f, periodo)
-        filas.append(r)
+    rrhh = alertas_rrhh(funcionarios, periodo)
+    filas = calculos.resultados_funcionarios(funcionarios, periodo, hoy=hoy)
+    for r in filas:
+        r.update(datos_ingreso[r["funcionario"].pk])
+        r["alerta_rrhh"] = r["funcionario"].pk in rrhh
     evaluados = [r for r in filas if r["con_matriz"]]  # sin matriz SGR no entran al promedio (D-050)
     promedio = (
         calculos.redondear(sum((r["total"] for r in evaluados), CERO) / len(evaluados)) if evaluados else CERO
@@ -73,8 +72,8 @@ def resumen_delegacion(funcionarios, periodo, hoy, compromisos=None):
 def vista_por_cargos(funcionarios, periodo, hoy):
     """RF-031: por cargo, sus funcionarios, ítems con meta total y logrado total."""
     por_cargo = {}
-    for f in funcionarios:
-        r = calculos.resultado_funcionario(f, periodo, hoy=hoy)
+    for r in calculos.resultados_funcionarios(funcionarios, periodo, hoy=hoy):
+        f = r["funcionario"]
         bloque = por_cargo.setdefault(f.cargo_id, {"cargo": f.cargo, "funcionarios": [], "items": {}})
         bloque["funcionarios"].append(r)
         for fila in r["filas"]:
@@ -104,7 +103,7 @@ def vista_por_cargos(funcionarios, periodo, hoy):
 def rezagados(funcionarios, periodo, hoy, incluir_ambar=False):
     """HU-21: funcionarios bajo el umbral (ROJO), opcionalmente también los ÁMBAR."""
     colores = {"ROJO", "AMBAR"} if incluir_ambar else {"ROJO"}
-    filas = [calculos.resultado_funcionario(f, periodo, hoy=hoy) for f in funcionarios]
+    filas = calculos.resultados_funcionarios(funcionarios, periodo, hoy=hoy)
     return sorted((r for r in filas if r["semaforo"] in colores), key=lambda r: r["total"])
 
 

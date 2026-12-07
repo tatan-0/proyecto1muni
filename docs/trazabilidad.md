@@ -40,6 +40,29 @@ Relaciona cada historia de usuario con sus requisitos, el código y commit que l
 | HU-30 Auditoría | RF-036, RNF-008, CA-09 | `services/auditoria.py`, `views/control.auditoria` · F2/F8 | CP-CTL-*, CP-PER-* | PASS | Desarrollo; revisión QA |
 | HU-31 Alertas | RF-037 | `services/alertas.py`, `alertas.html` · F6/F8 | CP-CTL-* | PASS | Desarrollo; revisión QA |
 
+## Panel del funcionario, gráficos, mensajes y datos de carga (rama `feat/panel-funcionario`)
+
+Ejecutado el **2026-12-07**. Cada fase tiene su commit y su decisión en [decisiones.md](decisiones.md).
+
+| Sección del prompt | Implementación (archivos · commit) | Pruebas | Resultado |
+|---|---|---|---|
+| §1 Chart.js local y `graficos.js` | `static/gestion/vendor/chart.umd.min.js`, `static/gestion/js/graficos.js`, `_grafico.html`, `services/graficos.py` · `04e752f` (D-056) | `test_graficos` | PASS |
+| §2 Mis metas del período | `services/panel.py`, `_mis_metas.html`, resumen y ficha · `8853e7c` (D-057) | `test_panel` | PASS |
+| §3 Gráficos del funcionario, la delegación y globales | `services/series.py`, `services/graficos.py`, `_graficos_*.html` · `dc5e652` (D-058) | `test_series` (fechas fijas) | PASS |
+| §4 Mensajes explícitos | `services/mensajes.py`, `_mensaje.html` · `a9c7727` (D-059) | `test_mensajes` (uno por tipo) | PASS |
+| §5 Alertas del funcionario y campana | `services/alertas.py` (`alertas_funcionario`, `contar_pendientes`), migración 0024 · `870f5c5` (D-060) | `test_alertas_funcionario` | PASS |
+| §6 Máximo diario visible y endpoint | `services/gestiones.cupo_diario`, `views/dashboard.cupo_diario`, `cupo_diario.js` · `814c78e` (D-061) | `test_cupo_diario` (6/7/8 y endpoint) | PASS |
+| §7 Mensajes del delegado | `MensajeDelegado`, `LecturaMensaje` (migración 0025), `services/mensajeria.py`, `views/mensajeria.py` · `593e2ae` (D-062) | `test_mensajeria` (permisos y acuses) | PASS |
+| §8 Análisis y conclusiones | `services/analisis.py`, `_analisis_*.html` · `c1229ed` (D-063) | `test_analisis` (puras e integración) | PASS |
+| §9 Datos de volumen y rendimiento | `cargar_datos_volumen`, `calculos.Precarga`, migración 0026 · `77eb795` (D-064) | `test_volumen` (`assertNumQueries`) | PASS |
+| §10 Documentación | `guion-presentacion.md`, `pruebas-carga.md`, este archivo y README · fase 10 | — | PASS |
+
+Permisos verificados en las pruebas:
+- el funcionario ve solo sus datos (el endpoint del cupo ignora `?funcionario=`);
+- el delegado ve y escribe solo dentro de su delegación;
+- un mensaje ajeno responde 404;
+- coordinación y administración ven todo.
+
 ## Funcionalidades opcionales no implementadas
 
 | Funcionalidad | Prioridad | Estado | Motivo |

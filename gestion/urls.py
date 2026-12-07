@@ -2,12 +2,13 @@ from django.urls import path
 
 from gestion.views import (
     crear_tarea, dashboard, detalle_tarea, ficha, health_check, login_view,
-    logout_view, mis_tareas, panel_cumplimiento, registrar_gestion, resumen, tomar_tarea,
+    cupo_diario, logout_view, mis_tareas, panel_cumplimiento, registrar_gestion, resumen, tomar_tarea,
     revisar_tarea, semaforo, subir_evidencia,
 )
 from gestion.views import ajustes as ajustes_views
 from gestion.views.dashboard import resumen_cargos, rezagados
 from gestion.views import gestiones as gestiones_views
+from gestion.views import mensajeria as mensajeria_views
 from gestion.views import periodos as periodos_views
 from gestion.views import control as control_views
 from gestion.views import social as social_views
@@ -24,6 +25,10 @@ urlpatterns = [
     path("", dashboard, name="dashboard"),
     path("ficha/", ficha, name="ficha"),
     path("gestiones/nueva/", registrar_gestion, name="registrar_gestion"),
+    path("gestiones/cupo-diario/", cupo_diario, name="cupo_diario"),
+    path("mensajes/", mensajeria_views.mensajes, name="mensajes"),
+    path("mensajes/nuevo/", mensajeria_views.mensaje_nuevo, name="mensaje_nuevo"),
+    path("mensajes/<int:pk>/", mensajeria_views.mensaje_detalle, name="mensaje_detalle"),
     path("gestiones/", gestiones_views.gestiones_lista, name="gestiones_lista"),
     path("gestiones/buscar/", gestiones_views.buscar_gestion, name="buscar_gestion"),
     path("gestiones/<int:pk>/", gestiones_views.gestion_detalle, name="gestion_detalle"),

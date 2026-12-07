@@ -2,7 +2,8 @@ from functools import wraps
 
 from django.contrib.auth.decorators import login_required
 from django.contrib import messages
-from django.http import HttpResponseForbidden
+from django.http import HttpResponseForbidden, JsonResponse
+from django.utils.dateparse import parse_date
 from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.utils import timezone
@@ -12,7 +13,11 @@ from gestion.forms import AusenciaForm, GestionForm
 from gestion.models import (
     Ausencia, Compromiso, Delegacion, Funcionario, Gestion, Indicador, PeriodoMedicion, Tarea,
 )
+from gestion.services import analisis as servicio_analisis
 from gestion.services import calculos
+from gestion.services import graficos as servicio_graficos
+from gestion.services import mensajes as servicio_mensajes
+from gestion.services import panel as servicio_panel
 from gestion.services import gestiones as servicio_gestiones
 from gestion.services import alertas as alertas_servicio
 from gestion.services import resumen as servicio_resumen
@@ -85,6 +90,16 @@ def dashboard(request):
     perfil = _profile(user)
     if perfil is not None and "profesional" in roles:
         contexto["mi_resultado"] = calculos.resultado_funcionario(perfil, periodo, hoy=hoy) if periodo else None
+        contexto["mi_perfil"] = perfil
+        contexto["panel"] = (
+            servicio_panel.panel_metas(perfil, periodo, hoy, resultado=contexto["mi_resultado"]) if periodo else None
+        )
+        contexto["graficos"] = (
+            servicio_graficos.graficos_funcionario(perfil, periodo, hoy, contexto["mi_resultado"]) if periodo else None
+        )
+        contexto["analisis"] = (
+            servicio_analisis.datos_funcionario(perfil, periodo, hoy, contexto["mi_resultado"]) if periodo else None
+        )
         contexto["por_corregir"] = Gestion.objects.filter(
             funcionario=perfil, estado_validacion__in=(Gestion.EstadoValidacion.RECHAZADA, Gestion.EstadoValidacion.CORRECCION)
         )
@@ -113,6 +128,7 @@ def dashboard(request):
             filas.append({"delegacion": delegacion, **{k: r[k] for k in ("promedio", "pct_tubo", "cumple_colectivo", "semaforos")},
                           "funcionarios": len(r["filas"])})
         contexto["por_delegacion"] = filas
+        contexto["graficos_globales"] = servicio_graficos.graficos_globales(filas, visible_staff, periodo) if filas else None
     hora = timezone.localtime().hour
     saludo = "Buenos días" if 5 <= hora < 12 else "Buenas tardes" if 12 <= hora < 20 else "Buenas noches"
     nombre = user.first_name or user.get_username()
@@ -129,13 +145,23 @@ def ficha(request):
         funcionario = funcionarios.filter(usuario=request.user).first() or funcionarios.first()
     periodo, hoy = _periodo_seleccionado(request)
     resultado = None
+    panel = None
+    graficos = None
+    analisis = None
     actividades = Gestion.objects.none()
     compromisos = Compromiso.objects.none()
     if funcionario:
-        actividades = Gestion.objects.filter(funcionario=funcionario).select_related("indicador__cargo", "organizacion")
+        actividades = Gestion.objects.filter(funcionario=funcionario).select_related(
+            "indicador__cargo", "organizacion", "funcionario"
+        )
         compromisos = Compromiso.objects.filter(responsable=funcionario).select_related("area_apoyo")
         if periodo:
             resultado = calculos.resultado_funcionario(funcionario, periodo, hoy=hoy)
+            panel = servicio_panel.panel_metas(funcionario, periodo, hoy, resultado=resultado)
+            graficos = servicio_graficos.graficos_funcionario(funcionario, periodo, hoy, resultado)
+            analisis = servicio_analisis.datos_funcionario(
+                funcionario, periodo, hoy, resultado, propio=funcionario.usuario_id == request.user.pk
+            )
             actividades = actividades.filter(fecha__gte=periodo.fecha_inicio, fecha__lte=periodo.fecha_termino)
             compromisos = compromisos.filter(periodo=periodo)
     return render(
@@ -147,6 +173,10 @@ def ficha(request):
             "periodo": periodo,
             "periodos": PeriodoMedicion.objects.all(),
             "resultado": resultado,
+            "panel": panel,
+            "graficos": graficos,
+            "analisis": analisis,
+            "es_propia": bool(funcionario) and funcionario.usuario_id == request.user.pk,
             "alerta_rrhh": bool(funcionario and periodo and alerta_rrhh(funcionario, periodo)),
             "actividades": actividades,
             "compromisos": compromisos,
@@ -180,6 +210,10 @@ def resumen(request):
         equipo = staff.filter(delegacion=delegacion)
         compromisos = Compromiso.objects.filter(delegacion=delegacion, periodo=periodo)
         contexto["resumen"] = servicio_resumen.resumen_delegacion(equipo, periodo, hoy, compromisos=compromisos)
+        tubo = contexto["resumen"]["tubo"]
+        contexto["mensaje_tubo"] = servicio_mensajes.mensaje_tubo(tubo["realizados"], tubo["total"], periodo.umbral_colectivo_pct)
+        contexto["analisis_delegacion"] = servicio_analisis.datos_delegacion(contexto["resumen"], periodo, hoy)
+        contexto["graficos_delegacion"] = servicio_graficos.graficos_delegacion(contexto["resumen"], compromisos, periodo, hoy)
     elif periodo:
         filas = []
         for d in delegaciones:
@@ -187,6 +221,7 @@ def resumen(request):
                                                     compromisos=Compromiso.objects.filter(delegacion=d, periodo=periodo))
             filas.append({"delegacion": d, **r})
         contexto["por_delegacion"] = filas
+        contexto["graficos_globales"] = servicio_graficos.graficos_globales(filas, staff, periodo) if filas else None
     return render(request, "gestion/resumen.html", contexto)
 
 
@@ -315,5 +350,31 @@ def registrar_gestion(request):
                 return redirect(f"{reverse('gestion:compromiso_crear')}?gestion={gestion.pk}")
             return redirect("gestion:gestion_detalle", pk=gestion.pk)
     else:
-        form = GestionForm(funcionario=funcionario)
-    return render(request, "gestion/registrar_gestion.html", {"form": form, "funcionario": funcionario})
+        form = GestionForm(funcionario=funcionario, initial={"fecha": timezone.localdate()})
+    fecha = form["fecha"].value()
+    fecha = parse_date(fecha) if isinstance(fecha, str) else fecha
+    cupo = servicio_gestiones.cupo_diario(funcionario, fecha or timezone.localdate())
+    return render(request, "gestion/registrar_gestion.html", {
+        "form": form, "funcionario": funcionario, "cupo": cupo, "hoy": timezone.localdate(),
+        "cupo_url": reverse("gestion:cupo_diario"),
+    })
+
+
+@login_required
+@require_GET
+def cupo_diario(request):
+    """JSON con las gestiones del propio funcionario en una fecha frente al máximo diario (regla 3).
+
+    Solo cuenta las del usuario que consulta: no recibe funcionario por parámetro.
+    """
+    try:
+        funcionario = request.user.perfil_sgr
+    except Funcionario.DoesNotExist:
+        return JsonResponse({"error": "Tu cuenta no tiene un perfil de funcionario."}, status=403)
+    if not funcionario.activo:
+        return JsonResponse({"error": "El perfil de funcionario está inactivo."}, status=403)
+    fecha = parse_date(request.GET.get("fecha") or "") if request.GET.get("fecha") else timezone.localdate()
+    if fecha is None:
+        return JsonResponse({"error": "Fecha inválida; usa el formato AAAA-MM-DD."}, status=400)
+    cupo = servicio_gestiones.cupo_diario(funcionario, fecha)
+    return JsonResponse({**cupo, "fecha": cupo["fecha"].isoformat()})

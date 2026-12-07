@@ -37,6 +37,17 @@ El script crea un entorno Python local, instala las dependencias, migra la base 
 
 `load_demo_data` agrega además un equipo ficticio completo en la Delegación Rural (un funcionario por cargo de la matriz) y un funcionario ficticio en cada una de las otras cinco delegaciones. Esas cuentas **no tienen contraseña utilizable**: sirven para poblar los tableros. El dataset trae un período cerrado (T3 2026) y uno abierto (01-10-2026 a 31-12-2026), gestiones en los cuatro estados de validación, compromisos en los cuatro estados (con vencidos), ausencias, una felicitación, un reclamo y un caso social con 3 gestiones. El cálculo de ejemplo de la funcionaria Territorial OO.CC. se explica paso a paso en [docs/reglas-negocio.md](docs/reglas-negocio.md).
 
+## Datos de volumen para pruebas de carga y la presentación
+
+```powershell
+python manage.py load_demo_data
+$env:SGR_DEMO_PASSWORD = "una-clave-de-prueba"
+python manage.py cargar_datos_volumen --funcionarios 60 --semilla 42   # ~7.900 gestiones ficticias
+python manage.py cargar_datos_volumen --limpiar                         # las retira
+```
+
+El comando crea las cuentas `vol_admin`, `vol_coordinador`, `vol_delegado`, `vol_verificador`, `vol_consulta` y un funcionario `vol_func_NNN`, cuyo nombre muestra al terminar. Mediciones y detalles: [docs/pruebas-carga.md](docs/pruebas-carga.md). Guion de la demostración: [docs/guion-presentacion.md](docs/guion-presentacion.md).
+
 ## Módulos
 
 - **Roles y permisos por delegación**: ADMINISTRADOR, COORDINADOR, DELEGADO, VERIFICADOR, CONSULTA y FUNCIONARIO (PROFESIONAL es un alias). Los permisos se validan en el servidor.
@@ -47,6 +58,12 @@ El script crea un entorno Python local, instala las dependencias, migra la base 
 - **Ficha personal, dashboard por rol, resumen de delegación, vista por cargos y rezagados.**
 - **Atención social**: catálogo de tipos y subatenciones, casos con identificador enmascarado y hasta 3 gestiones por caso, sin doble conteo.
 - **Auditoría** de solo lectura, **exportación CSV/XLSX** según el ámbito, **comentarios** y **alertas** que se pueden marcar como revisadas.
+- **Panel del funcionario**: "Mis metas del período", con una tarjeta por ítem que tiene barra, estado y un mensaje con números (cuánto falta, ritmo por día, margen hasta el tope).
+- **Gráficos accesibles** con Chart.js **local**, sin CDN: medidor, avance acumulado con proyección, cumplimiento por ítem, gestiones por día, tortas, gráficos del equipo y comparación de delegaciones. Cada gráfico trae su tabla de datos.
+- **Alertas del funcionario** (sin ingreso, cierre semanal, proyección, fin de período y mensaje nuevo) y una **campana** con contador en el menú.
+- **Máximo diario visible**: el formulario muestra "Hoy llevas X de 7" y hay un endpoint JSON protegido, `/gestiones/cupo-diario/`.
+- **Mensajes del delegado** a un funcionario o a toda la delegación, con prioridad, plantillas, acuses de lectura y auditoría.
+- **Análisis** del funcionario y del equipo, con un párrafo de conclusiones automáticas.
 - Se conservan: tareas con evidencia, catálogos con borrado lógico, importación de organizaciones, recuperación y cambio obligatorio de contraseña.
 
 ## Inicio manual
@@ -104,6 +121,9 @@ El plan de casos (IDs `CP-<MÓDULO>-NNN`) está en [docs/plan-pruebas-unitarias.
 - [Reglas de negocio y fórmulas, con un ejemplo verificable](docs/reglas-negocio.md)
 - [Modelo de datos (diagrama ER)](docs/modelo-datos.md)
 - [Registro de decisiones](docs/decisiones.md): cada ambigüedad resuelta, con lo que queda por confirmar con el docente.
+- [Pruebas de carga y rendimiento](docs/pruebas-carga.md)
+- [Guion de la presentación](docs/guion-presentacion.md)
+- Gráficos: Chart.js 4.6.3 se copia a `gestion/static/gestion/vendor/` con `npm ci && npm run vendor:chart` (D-056). No se carga desde ningún CDN.
 
 ## Limitaciones conocidas
 
@@ -111,7 +131,8 @@ El plan de casos (IDs `CP-<MÓDULO>-NNN`) está en [docs/plan-pruebas-unitarias.
 - **Tope por ítem**: el sistema aplica el 120 % por ítem (regla 7); la planilla Excel no lo aplicaba, así que los resultados pueden diferir (D-029).
 - **Días hábiles**: se cuentan de lunes a viernes; los feriados no se descuentan automáticamente (se pueden registrar como ausencia).
 - **Límite de intentos de login**: usa la caché de Django. Con varios workers de Gunicorn conviene configurar una caché compartida (D-047).
-- **Alertas**: se calculan al cargar la página; no se envían correos ni notificaciones.
+- **Alertas y mensajes**: se calculan al cargar la página; no se envían correos ni notificaciones push. La campana guarda su conteo 2 minutos en caché.
+- **Proyección al cierre**: es lineal (el ritmo de hoy se mantiene); no anticipa estacionalidad (D-058).
 - **Tubo de cartas (P2)**: no implementado (D-044).
 - Las HU cuyo texto no estaba disponible se marcan "por confirmar" en la trazabilidad.
 

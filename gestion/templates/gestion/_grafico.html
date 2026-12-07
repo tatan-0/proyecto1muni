@@ -1,0 +1,29 @@
+{% comment %}
+Gráfico accesible. Parámetros: gid (id único), tipo (torta | barras-meta | linea | medidor), titulo,
+descripcion (opcional), datos (de services.graficos.datos_grafico), alto (px, opcional), sufijo (opcional).
+Sin JavaScript se ve la tabla; con JavaScript se dibuja el gráfico y la tabla queda en "Ver los datos".
+{% endcomment %}
+<figure class="sgr-grafico" data-grafico="{{ tipo }}" data-datos="datos-{{ gid }}" aria-labelledby="titulo-{{ gid }}">
+    <figcaption>
+        <span id="titulo-{{ gid }}" class="sgr-grafico-titulo">{{ titulo }}</span>
+        {% if descripcion %}<span class="sgr-grafico-desc">{{ descripcion }}</span>{% endif %}
+    </figcaption>
+    <div class="sgr-grafico-lienzo" style="height:{{ alto|default:260 }}px">
+        <canvas role="img" aria-label="{{ titulo }}. Los valores están en la tabla de datos."></canvas>
+    </div>
+    <details class="sgr-grafico-datos" open>
+        <summary>Ver los datos</summary>
+        <div class="overflow-x-auto">
+            <table class="table table-sm">
+                <caption class="sr-only">{{ titulo }}</caption>
+                <thead><tr><th scope="col">Categoría</th>{% for c in datos.columnas %}<th scope="col">{{ c }}</th>{% endfor %}</tr></thead>
+                <tbody>
+                {% for fila in datos.filas %}
+                    <tr>{% for celda in fila %}{% if forloop.first %}<th scope="row">{{ celda }}</th>{% else %}<td class="tabular-nums">{% if celda is None %}—{% else %}{{ celda|floatformat:"-1" }}{% if sufijo %} {{ sufijo }}{% endif %}{% endif %}</td>{% endif %}{% endfor %}</tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </details>
+    {% with datos_id="datos-"|add:gid %}{{ datos|json_script:datos_id }}{% endwith %}
+</figure>

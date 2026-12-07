@@ -206,9 +206,20 @@ def porcentaje(realizados, total):
 
 def resumen_colectivo(qs):
     """Por colaborador y total; se calcula sobre el mismo queryset filtrado (CA-06)."""
+    # Una consulta agrupada por responsable (antes: una por colaborador).
+    por_responsable = {
+        fila.pop("responsable_id"): fila
+        for fila in qs.order_by().values("responsable_id").annotate(
+            total=Count("pk"),
+            ingresados=Count("pk", filter=Q(estado=E.INGRESADO)),
+            pendientes=Count("pk", filter=Q(estado=E.PENDIENTE)),
+            en_proceso=Count("pk", filter=Q(estado=E.EN_PROCESO)),
+            realizados=Count("pk", filter=Q(estado=E.REALIZADO)),
+        )
+    }
     filas = []
-    for responsable in Funcionario.objects.filter(pk__in=qs.values("responsable_id")).order_by("nombre"):
-        conteo = _conteos(qs.filter(responsable=responsable))
+    for responsable in Funcionario.objects.filter(pk__in=por_responsable).order_by("nombre"):
+        conteo = por_responsable[responsable.pk]
         conteo["responsable"] = responsable
         conteo["pct_realizado"] = porcentaje(conteo["realizados"], conteo["total"])
         filas.append(conteo)

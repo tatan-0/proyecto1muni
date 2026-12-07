@@ -1,0 +1,2 @@
+{% comment %}Un mensaje de services.mensajes: m = {"nivel", "texto"}.{% endcomment %}
+{% if m %}<p class="sgr-msj sgr-msj--{{ m.nivel }}"><span class="sgr-msj-ico" aria-hidden="true">{% if m.nivel == "ok" %}✓{% elif m.nivel == "alerta" %}!{% elif m.nivel == "aviso" %}▲{% else %}i{% endif %}</span><span>{{ m.texto }}</span></p>{% endif %}

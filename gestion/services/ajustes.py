@@ -65,3 +65,17 @@ def alerta_rrhh(funcionario, periodo):
         return False
     con_reclamo = AjusteDesempeno.objects.filter(funcionario=funcionario, tipo=T.RECLAMO)
     return con_reclamo.filter(periodo=periodo).exists() and con_reclamo.filter(periodo=anterior).exists()
+
+
+def alertas_rrhh(funcionarios, periodo):
+    """Ids de los funcionarios con reclamos en este período y en el anterior (misma regla que `alerta_rrhh`).
+
+    Dos consultas para cualquier número de funcionarios.
+    """
+    anterior = periodo_anterior(periodo)
+    if anterior is None:
+        return set()
+    ids = [f.pk for f in funcionarios]
+    base = AjusteDesempeno.objects.filter(funcionario_id__in=ids, tipo=T.RECLAMO)
+    ahora = set(base.filter(periodo=periodo).values_list("funcionario_id", flat=True))
+    return ahora & set(base.filter(periodo=anterior).values_list("funcionario_id", flat=True))

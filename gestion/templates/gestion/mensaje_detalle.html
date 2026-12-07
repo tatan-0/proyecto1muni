@@ -1,0 +1,28 @@
+{% extends "gestion/base.html" %}
+{% block title %}{{ mensaje.asunto }} · Mensajes · SGR La Serena{% endblock %}
+{% block content %}
+<section class="mx-auto max-w-3xl" aria-labelledby="page-title">
+    {% include "gestion/_banner.html" with titulo=mensaje.asunto subtitulo="Mensaje del delegado" %}
+    <div class="ls-acciones"><a class="btn btn-ghost" href="{% url 'gestion:mensajes' %}">← Mensajes</a></div>
+    <article class="ls-panel mb-6">
+        <p class="text-sm text-base-content/70">
+            De <strong>{{ mensaje.autor.get_full_name|default:mensaje.autor.get_username }}</strong> ·
+            para {% if mensaje.destinatario %}<strong>{{ mensaje.destinatario.nombre }}</strong>{% else %}<strong>toda la {{ mensaje.delegacion.nombre }}</strong>{% endif %} ·
+            {{ mensaje.creado_en|date:"d-m-Y H:i" }}
+            {% if mensaje.prioridad == "alta" %} · <span class="badge badge-error badge-sm">Prioridad alta</span>{% endif %}
+        </p>
+        <div class="mt-4 whitespace-pre-line leading-relaxed">{{ mensaje.cuerpo }}</div>
+        {% if lectura %}<p class="mt-4 text-xs text-base-content/60">Leído el {{ lectura.leido_en|date:"d-m-Y H:i" }}. Tu delegado ve esta confirmación de lectura.</p>{% endif %}
+    </article>
+    {% if acuses is not None %}
+    <section class="ls-panel" aria-labelledby="acuses-heading">
+        <h2 id="acuses-heading" class="ls-h2">Acuses de lectura · {{ leidos }} de {{ acuses|length }}</h2>
+        <ul class="space-y-1 text-sm" role="list">
+        {% for a in acuses %}
+            <li class="flex justify-between gap-3"><span>{{ a.funcionario.nombre }}</span>{% if a.leido_en %}<span class="text-success">✓ Leído el {{ a.leido_en|date:"d-m-Y H:i" }}</span>{% else %}<span class="text-base-content/60">Sin leer</span>{% endif %}</li>
+        {% endfor %}
+        </ul>
+    </section>
+    {% endif %}
+</section>
+{% endblock %}

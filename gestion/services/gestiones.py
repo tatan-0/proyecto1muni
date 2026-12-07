@@ -196,3 +196,25 @@ def filtrar(qs, params):
         qs = qs.filter(fecha__lte=valor)
         aplicados["Hasta"] = valor
     return qs, aplicados
+
+
+# --- Máximo diario visible (regla 3) -----------------------------------------------------
+LIBRE, CASI, LLENO = "libre", "casi", "lleno"
+
+
+def cupo_diario(funcionario, fecha, excluir_pk=None):
+    """Gestiones registradas por el funcionario en una fecha de realización frente al máximo diario.
+
+    Es el mismo conteo que valida `GestionForm` (por fecha de realización, todas las gestiones del
+    funcionario, cuenten o no para el avance). Estado: libre, casi (queda una) o lleno.
+    """
+    from gestion.services.periodos import parametro
+
+    qs = Gestion.objects.filter(funcionario=funcionario, fecha=fecha)
+    if excluir_pk:
+        qs = qs.exclude(pk=excluir_pk)
+    registradas = qs.count()
+    maximo = parametro("max_gestiones_diarias", fecha=fecha)
+    restantes = max(maximo - registradas, 0)
+    estado = LLENO if restantes == 0 else CASI if restantes == 1 else LIBRE
+    return {"fecha": fecha, "registradas": registradas, "maximo": maximo, "restantes": restantes, "estado": estado}

@@ -1,0 +1,16 @@
+{% comment %}Análisis del funcionario. Parámetros: a (services.analisis.datos_funcionario), propio.{% endcomment %}
+{% if a %}
+<section class="ls-panel mb-6 sgr-analisis" aria-labelledby="analisis-heading">
+    <h2 id="analisis-heading" class="ls-h2">{% if propio %}Mi análisis del período{% else %}Análisis del período{% endif %}</h2>
+    <p class="sgr-analisis-conclusion">{{ a.conclusiones }}</p>
+    <dl class="sgr-analisis-datos">
+        {% if a.fuerte %}<div><dt>Ítem más avanzado</dt><dd>{{ a.fuerte.indicador_periodo.nombre }} <strong>{{ a.fuerte.cumplimiento_pct|floatformat:1 }} %</strong></dd></div>{% endif %}
+        {% if a.debil %}<div><dt>Ítem más rezagado</dt><dd>{{ a.debil.indicador_periodo.nombre }} <strong>{{ a.debil.cumplimiento_pct|floatformat:1 }} %</strong></dd></div>{% endif %}
+        <div><dt>Ítems en el tope</dt><dd>{% for f in a.en_tope %}{{ f.indicador_periodo.nombre }}{% if not forloop.last %}, {% endif %}{% empty %}Ninguno{% endfor %}</dd></div>
+        {% if a.mejor %}<div><dt>Donde más rinde una gestión</dt><dd>{{ a.mejor.fila.indicador_periodo.nombre }} <strong>+{{ a.mejor.puntos|floatformat:2 }} pts</strong> por gestión</dd></div>{% endif %}
+        <div><dt>Ritmo semanal (últimas semanas)</dt><dd><strong>{{ a.ritmo.promedio|floatformat:1 }}</strong> aprobadas/semana · se necesitan {{ a.ritmo.necesario|floatformat:1 }} {% if a.ritmo.suficiente %}<span class="sgr-estado sgr-estado--CUMPLIDA">Alcanza</span>{% else %}<span class="sgr-estado sgr-estado--ATRASADO">No alcanza</span>{% endif %}</dd></div>
+        <div><dt>Rechazadas o devueltas</dt><dd><strong>{{ a.pct_rechazadas|floatformat:1 }} %</strong> ({{ a.rechazadas }} de {{ a.validadas }} revisadas)</dd></div>
+        {% if a.previo %}<div><dt>Frente a {{ a.previo.nombre }}</dt><dd>{{ a.previo.total|floatformat:1 }} % → hoy {{ a.total|floatformat:1 }} % (<strong>{% if a.previo.diferencia >= 0 %}+{% endif %}{{ a.previo.diferencia|floatformat:1 }}</strong> pts)</dd></div>{% endif %}
+    </dl>
+</section>
+{% endif %}

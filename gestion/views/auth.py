@@ -3,7 +3,7 @@ from django.contrib.auth.views import LoginView, LogoutView
 from django.core.cache import cache
 from django.urls import reverse
 
-from gestion.permissions import roles_de, usuario_tiene_acceso_sgr
+from gestion.permissions import puede_registrar_gestiones, roles_de, usuario_tiene_acceso_sgr
 
 # Página de inicio según el rol. Si tiene varios roles, gana el primero de esta lista.
 DESTINO_POR_ROL = (
@@ -16,6 +16,9 @@ DESTINO_POR_ROL = (
 
 def destino_inicial(user):
     roles = roles_de(user)
+    # El funcionario con ficha SGR parte en su panel de metas (prompt panel funcionario §2).
+    if roles == {"profesional"} and puede_registrar_gestiones(user):
+        return reverse("gestion:dashboard")
     for rol, nombre_url in DESTINO_POR_ROL:
         if rol in roles:
             return reverse(nombre_url)

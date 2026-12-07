@@ -6,17 +6,40 @@ GRUPOS_SGR = ("COORDINADOR", "DELEGADO", "VERIFICADOR", "CONSULTA", "FUNCIONARIO
 GRUPOS_AMBITO_DELEGACION = ("DELEGADO", "VERIFICADOR", "CONSULTA")
 
 
+def _grupos(user):
+    """Nombres de los grupos del usuario, leídos una vez por objeto usuario (una consulta por petición).
+
+    Se olvidan al cambiar sus grupos con `user.groups.add/remove/set/clear` (señal m2m_changed).
+    """
+    if not user.is_authenticated:
+        return frozenset()
+    grupos = getattr(user, "_sgr_grupos", None)
+    if grupos is None:
+        grupos = frozenset(user.groups.values_list("name", flat=True))
+        user._sgr_grupos = grupos
+    return grupos
+
+
+def _olvidar_grupos(sender, instance, **kwargs):
+    if hasattr(instance, "_sgr_grupos"):
+        del instance._sgr_grupos
+
+
+def conectar_senales():
+    from django.contrib.auth import get_user_model
+    from django.db.models.signals import m2m_changed
+
+    m2m_changed.connect(_olvidar_grupos, sender=get_user_model().groups.through, dispatch_uid="sgr_olvidar_grupos")
+
+
 def usuario_es_admin(user):
-    return bool(
-        user.is_authenticated
-        and (user.is_superuser or user.groups.filter(name="ADMINISTRADOR").exists())
-    )
+    return bool(user.is_authenticated and (user.is_superuser or "ADMINISTRADOR" in _grupos(user)))
 
 
 def usuario_tiene_acceso_sgr(user):
     if not user.is_authenticated:
         return False
-    return usuario_es_admin(user) or user.groups.filter(name__in=GRUPOS_SGR).exists()
+    return usuario_es_admin(user) or bool(_grupos(user) & set(GRUPOS_SGR))
 
 
 def delegacion_id_de_usuario(user):
@@ -35,14 +58,15 @@ def funcionarios_visibles(user):
     funcionarios = Funcionario.objects.select_related("usuario", "cargo", "delegacion")
     if not user.is_authenticated:
         return funcionarios.none()
-    if usuario_es_admin(user) or user.groups.filter(name="COORDINADOR").exists():
+    grupos = _grupos(user)
+    if usuario_es_admin(user) or "COORDINADOR" in grupos:
         return funcionarios
-    if user.groups.filter(name__in=GRUPOS_AMBITO_DELEGACION).exists():
+    if grupos & set(GRUPOS_AMBITO_DELEGACION):
         delegacion_id = delegacion_id_de_usuario(user)
         if not delegacion_id:
             return funcionarios.none()
         return funcionarios.filter(delegacion_id=delegacion_id)
-    if user.groups.filter(name__in=("FUNCIONARIO", "PROFESIONAL")).exists():
+    if grupos & {"FUNCIONARIO", "PROFESIONAL"}:
         return funcionarios.filter(usuario_id=user.pk)
     return funcionarios.none()
 
@@ -51,7 +75,7 @@ def roles_de(user):
     """Conjunto de roles: admin, coordinador, delegado, verificador, consulta, profesional."""
     if not user.is_authenticated:
         return set()
-    nombres = set(user.groups.values_list("name", flat=True))
+    nombres = _grupos(user)
     roles = set()
     if usuario_es_admin(user):
         roles.add("admin")

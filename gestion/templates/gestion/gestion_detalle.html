@@ -8,6 +8,7 @@
         {% if puede_corregir %}<a class="btn btn-primary" href="{% url 'gestion:gestion_corregir' gestion.pk %}">Corregir gestión</a>{% endif %}
     </div>
 
+    {% include "gestion/_mensaje.html" with m=mensaje_validacion %}
     <div class="grid gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
         <div class="ls-panel">
             <h2 class="ls-h2">Datos de la gestión</h2>

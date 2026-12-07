@@ -24,6 +24,10 @@
         </dl>
         {% if alerta_rrhh %}<div role="alert" class="alert alert-error mb-6"><span><strong>Informar a RRHH:</strong> registra reclamos en dos períodos seguidos.</span></div>{% endif %}
 
+        {% include "gestion/_mis_metas.html" with panel=panel periodo=periodo propio=es_propia cargo=funcionario.cargo %}
+        {% include "gestion/_graficos_funcionario.html" with g=graficos propio=es_propia %}
+        {% include "gestion/_analisis_funcionario.html" with a=analisis propio=es_propia %}
+
         {% if resultado %}
         <section class="ls-panel mb-6" style="overflow-x:auto" aria-labelledby="items-heading">
             <div class="flex flex-wrap items-center justify-between gap-3">
@@ -109,3 +113,4 @@
     {% endif %}
 </section>
 {% endblock %}
+{% block scripts %}{% include "gestion/_graficos_js.html" %}{% endblock %}

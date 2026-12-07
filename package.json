@@ -5,11 +5,13 @@
   "description": "Compilación local de Tailwind CSS y daisyUI para el SGR académico.",
   "scripts": {
     "build:css": "tailwindcss -i ./frontend/input.css -o ./gestion/static/gestion/css/styles.css",
-    "watch:css": "tailwindcss -i ./frontend/input.css -o ./gestion/static/gestion/css/styles.css --watch"
+    "watch:css": "tailwindcss -i ./frontend/input.css -o ./gestion/static/gestion/css/styles.css --watch",
+    "vendor:chart": "node -e \"const fs=require('fs');fs.mkdirSync('gestion/static/gestion/vendor',{recursive:true});fs.writeFileSync('gestion/static/gestion/vendor/chart.umd.min.js',fs.readFileSync('node_modules/chart.js/dist/chart.umd.min.js','utf8').replace(/\\s*\\/\\/# sourceMappingURL=\\S+\\s*$/,''))\""
   },
   "devDependencies": {
     "@tailwindcss/cli": "^4.1.0",
     "daisyui": "^5.7.0",
-    "tailwindcss": "^4.1.0"
+    "tailwindcss": "^4.1.0",
+    "chart.js": "4.6.3"
   }
 }
