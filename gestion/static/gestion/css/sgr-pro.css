@@ -543,3 +543,20 @@ body > footer::before { content: ""; position: absolute; inset: 0 0 auto 0; heig
   display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem;
   font-size: .875rem; color: var(--sgr-gris);
 }
+
+/* ---------- Gráficos (Chart.js local) ---------- */
+.sgr-grafico {
+  margin: 0; padding: 1.1rem 1.2rem 1rem; border-radius: var(--sgr-radio); background: #fff;
+  border: 1px solid var(--sgr-borde); box-shadow: var(--sgr-sombra-1);
+  display: flex; flex-direction: column; gap: .75rem; min-width: 0;
+}
+.sgr-grafico figcaption { display: flex; flex-direction: column; gap: .15rem; }
+.sgr-grafico-titulo { font-weight: 700; color: var(--sgr-tinta); font-size: 1rem; }
+.sgr-grafico-desc { font-size: .82rem; color: var(--sgr-gris); }
+.sgr-grafico-lienzo { position: relative; width: 100%; }
+.sgr-grafico:not(.is-dibujado) .sgr-grafico-lienzo { display: none; }
+.sgr-grafico-datos summary { cursor: pointer; font-size: .8rem; font-weight: 600; color: var(--sgr-rojo); width: fit-content; }
+.sgr-grafico:not(.is-dibujado) .sgr-grafico-datos summary { display: none; }
+.sgr-grafico-datos table { margin-top: .5rem; font-size: .82rem; }
+.sgr-graficos { display: grid; gap: 1.25rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr)); margin-bottom: 1.5rem; }
+.sgr-graficos--2 { grid-template-columns: repeat(auto-fit, minmax(min(100%, 28rem), 1fr)); }

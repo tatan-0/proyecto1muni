@@ -130,6 +130,7 @@
     </footer>
     <script src="{% static 'gestion/js/main.js' %}" defer></script>
     <script src="{% static 'gestion/js/sgr-ui.js' %}" defer></script>
+    {% block scripts %}{% endblock %}
 <script>
 (function () {
     document.querySelectorAll("details[data-grupo]").forEach(function (d) {
