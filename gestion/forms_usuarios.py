@@ -9,9 +9,14 @@ ROLES = (
     ("ADMINISTRADOR", "Administrador"),
     ("COORDINADOR", "Coordinador"),
     ("DELEGADO", "Delegado"),
-    ("PROFESIONAL", "Funcionario"),
+    ("VERIFICADOR", "Verificador de evidencias"),
+    ("CONSULTA", "Consulta (solo lectura)"),
+    ("FUNCIONARIO", "Funcionario"),
 )
-NOMBRES_ROL = [r[0] for r in ROLES]
+# PROFESIONAL es el nombre antiguo de FUNCIONARIO (mismos permisos). No se ofrece al crear o editar,
+# pero se sigue reconociendo para que las cuentas antiguas funcionen (D-052).
+ROLES_LEGADO = (("PROFESIONAL", "Funcionario"),)
+NOMBRES_ROL = [r[0] for r in ROLES + ROLES_LEGADO]
 User = get_user_model()
 
 
@@ -33,14 +38,20 @@ def guardar_sector(user, sector):
 
 def _campo_sector():
     return forms.ModelChoiceField(
-        label="Sector (obligatorio para funcionarios)", required=False,
+        label="Sector o delegación (obligatorio salvo para administración y coordinación)", required=False,
         queryset=Delegacion.objects.filter(activo=True), empty_label="Sin sector",
     )
 
 
+ROLES_CON_DELEGACION = {"DELEGADO", "VERIFICADOR", "CONSULTA", "FUNCIONARIO", "PROFESIONAL"}
+
+
 def _validar_sector(form, data):
-    if data.get("rol") == "PROFESIONAL" and not data.get("sector"):
-        form.add_error("sector", "Un funcionario debe tener un sector asignado.")
+    if data.get("rol") in ROLES_CON_DELEGACION and not data.get("sector"):
+        if data.get("rol") in ("FUNCIONARIO", "PROFESIONAL"):
+            form.add_error("sector", "Un funcionario debe tener un sector asignado.")
+        else:
+            form.add_error("sector", "Este rol trabaja dentro de una delegación: asígnale un sector.")
 
 
 def asignar_rol(user, rol):
@@ -104,7 +115,6 @@ class UsuarioEditarForm(forms.Form):
     email = forms.EmailField(label="Correo (opcional)", required=False)
     rol = forms.ChoiceField(label="Rol", choices=ROLES)
     sector = _campo_sector()
-    is_active = forms.BooleanField(label="Cuenta activa", required=False)
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)

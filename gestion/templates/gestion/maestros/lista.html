@@ -207,6 +207,8 @@
                                 {% if entity == 'cargos' %}
                                     {% if object.area %}<p>{{ object.area }}</p>{% endif %}
                                     {% if object.funciones %}<details class="mt-1 max-w-xl"><summary class="cursor-pointer font-semibold text-primary">Ver funciones del cargo</summary><p class="mt-2 whitespace-pre-line text-sm text-base-content/75">{{ object.funciones }}</p></details>{% else %}<span class="text-base-content/50">Sin funciones definidas</span>{% endif %}
+                                {% elif entity == 'subatenciones' %}{{ object.tipo.nombre }}
+                                {% elif entity == 'tipos-atencion' %}{% with n=object.subatenciones.count %}{{ n }} subatención{{ n|pluralize:"es" }}{% endwith %}
                                 {% elif object.descripcion_territorial %}{{ object.descripcion_territorial }}
                                 {% elif object.area %}{{ object.area }}
                                 {% elif object.usuario %}{{ object.cargo }} · {{ object.delegacion }}

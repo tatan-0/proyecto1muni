@@ -1,0 +1,38 @@
+{% extends "gestion/base.html" %}
+{% block title %}{{ titulo }} · SGR La Serena{% endblock %}
+{% block content %}
+<section aria-labelledby="page-title">
+    {% include "gestion/_banner.html" with titulo=titulo subtitulo="Los parámetros se aplican solo a este período. Al crearlo se copian los indicadores activos de cada cargo." %}
+    <form method="post" class="ls-panel ls-form" autocomplete="off" novalidate>
+        {% csrf_token %}
+        {% if form.non_field_errors %}
+            <div role="alert" class="alert alert-error mb-4">{% for error in form.non_field_errors %}<p>{{ error }}</p>{% endfor %}</div>
+        {% endif %}
+        <fieldset class="grid gap-4 sm:grid-cols-3">
+            <legend class="ls-h2">Fechas</legend>
+            {% for field in form.visible_fields|slice:":3" %}
+                <div class="form-control gap-2">
+                    <label for="{{ field.id_for_label }}" class="text-sm font-semibold">{{ field.label }}</label>
+                    {{ field }}
+                    {% if field.help_text %}<p class="text-xs text-base-content/65">{{ field.help_text }}</p>{% endif %}
+                    {% if field.errors %}<div class="space-y-1 text-sm text-error" role="alert">{% for error in field.errors %}<p>{{ error }}</p>{% endfor %}</div>{% endif %}
+                </div>
+            {% endfor %}
+        </fieldset>
+        <fieldset class="mt-6 grid gap-4 sm:grid-cols-3">
+            <legend class="ls-h2">Parámetros de cálculo</legend>
+            {% for field in form.visible_fields|slice:"3:" %}
+                <div class="form-control gap-2">
+                    <label for="{{ field.id_for_label }}" class="text-sm font-semibold">{{ field.label|capfirst }}</label>
+                    {{ field }}
+                    {% if field.errors %}<div class="space-y-1 text-sm text-error" role="alert">{% for error in field.errors %}<p>{{ error }}</p>{% endfor %}</div>{% endif %}
+                </div>
+            {% endfor %}
+        </fieldset>
+        <div class="ls-form-pie">
+            <a class="btn btn-ghost" href="{% if periodo %}{% url 'gestion:periodo_detalle' periodo.pk %}{% else %}{% url 'gestion:periodos_lista' %}{% endif %}">Cancelar</a>
+            <button class="btn btn-primary" type="submit">{{ boton }}</button>
+        </div>
+    </form>
+</section>
+{% endblock %}

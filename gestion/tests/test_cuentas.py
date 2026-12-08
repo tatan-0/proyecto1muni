@@ -65,21 +65,28 @@ class RolesUsuariosTests(TestCase):
         self.admin = User.objects.create_superuser("admin", "admin@example.com", "Clave123!")
         self.client.login(username="admin", password="Clave123!")
 
-    def test_formulario_tarea_identifica_al_campo_como_funcionario(self):
-        form = TareaForm()
+    def _form_tarea(self):
+        funcionario = User.objects.create_user("func_form", password="Clave123!")
+        funcionario.groups.add(Group.objects.get_or_create(name="FUNCIONARIO")[0])
+        return TareaForm(funcionario=funcionario)
 
-        self.assertEqual(form.fields["profesional"].label, "Funcionario")
+    def test_formulario_tarea_fija_al_funcionario_que_crea(self):
+        form = self._form_tarea()
+
+        # D-051: el funcionario a cargo es quien crea; no se elige en el formulario.
+        self.assertNotIn("profesional", form.fields)
+        self.assertEqual(form.instance.profesional.username, "func_form")
 
     def test_formulario_tarea_incluye_datos_del_responsable(self):
-        form = TareaForm()
+        form = self._form_tarea()
 
         self.assertIn("responsable_nombre", form.fields)
         self.assertIn("responsable_telefono", form.fields)
         self.assertIn("responsable_correo", form.fields)
         self.assertTrue(form.fields["responsable_nombre"].required)
         self.assertTrue(form.fields["responsable_telefono"].required)
-        self.assertFalse(form.fields["responsable_correo"].required)
-        self.assertEqual(form.fields["responsable_correo"].label, "Correo del responsable (opcional)")
+        self.assertTrue(form.fields["responsable_correo"].required)  # obligatorio desde D-070
+        self.assertEqual(form.fields["responsable_correo"].label, "Correo del responsable")
         self.assertEqual(form.fields["responsable_nombre"].widget.attrs["autocomplete"], "off")
         self.assertEqual(form.fields["responsable_nombre"].widget.attrs["placeholder"], "Nombre y apellido")
         self.assertEqual(form.fields["responsable_telefono"].widget.attrs["inputmode"], "tel")
@@ -91,13 +98,15 @@ class RolesUsuariosTests(TestCase):
             "first_name": "Nuevo",
             "last_name": "Usuario",
             "email": "",
-            "rol": "PROFESIONAL",
+            "rol": "FUNCIONARIO",
             "sector": "",
             "password1": "ClaveNueva123!",
             "password2": "ClaveNueva123!",
         })
 
-        self.assertIn("Funcionario", dict(form.fields["rol"].choices)["PROFESIONAL"])
+        opciones = dict(form.fields["rol"].choices)
+        self.assertEqual(opciones["FUNCIONARIO"], "Funcionario")
+        self.assertNotIn("PROFESIONAL", opciones)  # rol antiguo: ya no se ofrece (D-052)
         self.assertIn("sector", form.errors)
         self.assertIn("Un funcionario debe tener un sector asignado.", form.errors["sector"])
 
@@ -109,3 +118,39 @@ class RolesUsuariosTests(TestCase):
 
         self.assertContains(response, "Funcionario")
         self.assertNotContains(response, "PROFESIONAL")
+
+class RolProfesionalLegadoTests(TestCase):
+    """D-052: las cuentas antiguas con PROFESIONAL siguen funcionando y al editarlas pasan a FUNCIONARIO."""
+
+    def setUp(self):
+        from gestion.models import Delegacion, PerfilUsuario
+        self.admin = User.objects.create_superuser("admin_leg", "a@example.com", "Clave123!")
+        self.client.login(username="admin_leg", password="Clave123!")
+        self.sector = Delegacion.objects.create(nombre="Sector legado")
+        self.antiguo = User.objects.create_user("antiguo", password="Clave123!")
+        self.antiguo.groups.add(Group.objects.get_or_create(name="PROFESIONAL")[0])
+        PerfilUsuario.objects.create(usuario=self.antiguo, sector=self.sector)
+
+    def test_cuenta_antigua_conserva_permisos_de_funcionario(self):
+        from gestion.permissions import roles_de
+        self.assertEqual(roles_de(self.antiguo), {"profesional"})
+
+    def test_editar_muestra_funcionario_y_al_guardar_migra_el_grupo(self):
+        url = reverse("gestion:usuario_editar", args=[self.antiguo.pk])
+        respuesta = self.client.get(url)
+        self.assertEqual(respuesta.context["form"].initial["rol"], "FUNCIONARIO")
+        self.client.post(url, {
+            "first_name": "Ana", "last_name": "Antigua", "email": "", "rol": "FUNCIONARIO",
+            "sector": self.sector.pk, "is_active": "on",
+        })
+        grupos = set(self.antiguo.groups.values_list("name", flat=True))
+        self.assertEqual(grupos, {"FUNCIONARIO"})
+
+    def test_editar_no_cambia_el_estado_de_la_cuenta(self):
+        """D-053: el formulario ya no tiene "Cuenta activa"; guardar no desactiva la cuenta."""
+        url = reverse("gestion:usuario_editar", args=[self.antiguo.pk])
+        self.assertNotIn("is_active", self.client.get(url).context["form"].fields)
+        self.client.post(url, {"first_name": "Ana", "last_name": "Antigua", "email": "", "rol": "FUNCIONARIO",
+                               "sector": self.sector.pk})
+        self.antiguo.refresh_from_db()
+        self.assertTrue(self.antiguo.is_active)

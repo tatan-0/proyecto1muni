@@ -44,9 +44,22 @@
         {% for t in pendientes %}
             <div class="ls-fila ls-estado-{{ t.estado }}">
                 <a href="{% url 'gestion:detalle_tarea' t.pk %}">{{ t.titulo }}</a>
-                <span class="ls-meta"><span class="ls-badge">{{ t.get_estado_display }}</span> {{ t.profesional.get_full_name|default:t.profesional.username }} · límite {{ t.fecha_limite|date:"d/m/Y" }}</span>
+                <span class="ls-meta"><span class="ls-badge">{{ t.get_estado_display }}</span> {% if t.profesional %}{{ t.profesional.get_full_name|default:t.profesional.username }}{% else %}Disponible para asignación{% endif %} · límite {{ t.fecha_limite|date:"d/m/Y" }}</span>
             </div>
         {% empty %}<p class="ls-vacio">Sin pendientes.</p>{% endfor %}
     </section>
+
+    {% if derivadas %}
+    <section class="ls-panel ls-seccion" aria-labelledby="h-derivadas">
+        <h2 id="h-derivadas" class="ls-h2">Pasadas al tubo (largo plazo)</h2>
+        <p class="ls-meta">Se siguen en la agenda colectiva; no cuentan como pendientes ni en el porcentaje.</p>
+        {% for t in derivadas %}
+            <div class="ls-fila">
+                <a href="{% url 'gestion:detalle_tarea' t.pk %}">{{ t.titulo }}</a>
+                <span class="ls-meta">{% if t.compromiso_id %}<a class="link" href="{% url 'gestion:compromiso_detalle' t.compromiso_id %}">Compromiso N° {{ t.compromiso.numero }}</a>{% else %}Sin compromiso{% endif %}</span>
+            </div>
+        {% endfor %}
+    </section>
+    {% endif %}
 </section>
 {% endblock %}

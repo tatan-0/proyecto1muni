@@ -7,7 +7,8 @@ from django.test import TestCase
 
 from gestion.forms import GestionForm
 from gestion.models import Ausencia, Cargo, Delegacion, Funcionario, Gestion, Indicador
-from gestion.views.dashboard import _adjusted_target
+from gestion.models import PeriodoMedicion
+from gestion.services.calculos import dias_computables, meta_ajustada
 
 
 class GestionRulesTests(TestCase):
@@ -140,7 +141,7 @@ class GestionRulesTests(TestCase):
             form = GestionForm(self.payload(), funcionario=self.funcionario)
 
             self.assertFalse(form.is_valid())
-        self.assertIn("Ya se alcanzó el máximo de siete gestiones para este día.", form.errors["fecha"])
+        self.assertIn("Ya se alcanzó el máximo de 7 gestiones para este día.", form.errors["fecha"])
 
     def test_week_closes_after_monday_of_the_following_week(self):
         self.assertTrue(Gestion.periodo_semanal_abierto(date(2026, 11, 20), hoy=date(2026, 11, 23)))
@@ -158,4 +159,5 @@ class GestionRulesTests(TestCase):
             ingresado_por=self.user,
         )
 
-        self.assertEqual(_adjusted_target(12, self.funcionario, quarter_start, quarter_end), 11)
+        periodo = PeriodoMedicion(nombre="T4", fecha_inicio=quarter_start, fecha_termino=quarter_end)
+        self.assertEqual(meta_ajustada(12, *dias_computables(self.funcionario, periodo)), 11)

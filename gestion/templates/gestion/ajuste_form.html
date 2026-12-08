@@ -1,0 +1,29 @@
+{% extends "gestion/base.html" %}
+{% block title %}Felicitación o reclamo · SGR La Serena{% endblock %}
+{% block content %}
+<section aria-labelledby="page-title">
+    {% include "gestion/_banner.html" with titulo="Registrar felicitación o reclamo" subtitulo="Requiere respaldo formal: correo o WhatsApp al delegado, libro de observaciones o documento escrito. No se aceptan sobre uno mismo." %}
+    <form method="post" enctype="multipart/form-data" class="ls-panel ls-form">
+        {% csrf_token %}
+        {% if form.non_field_errors %}<div role="alert" class="alert alert-error mb-4">{% for error in form.non_field_errors %}<p>{{ error }}</p>{% endfor %}</div>{% endif %}
+        <div class="grid gap-4 sm:grid-cols-2">
+        {% for field in form.visible_fields %}
+            <div class="form-control gap-2 {% if field.name == 'descripcion' %}sm:col-span-2{% endif %}">
+                {% if field.name == 'por_mala_atencion' %}
+                    <label class="flex items-start gap-3" for="{{ field.id_for_label }}">{{ field }}<span><span class="font-semibold">{{ field.label|capfirst }}</span><span class="block text-xs text-base-content/65">{{ field.help_text }}</span></span></label>
+                {% else %}
+                    <label for="{{ field.id_for_label }}" class="text-sm font-semibold">{{ field.label|capfirst }}</label>
+                    {{ field }}
+                    {% if field.help_text %}<p class="text-xs text-base-content/65">{{ field.help_text }}</p>{% endif %}
+                {% endif %}
+                {% if field.errors %}<div class="space-y-1 text-sm text-error" role="alert">{% for error in field.errors %}<p>{{ error }}</p>{% endfor %}</div>{% endif %}
+            </div>
+        {% endfor %}
+        </div>
+        <div class="ls-form-pie">
+            <a class="btn btn-ghost" href="{% url 'gestion:semaforo' %}">Cancelar</a>
+            <button class="btn btn-primary" type="submit">Registrar</button>
+        </div>
+    </form>
+</section>
+{% endblock %}

@@ -1,0 +1,29 @@
+{% extends "gestion/base.html" %}
+{% block title %}Gestión del caso {{ caso.pk }} · SGR La Serena{% endblock %}
+{% block content %}
+<section aria-labelledby="page-title">
+    {% include "gestion/_banner.html" with titulo="Gestión del caso social" subtitulo="Máximo 3 gestiones por caso. La diferencia de días se calcula entre la visita programada y la fecha realizada." %}
+    <form method="post" class="ls-panel ls-form" novalidate>
+        {% csrf_token %}
+        {% if form.non_field_errors %}<div role="alert" class="alert alert-error mb-4">{% for error in form.non_field_errors %}<p>{{ error }}</p>{% endfor %}</div>{% endif %}
+        <div class="grid gap-4 sm:grid-cols-2">
+        {% for field in form.visible_fields %}
+            <div class="form-control gap-2 {% if field.name == 'resultado' or field.name == 'indicador' %}sm:col-span-2{% endif %}">
+                {% if field.field.widget.input_type == 'checkbox' %}
+                    <label class="flex items-start gap-3" for="{{ field.id_for_label }}">{{ field }}<span class="font-semibold">{{ field.label|capfirst }}</span></label>
+                {% else %}
+                    <label for="{{ field.id_for_label }}" class="text-sm font-semibold">{{ field.label|capfirst }}{% if field.field.required %} <span aria-hidden="true" class="text-error">*</span>{% endif %}</label>
+                    {{ field }}
+                {% endif %}
+                {% if field.help_text %}<p class="text-xs text-base-content/65">{{ field.help_text }}</p>{% endif %}
+                {% if field.errors %}<div class="space-y-1 text-sm text-error" role="alert">{% for error in field.errors %}<p>{{ error }}</p>{% endfor %}</div>{% endif %}
+            </div>
+        {% endfor %}
+        </div>
+        <div class="ls-form-pie">
+            <a class="btn btn-ghost" href="{% url 'gestion:caso_detalle' caso.pk %}">Cancelar</a>
+            <button class="btn btn-primary" type="submit">Guardar</button>
+        </div>
+    </form>
+</section>
+{% endblock %}

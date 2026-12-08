@@ -1,0 +1,9 @@
+{% comment %}Contador del máximo diario (regla 3). Parámetros: cupo (services.gestiones.cupo_diario), cupo_url, hoy.{% endcomment %}
+<div id="sgr-cupo" class="sgr-cupo sgr-cupo--{{ cupo.estado }}" role="status" aria-live="polite"
+     data-url="{{ cupo_url }}" data-hoy="{{ hoy|date:'Y-m-d' }}">
+    <span class="sgr-cupo-cifra"><span data-cupo="registradas">{{ cupo.registradas }}</span><small> de <span data-cupo="maximo">{{ cupo.maximo }}</span></small></span>
+    <span class="sgr-cupo-texto">
+        <strong data-cupo="titulo">{% if cupo.fecha == hoy %}Hoy llevas {{ cupo.registradas }} de {{ cupo.maximo }} gestiones{% else %}El {{ cupo.fecha|date:"d-m-Y" }} llevas {{ cupo.registradas }} de {{ cupo.maximo }} gestiones{% endif %}</strong>
+        <span data-cupo="detalle">{% if cupo.estado == "lleno" %}Llegaste al máximo diario: no puedes registrar más gestiones con esta fecha (regla 3).{% elif cupo.estado == "casi" %}Te queda 1 gestión para esta fecha: la siguiente será la última del día.{% else %}Puedes registrar {{ cupo.restantes }} más con esta fecha. El máximo se cuenta por fecha de realización.{% endif %}</span>
+    </span>
+</div>

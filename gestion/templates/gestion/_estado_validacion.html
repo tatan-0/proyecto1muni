@@ -1,0 +1,1 @@
+{% if g.estado_validacion == "APROBADA" %}<span class="badge badge-success">Aprobada</span>{% elif g.estado_validacion == "RECHAZADA" %}<span class="badge badge-error">Rechazada</span>{% elif g.estado_validacion == "CORRECCION" %}<span class="badge badge-warning">Requiere corrección</span>{% else %}<span class="badge badge-info badge-soft">Pendiente</span>{% endif %}

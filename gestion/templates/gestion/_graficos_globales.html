@@ -1,0 +1,10 @@
+{% comment %}Gráficos globales (coordinación y administración). Parámetros: g (services.graficos.graficos_globales).{% endcomment %}
+{% if g %}
+<section class="ls-panel mb-6" aria-labelledby="graf-global-heading">
+    <h2 id="graf-global-heading" class="ls-h2">Comparación entre delegaciones</h2>
+    <div class="sgr-graficos sgr-graficos--2">
+        {% include "gestion/_grafico.html" with gid="global-delegaciones" tipo="barras-meta" titulo="Delegaciones: cumplimiento y tubo" descripcion="Promedio de cumplimiento y % del tubo realizado, con el umbral colectivo." datos=g.delegaciones sufijo="%" alto=300 %}
+        {% include "gestion/_grafico.html" with gid="global-cargos" tipo="torta" titulo="Gestiones por cargo" descripcion="Gestiones del período de los funcionarios visibles." datos=g.por_cargo %}
+    </div>
+</section>
+{% endif %}

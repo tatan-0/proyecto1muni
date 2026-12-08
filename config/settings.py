@@ -1,7 +1,7 @@
 """Configuración de desarrollo y producción para el SGR municipal."""
 
-from datetime import timedelta
 import os
+import sys
 from pathlib import Path
 
 from django.core.exceptions import ImproperlyConfigured
@@ -34,12 +34,8 @@ INSTALLED_APPS = [
     "django.contrib.sessions",
     "django.contrib.messages",
     "django.contrib.staticfiles",
-    "rest_framework",
-    "rest_framework_simplejwt.token_blacklist",
-    "drf_spectacular",
     "gestion.apps.GestionConfig",
     "storages",
-    "api.apps.ApiConfig",
 ]
 
 LOGIN_URL = "gestion:login"
@@ -108,6 +104,10 @@ elif db_engine == "sqlite":
 else:
     raise ImproperlyConfigured("DB_ENGINE solo admite 'sqlite' o 'mysql'.")
 
+# Solo al ejecutar la suite de pruebas: hasher rápido para no gastar minutos en PBKDF2.
+if len(sys.argv) > 1 and sys.argv[1] == "test":
+    PASSWORD_HASHERS = ["django.contrib.auth.hashers.MD5PasswordHasher"]
+
 AUTH_PASSWORD_VALIDATORS = [
     {"NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator"},
     {"NAME": "django.contrib.auth.password_validation.MinimumLengthValidator"},
@@ -129,10 +129,6 @@ STORAGES = {
     },
 }
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
-
-LOGIN_URL = "gestion:login"
-LOGIN_REDIRECT_URL = "gestion:dashboard"
-LOGOUT_REDIRECT_URL = "gestion:login"
 
 # HTTPS is enabled only with DJANGO_HTTPS=True (the site currently works over HTTP).
 USE_HTTPS = env_bool("DJANGO_HTTPS", False)
@@ -185,61 +181,21 @@ if os.environ.get("AWS_STORAGE_BUCKET_NAME"):
         },
     }
 
-REST_FRAMEWORK = {
-    "DEFAULT_AUTHENTICATION_CLASSES": ("rest_framework_simplejwt.authentication.JWTAuthentication",),
-    "DEFAULT_PERMISSION_CLASSES": ("api.permissions.IsSGRUser",),
-    "DEFAULT_RENDERER_CLASSES": ("rest_framework.renderers.JSONRenderer",),
-    "DEFAULT_PARSER_CLASSES": ("rest_framework.parsers.JSONParser",),
-    "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
-    "EXCEPTION_HANDLER": "api.exceptions.custom_exception_handler",
-    "DEFAULT_PAGINATION_CLASS": "api.pagination.PaginacionEstandar",
-    "PAGE_SIZE": 20,
-    "DEFAULT_THROTTLE_CLASSES": (
-        "rest_framework.throttling.AnonRateThrottle",
-        "rest_framework.throttling.UserRateThrottle",
-    ),
-    "DEFAULT_THROTTLE_RATES": {
-        "anon": "60/min",
-        "user": "300/min",
-        "token": "10/min",
-    },
-    "NUM_PROXIES": int(os.environ["API_NUM_PROXIES"]) if os.environ.get("API_NUM_PROXIES", "").strip() else None,
-}
 
-SIMPLE_JWT = {
-    "ACCESS_TOKEN_LIFETIME": timedelta(minutes=int(os.environ.get("JWT_ACCESS_MINUTES", "15"))),
-    "REFRESH_TOKEN_LIFETIME": timedelta(days=int(os.environ.get("JWT_REFRESH_DAYS", "1"))),
-    "ROTATE_REFRESH_TOKENS": True,
-    "BLACKLIST_AFTER_ROTATION": True,
-    "UPDATE_LAST_LOGIN": True,
-    "ALGORITHM": "HS256",
-    "SIGNING_KEY": SECRET_KEY,
-    "AUTH_HEADER_TYPES": ("Bearer",),
-    "AUTH_TOKEN_CLASSES": ("rest_framework_simplejwt.tokens.AccessToken",),
-}
+# Durante `manage.py test` se usa el almacenamiento de estáticos sin manifiesto (D-066):
+# así las pruebas no dependen de haber ejecutado `collectstatic` antes.
+TESTING = len(sys.argv) > 1 and sys.argv[1] == "test"
+if TESTING:
+    STORAGES = {
+        **STORAGES,
+        "staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"},
+    }
+    import warnings
 
-SPECTACULAR_SETTINGS = {
-    "TITLE": "API RESTful del SGR - Municipalidad de La Serena",
-    "DESCRIPTION": (
-        "API del Sistema de Gestión de Resultados (SGR).\n\n"
-        "**Autenticación:** obtén un par de tokens en `POST /api/token/`, pulsa **Authorize** y pega "
-        "el *access token* (sin la palabra Bearer). Renueva con `POST /api/token/refresh/`.\n\n"
-        "**Roles:** ADMINISTRADOR ve y modifica todos los campos; DELEGADO y FUNCIONARIO ven solo campos "
-        "públicos/operacionales (sin teléfonos, correos, domicilios legales ni registros)."
-    ),
-    "VERSION": "1.0.0",
-    "SERVE_INCLUDE_SCHEMA": False,
-    "COMPONENT_SPLIT_REQUEST": True,
-    "SORT_OPERATIONS": False,
-    "SWAGGER_UI_SETTINGS": {
-        "deepLinking": True,
-        "persistAuthorization": True,
-        "displayOperationId": False,
-    },
-    "TAGS": [
-        {"name": "Autenticación JWT", "description": "Obtención, renovación y revocación de tokens."},
-        {"name": "Funcionarios (Mantenedor 1)", "description": "CRUD de funcionarios con datos sensibles por rol."},
-        {"name": "Organizaciones comunitarias (Mantenedor 2)", "description": "CRUD de organizaciones con campos sensibles por rol."},
-        {"name": "Gestiones (Transacción)", "description": "Transacción del negocio: registro de gestiones."},
-    ],
-}
+    warnings.filterwarnings("ignore", message="No directory at", category=UserWarning)
+
+# Limitación de intentos de inicio de sesión (por usuario + IP y por IP), en la caché de Django.
+# En producción con varios workers de Gunicorn conviene una caché compartida (ver README · Limitaciones).
+LOGIN_MAX_INTENTOS = int(os.environ.get("SGR_LOGIN_MAX_INTENTOS", "5"))
+LOGIN_MAX_INTENTOS_IP = int(os.environ.get("SGR_LOGIN_MAX_INTENTOS_IP", "20"))
+LOGIN_BLOQUEO_SEGUNDOS = int(os.environ.get("SGR_LOGIN_BLOQUEO_SEGUNDOS", "900"))

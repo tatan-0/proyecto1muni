@@ -2,7 +2,7 @@
 {% block title %}Metas individuales · SGR La Serena{% endblock %}
 {% block content %}
 <section aria-labelledby="page-title">
-    {% include "gestion/_banner.html" with titulo="Metas individuales" subtitulo="Define la meta trimestral de cada funcionario. Si no hay meta individual, se usa la del cargo." %}
+    {% include "gestion/_banner.html" with titulo="Metas individuales" subtitulo="Define la meta de cada funcionario por período de medición. Si no hay meta individual, se usa la del cargo." %}
     <div class="ls-acciones">
         <a class="btn btn-primary" href="{% url 'gestion:metas_crear' %}">+ Nueva meta</a>
     </div>
@@ -14,14 +14,15 @@
                 <tr>
                     <td><strong>{{ m.funcionario.nombre }}</strong></td>
                     <td>{{ m.indicador.nombre }}</td>
-                    <td>{{ m.anio }} · T{{ m.trimestre }}</td>
+                    <td>{{ m.periodo.nombre }}{% if m.periodo.cerrado %} <span class="badge badge-ghost">cerrado</span>{% endif %}</td>
                     <td>{{ m.meta }} {{ m.indicador.unidad_medida }}</td>
                     <td>
+                        {% if m.periodo.cerrado %}<span class="text-base-content/60">Solo lectura</span>{% else %}
                         <a href="{% url 'gestion:metas_editar' m.pk %}">Editar</a> ·
                         <form method="post" action="{% url 'gestion:metas_eliminar' m.pk %}" style="display:inline" onsubmit="return confirm('¿Eliminar esta meta?');">
                             {% csrf_token %}
                             <button type="submit" class="link">Eliminar</button>
-                        </form>
+                        </form>{% endif %}
                     </td>
                 </tr>
             {% empty %}

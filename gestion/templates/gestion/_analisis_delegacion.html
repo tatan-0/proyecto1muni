@@ -1,0 +1,23 @@
+{% comment %}Análisis de la delegación. Parámetros: a (services.analisis.datos_delegacion).{% endcomment %}
+{% if a %}
+<section class="ls-panel mb-6 sgr-analisis" aria-labelledby="analisis-deleg-heading">
+    <h2 id="analisis-deleg-heading" class="ls-h2">Análisis del equipo</h2>
+    <p class="sgr-analisis-conclusion">{{ a.conclusiones }}</p>
+    <div class="grid gap-4 lg:grid-cols-2">
+        <div>
+            <h3 class="sgr-analisis-h3">Funcionarios en riesgo</h3>
+            <ul class="text-sm space-y-1">{% for r in a.riesgo %}<li><a class="link" href="{% url 'gestion:ficha' %}?funcionario={{ r.fila.funcionario.pk }}">{{ r.fila.funcionario.nombre }}</a> · {{ r.fila.total|floatformat:1 }} % {% include "gestion/_semaforo.html" with r=r.fila %}{% if r.proyeccion is not None %} · proyección {{ r.proyeccion|floatformat:1 }} %{% endif %}</li>{% empty %}<li class="text-base-content/65">Nadie en riesgo.</li>{% endfor %}</ul>
+        </div>
+        <div>
+            <h3 class="sgr-analisis-h3">Ítems más débiles del equipo</h3>
+            <ul class="text-sm space-y-1">{% for nombre, prom, n in a.items_debiles %}<li>{{ nombre }} · promedio <strong>{{ prom|floatformat:1 }} %</strong> ({{ n }} funcionario{{ n|pluralize }})</li>{% empty %}<li class="text-base-content/65">Sin ítems.</li>{% endfor %}</ul>
+        </div>
+    </div>
+    <dl class="sgr-analisis-datos mt-4">
+        <div><dt>Puntaje del equipo</dt><dd><strong>{{ a.promedio|floatformat:1 }} %</strong> promedio · {{ a.verdes }} de {{ a.evaluados }} en verde</dd></div>
+        <div><dt>Tubo frente al {{ a.tubo.umbral|floatformat:0 }} %</dt><dd><strong>{{ a.tubo.pct|floatformat:1 }} %</strong> {% if a.tubo.cumple %}<span class="sgr-estado sgr-estado--CUMPLIDA">Cumple</span>{% else %}· faltan {{ a.tubo.brecha|floatformat:1 }} pts{% endif %}</dd></div>
+        <div><dt>Carga de validación</dt><dd><strong>{{ a.pendientes_validar }}</strong> pendiente{{ a.pendientes_validar|pluralize }}{% if a.dias_pendiente_mas_antigua %} · la más antigua hace {{ a.dias_pendiente_mas_antigua }} días{% endif %}</dd></div>
+        <div><dt>Sin registrar hace más de {{ a.dias_sin_ingreso }} días</dt><dd>{% for f in a.sin_ingreso %}{{ f.funcionario.nombre }}{% if not forloop.last %}, {% endif %}{% empty %}Nadie{% endfor %}</dd></div>
+    </dl>
+</section>
+{% endif %}

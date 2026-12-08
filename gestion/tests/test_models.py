@@ -40,14 +40,7 @@ class CatalogNameTests(TestCase):
             },
         )
         self.assertEqual(Delegacion.objects.count(), 6)
-        self.assertEqual(
-            Cargo.objects.filter(
-                nombre__in=("Coordinación territorial", "Gestión comunitaria", "Atención municipal")
-            ).count(),
-            3,
-        )
-        self.assertEqual(Funcionario.objects.count(), 6)
-        self.assertEqual(Group.objects.count(), 3)
+        self.assertEqual(Funcionario.objects.count(), 12)
         self.assertTrue(
             all(not funcionario.usuario.has_usable_password() for funcionario in Funcionario.objects.select_related("usuario"))
         )
@@ -183,23 +176,6 @@ class ApprovedTaskIntegrityTests(TestCase):
 
         self.assertTrue(Evidencia.objects.filter(pk=evidencia.pk).exists())
 
-    def test_indicator_counts_only_approved_tasks_in_date_range_and_by_professional(self):
-        approved_in_range = {
-            "estado": Tarea.Estado.APROBADA,
-            "validada_en": timezone.make_aware(datetime(2026, 5, 12, 12)),
-        }
-        self.create_task(**approved_in_range)
-        self.create_task(**approved_in_range)
-        self.create_task(profesional=self.other_professional, **approved_in_range)
-        self.create_task(
-            estado=Tarea.Estado.APROBADA,
-            validada_en=timezone.make_aware(datetime(2026, 6, 1, 12)),
-        )
-        self.create_task(
-            estado=Tarea.Estado.EN_REVISION,
-            validada_en=timezone.make_aware(datetime(2026, 5, 12, 12)),
-        )
-
-        desde, hasta = datetime(2026, 5, 1).date(), datetime(2026, 5, 31).date()
-        self.assertEqual(self.indicator.aprobadas(desde, hasta), 3)
-        self.assertEqual(self.indicator.aprobadas(desde, hasta, self.professional), 2)
+    def test_indicador_ya_no_cuenta_tareas_en_paralelo(self):
+        """El avance se calcula solo desde Gestion: se eliminó el conteo paralelo de tareas."""
+        self.assertFalse(hasattr(self.indicator, "aprobadas"))

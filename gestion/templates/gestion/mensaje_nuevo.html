@@ -1,0 +1,40 @@
+{% extends "gestion/base.html" %}
+{% block title %}Nuevo mensaje · SGR La Serena{% endblock %}
+{% block content %}
+<section class="mx-auto max-w-3xl" aria-labelledby="page-title">
+    {% include "gestion/_banner.html" with titulo="Nuevo mensaje" subtitulo="Escribe a un funcionario o a toda la delegación. Verás quién lo leyó." %}
+    <form method="post" class="ls-panel sgr-form-mensaje" novalidate>
+        {% csrf_token %}
+        {% for field in form %}
+        <div class="form-control gap-1">
+            <label for="{{ field.id_for_label }}" class="text-sm font-semibold">{{ field.label }}</label>
+            {{ field }}
+            {% if field.help_text %}<p class="text-xs text-base-content/60">{{ field.help_text }}</p>{% endif %}
+            {% if field.errors %}<div class="text-sm text-error" role="alert">{% for e in field.errors %}<p>{{ e }}</p>{% endfor %}</div>{% endif %}
+        </div>
+        {% endfor %}
+        <div class="flex justify-end gap-2">
+            <a class="btn btn-ghost" href="{% url 'gestion:mensajes' %}">Cancelar</a>
+            <button class="btn btn-primary" type="submit">Enviar mensaje</button>
+        </div>
+    </form>
+    {{ plantillas|json_script:"sgr-plantillas" }}
+</section>
+{% endblock %}
+{% block scripts %}<script>
+(function () {
+  const plantillas = JSON.parse(document.getElementById("sgr-plantillas").textContent);
+  const sel = document.getElementById("id_plantilla");
+  const asunto = document.getElementById("id_asunto");
+  const cuerpo = document.getElementById("id_cuerpo");
+  if (!sel) return;
+  sel.addEventListener("change", function () {
+    const p = plantillas[sel.value];
+    if (!p) return;
+    if (!asunto.value || confirm("¿Reemplazar el asunto y el mensaje por la plantilla?")) {
+      asunto.value = p.asunto;
+      cuerpo.value = p.cuerpo;
+    }
+  });
+})();
+</script>{% endblock %}

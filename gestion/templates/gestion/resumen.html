@@ -2,24 +2,68 @@
 {% block title %}Resumen territorial · SGR La Serena{% endblock %}
 {% block content %}
 <section aria-labelledby="page-title">
-    <div class="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-        <div><h1 id="page-title" class="text-3xl font-bold tracking-tight sm:text-4xl">Resumen territorial</h1><p class="mt-3 text-base-content/70">Personal e indicadores activos asociados a cada delegación.</p></div>
-    </div>
-    <dl class="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <div class="rounded-box bg-primary p-4 text-primary-content"><dt class="text-sm font-semibold text-primary-content/80">Delegaciones</dt><dd class="mt-2 text-2xl font-bold tabular-nums">{{ cantidad_delegaciones }}</dd></div>
-        <div class="rounded-box bg-secondary p-4 text-secondary-content"><dt class="text-sm font-semibold text-secondary-content/80">Funcionarios</dt><dd class="mt-2 text-2xl font-bold tabular-nums">{{ cantidad_funcionarios }}</dd></div>
-        <div class="rounded-box bg-success p-4 text-success-content"><dt class="text-sm font-semibold text-success-content/80">Indicadores</dt><dd class="mt-2 text-2xl font-bold tabular-nums">{{ cantidad_indicadores }}</dd></div>
-        <div class="rounded-box bg-warning p-4 text-warning-content"><dt class="text-sm font-semibold text-warning-content/80">Servicios</dt><dd class="mt-2 text-2xl font-bold tabular-nums">{{ cantidad_servicios }}</dd></div>
-    </dl>
-    <div class="municipal-panel mt-6 overflow-x-auto rounded-box">
-        <table class="municipal-table table table-zebra">
-            <caption class="sr-only">Funcionarios e indicadores activos por delegación</caption>
-            <thead><tr><th scope="col">Delegación</th><th scope="col">Funcionarios activos</th><th scope="col">Indicadores vinculados</th></tr></thead>
-            <tbody>
-                {% for fila in filas %}<tr><th scope="row">{{ fila.delegacion.nombre }}</th><td class="tabular-nums">{{ fila.cantidad_funcionarios }}</td><td class="tabular-nums">{{ fila.cantidad_indicadores }}</td></tr>
-                {% empty %}<tr><td colspan="3" class="py-8 text-center text-base-content/70">No hay delegaciones activas asociadas a este perfil.</td></tr>{% endfor %}
-            </tbody>
-        </table>
-    </div>
+    {% include "gestion/_banner.html" with titulo="Resumen territorial" subtitulo="Resultado de la delegación: avance individual, ingresos y resultado colectivo del equipo." %}
+    <div class="mb-4">{% include "gestion/_exportar.html" with que="resumen" filtros=request.GET.urlencode %}</div>
+    <form method="get" class="ls-panel mb-6 flex flex-wrap items-end gap-3">
+        {% if delegaciones|length > 1 %}
+        <div class="form-control gap-1"><label for="delegacion" class="text-sm font-semibold">Delegación</label>
+            <select id="delegacion" name="delegacion" class="select"><option value="">Todas</option>{% for d in delegaciones %}<option value="{{ d.pk }}" {% if delegacion and d.pk == delegacion.pk %}selected{% endif %}>{{ d.nombre }}</option>{% endfor %}</select></div>
+        {% endif %}
+        <div class="form-control gap-1"><label for="periodo" class="text-sm font-semibold">Período</label>
+            <select id="periodo" name="periodo" class="select">{% for p in periodos %}<option value="{{ p.pk }}" {% if periodo and p.pk == periodo.pk %}selected{% endif %}>{{ p.nombre }}{% if p.cerrado %} (cerrado){% endif %}</option>{% endfor %}</select></div>
+        <button class="btn btn-neutral" type="submit">Ver</button>
+        {% if 'admin' in sgr_roles or 'coordinador' in sgr_roles %}<a class="btn btn-ghost" href="{% url 'gestion:resumen_cargos' %}{% if periodo %}?periodo={{ periodo.pk }}{% endif %}">Vista global por cargos</a>{% endif %}
+    </form>
+
+    {% if not periodo %}
+        <div role="status" class="alert alert-warning"><span>No hay período de medición para calcular el resumen.</span></div>
+    {% elif resumen %}
+        <dl class="ls-stats">
+            <div class="ls-stat"><dt>Promedio de la delegación</dt><dd>{{ resumen.promedio|floatformat:1 }} %</dd></div>
+            <div class="ls-stat ls-stat--rev"><dt>% del tubo realizado</dt><dd>{{ resumen.pct_tubo|floatformat:1 }} %</dd></div>
+            <div class="ls-stat {% if resumen.cumple_colectivo %}ls-stat--verde{% else %}ls-stat--rojo{% endif %}"><dt>Resultado colectivo frente al {{ resumen.umbral_colectivo|floatformat:0 }} %</dt><dd style="font-size:1.2rem">{% if resumen.cumple_colectivo %}<span class="ls-semaforo ls-semaforo--VERDE">Cumple</span>{% else %}<span class="ls-semaforo ls-semaforo--ROJO">No cumple</span>{% endif %}</dd></div>
+            <div class="ls-stat ls-stat--pend"><dt>Ingresos del período</dt><dd>{{ resumen.total_ingresos }}</dd></div>
+        </dl>
+        <aside class="mb-6 rounded-box border border-info/25 bg-info/5 p-4 text-sm"><strong>Puntaje de equipo (regla 10):</strong> el tubo de {{ delegacion.nombre }} lleva {{ resumen.tubo.realizados }} de {{ resumen.tubo.total }} compromisos realizados ({{ resumen.pct_tubo|floatformat:1 }} %). Cumplimiento colectivo: {{ resumen.cumplimiento_colectivo|floatformat:1 }} % de la meta.</aside>
+        {% include "gestion/_mensaje.html" with m=mensaje_tubo %}
+        {% include "gestion/_analisis_delegacion.html" with a=analisis_delegacion %}
+        {% include "gestion/_graficos_delegacion.html" with g=graficos_delegacion nombre=delegacion.nombre %}
+        <section class="ls-panel" style="overflow-x:auto" aria-labelledby="equipo-heading">
+            <h2 id="equipo-heading" class="ls-h2">{{ delegacion.nombre }}</h2>
+            <table class="table table-zebra w-full">
+                <caption class="sr-only">Resumen por funcionario de {{ delegacion.nombre }}</caption>
+                <thead><tr><th scope="col">Funcionario</th><th scope="col">Cargo</th><th scope="col">Objetivo al día</th><th scope="col">Avance</th><th scope="col">Semáforo</th><th scope="col">Último ingreso</th><th scope="col">Días desde el último</th><th scope="col">N° ingresos</th><th scope="col">Promedio diario</th></tr></thead>
+                <tbody>
+                {% for r in resumen.filas %}
+                    <tr>
+                        <th scope="row"><a class="link" href="{% url 'gestion:ficha' %}?funcionario={{ r.funcionario.pk }}&periodo={{ periodo.pk }}">{{ r.funcionario.nombre }}</a>{% if r.alerta_rrhh %} <span class="badge badge-error">Informar a RRHH</span>{% endif %}</th>
+                        <td>{{ r.funcionario.cargo.nombre }}</td>
+                        <td class="tabular-nums">{{ r.esperado|floatformat:1 }} %</td>
+                        <td class="tabular-nums font-semibold">{{ r.total|floatformat:1 }} %</td>
+                        <td>{% include "gestion/_semaforo.html" %}</td>
+                        <td>{{ r.ultimo_ingreso|date:"d-m-Y"|default:"—" }}</td>
+                        <td class="tabular-nums">{{ r.dias_desde_ultimo|default_if_none:"—" }}</td>
+                        <td class="tabular-nums">{{ r.ingresos }}</td>
+                        <td class="tabular-nums">{{ r.promedio_diario|floatformat:2 }}</td>
+                    </tr>
+                {% empty %}<tr><td colspan="9" class="py-6 text-center text-base-content/70">Sin funcionarios.</td></tr>{% endfor %}
+                </tbody>
+                <tfoot><tr class="font-bold"><th scope="row" colspan="3">Promedio de la delegación</th><td class="tabular-nums">{{ resumen.promedio|floatformat:1 }} %</td><td colspan="3"></td><td class="tabular-nums">{{ resumen.total_ingresos }}</td><td></td></tr></tfoot>
+            </table>
+        </section>
+    {% elif por_delegacion %}
+        {% include "gestion/_graficos_globales.html" with g=graficos_globales %}
+        <section class="ls-panel" style="overflow-x:auto">
+            <h2 class="ls-h2">Delegaciones</h2>
+            <table class="table table-zebra w-full">
+                <caption class="sr-only">Resumen por delegación</caption>
+                <thead><tr><th scope="col">Delegación</th><th scope="col">Funcionarios</th><th scope="col">Promedio de avance</th><th scope="col">% tubo realizado</th><th scope="col">Colectivo</th><th scope="col">Ingresos</th></tr></thead>
+                <tbody>{% for f in por_delegacion %}<tr><th scope="row"><a class="link" href="?delegacion={{ f.delegacion.pk }}&periodo={{ periodo.pk }}">{{ f.delegacion.nombre }}</a></th><td class="tabular-nums">{{ f.filas|length }}</td><td class="tabular-nums">{{ f.promedio|floatformat:1 }} %</td><td class="tabular-nums">{{ f.pct_tubo|floatformat:1 }} %</td><td>{% if f.cumple_colectivo %}<span class="ls-semaforo ls-semaforo--VERDE">Cumple</span>{% else %}<span class="ls-semaforo ls-semaforo--ROJO">No cumple</span>{% endif %}</td><td class="tabular-nums">{{ f.total_ingresos }}</td></tr>{% endfor %}</tbody>
+            </table>
+        </section>
+    {% else %}
+        <p class="ls-vacio">No hay delegaciones visibles.</p>
+    {% endif %}
 </section>
 {% endblock %}
+{% block scripts %}{% include "gestion/_graficos_js.html" %}{% endblock %}

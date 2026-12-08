@@ -1,0 +1,12 @@
+{% comment %}Gráficos de una delegación. Parámetros: g (services.graficos.graficos_delegacion), nombre.{% endcomment %}
+{% if g %}
+<section class="ls-panel mb-6" aria-labelledby="graf-deleg-heading">
+    <h2 id="graf-deleg-heading" class="ls-h2">Panorama de {{ nombre }}</h2>
+    <div class="sgr-graficos sgr-graficos--2">
+        {% include "gestion/_grafico.html" with gid="deleg-semaforos" tipo="torta" titulo="Funcionarios por semáforo" descripcion="Solo funcionarios con matriz SGR." datos=g.semaforos %}
+        {% include "gestion/_grafico.html" with gid="deleg-tubo" tipo="torta" titulo="Estado del tubo" descripcion="Compromisos del período según su estado." datos=g.tubo %}
+        {% include "gestion/_grafico.html" with gid="deleg-equipo" tipo="barras-meta" titulo="Cumplimiento por funcionario" descripcion="Ordenado de mayor a menor, con la línea del umbral colectivo." datos=g.equipo sufijo="%" %}
+        {% if g.linea %}{% include "gestion/_grafico.html" with gid="deleg-linea" tipo="linea" titulo="Promedio del equipo en el tiempo" descripcion="Cumplimiento promedio acumulado frente al esperado." datos=g.linea sufijo="%" %}{% endif %}
+    </div>
+</section>
+{% endif %}

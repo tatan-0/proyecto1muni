@@ -1,12 +1,12 @@
 {% extends "gestion/base.html" %}
-{% block title %}Registrar gestión · SGR La Serena{% endblock %}
+{% block title %}{% if gestion %}Corregir gestión {{ gestion.codigo_evidencia }}{% else %}Registrar gestión{% endif %} · SGR La Serena{% endblock %}
 {% block content %}
 <section class="mx-auto max-w-4xl space-y-6" aria-labelledby="page-title">
     <header class="flex flex-col gap-4 border-b border-base-300 pb-6 sm:flex-row sm:items-end sm:justify-between">
         <div>
             <p class="text-xs font-bold uppercase tracking-[0.16em] text-secondary">Registro diario</p>
-            <h1 id="page-title" class="mt-2 text-3xl font-bold tracking-tight sm:text-4xl">Registrar gestión</h1>
-            <p class="mt-2 text-base-content/70">Documenta la acción realizada y sus datos de respaldo.</p>
+            <h1 id="page-title" class="mt-2 text-3xl font-bold tracking-tight sm:text-4xl">{% if gestion %}Corregir gestión {{ gestion.codigo_evidencia }}{% else %}Registrar gestión{% endif %}</h1>
+            <p class="mt-2 text-base-content/70">{% if gestion %}Al guardar, la gestión vuelve a quedar pendiente de validación.{% else %}Documenta la acción realizada y sus datos de respaldo. Recibirás un código de evidencia.{% endif %}</p>
         </div>
         <div class="flex items-center gap-3 rounded-box border border-base-300 bg-base-100 px-4 py-3 shadow-sm">
             <span class="grid size-10 place-items-center rounded-full bg-primary/10 text-primary">
@@ -16,8 +16,12 @@
         </div>
     </header>
 
-    <form method="post" class="overflow-hidden rounded-box border border-base-300 bg-base-100 shadow-sm">
+    {% if gestion and gestion.observacion_validacion %}
+        <div role="status" class="alert alert-warning"><span><strong>Observación de validación:</strong> {{ gestion.observacion_validacion }}</span></div>
+    {% endif %}
+    <form method="post" enctype="multipart/form-data" class="overflow-hidden rounded-box border border-base-300 bg-base-100 shadow-sm">
         {% csrf_token %}
+        {% if form.version %}{{ form.version }}{% endif %}
         {% if form.non_field_errors %}
             <div class="p-5 pb-0 sm:px-7" role="alert">
                 <div class="alert alert-error">
@@ -29,6 +33,7 @@
         <div class="border-b border-base-300 px-5 py-5 sm:px-7">
             <h2 class="text-lg font-bold">Detalles de la gestión</h2>
             <p class="mt-1 text-sm text-base-content/65">Clasifica el registro y selecciona su indicador.</p>
+            {% if cupo %}{% include "gestion/_cupo_diario.html" %}{% endif %}
             <div class="mt-5 grid gap-4 sm:grid-cols-2">
                 {% for field in form %}
                     {% if field.name == "tipo" or field.name == "accion" or field.name == "fecha" or field.name == "indicador" or field.name == "organizacion" or field.name == "titulo" or field.name == "descripcion" %}
@@ -67,13 +72,30 @@
             {% if form.usuario_es_delegado.errors %}<div class="mt-2 text-sm text-error" role="alert">{% for error in form.usuario_es_delegado.errors %}<p>{{ error }}</p>{% endfor %}</div>{% endif %}
         </div>
 
+        <div class="border-t border-base-300 px-5 py-5 sm:px-7">
+            <h2 class="text-lg font-bold">Respaldo y seguimiento</h2>
+            <div class="mt-4 grid gap-4 sm:grid-cols-2">
+                <div class="form-control gap-2">
+                    <label for="{{ form.foto_evidencia.id_for_label }}" class="text-sm font-semibold text-base-content/80">{{ form.foto_evidencia.label }}</label>
+                    {{ form.foto_evidencia }}
+                    <p class="text-xs leading-relaxed text-base-content/60">JPG, PNG o WebP de hasta 5 MB. El archivo se guarda con el código de evidencia.</p>
+                    {% if form.foto_evidencia.errors %}<div class="space-y-1 text-sm text-error" role="alert">{% for error in form.foto_evidencia.errors %}<p>{{ error }}</p>{% endfor %}</div>{% endif %}
+                </div>
+                <label class="flex cursor-pointer items-start gap-3 rounded-box border border-info/25 bg-info/5 p-4" for="{{ form.ingreso_a_tubo.id_for_label }}">
+                    {{ form.ingreso_a_tubo }}
+                    <span><span class="block font-semibold">{{ form.ingreso_a_tubo.label }}</span><span class="mt-1 block text-sm leading-relaxed text-base-content/65">Marca esta opción si la solicitud queda como compromiso en la agenda colectiva.</span></span>
+                </label>
+            </div>
+        </div>
+
         <footer class="flex flex-col-reverse gap-3 border-t border-base-300 bg-base-200/50 px-5 py-4 sm:flex-row sm:justify-end sm:px-7">
-            <a class="btn btn-ghost" href="{% url 'gestion:ficha' %}">Cancelar</a>
-            <button class="btn btn-primary" type="submit">
+            <a class="btn btn-ghost" href="{% if gestion %}{% url 'gestion:gestion_detalle' gestion.pk %}{% else %}{% url 'gestion:ficha' %}{% endif %}">Cancelar</a>
+            <button class="btn btn-primary" type="submit" id="sgr-guardar-gestion"{% if cupo.estado == "lleno" %} disabled aria-describedby="sgr-cupo"{% endif %}>
                 <svg class="size-4" aria-hidden="true"><use href="#icon-calendar"/></svg>
-                Guardar gestión
+                {% if gestion %}Guardar corrección{% else %}Guardar gestión{% endif %}
             </button>
         </footer>
     </form>
 </section>
 {% endblock %}
+{% block scripts %}{% load static %}{% if cupo %}<script src="{% static 'gestion/js/cupo_diario.js' %}" defer></script>{% endif %}{% endblock %}

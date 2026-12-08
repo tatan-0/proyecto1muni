@@ -7,7 +7,6 @@ from django.core.exceptions import ValidationError
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase, override_settings
 from django.urls import reverse
-from django.utils import timezone
 from PIL import Image
 
 from gestion.models import Cargo, Evidencia, Indicador, Tarea
@@ -72,6 +71,8 @@ class AprobacionTests(TestCase):
         self.assertIn(otra, visibles)
 
     def test_funcionario_puede_abrir_el_formulario_de_creacion(self):
+        from gestion.models import Delegacion, PerfilUsuario
+        PerfilUsuario.objects.create(usuario=self.prof, sector=Delegacion.objects.create(nombre="Sector prueba"))
         self.client.login(username="prof", password=CLAVE)
 
         response = self.client.get(reverse("gestion:crear_tarea"))
@@ -85,12 +86,12 @@ class AprobacionTests(TestCase):
 
         self.assertEqual(response.status_code, 403)
 
-    def test_funcionario_ve_boton_nueva_tarea_sin_panel_cumplimiento(self):
+    def test_funcionario_ve_boton_nueva_actividad_sin_panel_cumplimiento(self):
         self.client.login(username="prof", password=CLAVE)
 
         response = self.client.get(reverse("gestion:mis_tareas"))
 
-        self.assertContains(response, "+ Nueva tarea")
+        self.assertContains(response, "+ Nueva actividad")  # punto de entrada único (D-071)
         self.assertNotContains(response, "Panel de cumplimiento")
 
     def test_administrador_no_puede_abrir_el_formulario_de_creacion(self):
@@ -155,18 +156,32 @@ class AprobacionTests(TestCase):
         with self.assertRaises(ValidationError):
             Evidencia.objects.create(tarea=self.tarea, imagen=foto(), subida_por=self.prof)
 
-    def test_puntaje_solo_cuenta_aprobadas(self):
+    def test_tarea_aprobada_genera_una_sola_gestion_aprobada(self):
+        from gestion.models import Delegacion, Funcionario, Gestion
+
         cargo = Cargo.objects.create(nombre="Cargo de prueba")
+        Funcionario.objects.create(
+            usuario=self.prof, nombre="Prof", cargo=cargo, delegacion=Delegacion.objects.create(nombre="D ap"),
+        )
         ind = Indicador.objects.create(
             nombre="Ind", cargo=cargo, ponderador=100, meta_trimestral=12, unidad_medida="acciones",
         )
-        for estado in ("aprobada", "en_revision", "rechazada", "mas_antecedentes"):
-            Tarea.objects.create(
+        tareas = {}
+        for estado in ("en_revision", "rechazada", "mas_antecedentes"):
+            tareas[estado] = Tarea.objects.create(
                 titulo=estado, descripcion="d", fecha_limite="2026-12-31",
                 creada_por=self.coord, profesional=self.prof, delegado=self.deleg,
                 estado=estado, indicador=ind,
-                cumplida=(estado == "aprobada"),
-                validada_en=timezone.now() if estado == "aprobada" else None,
             )
-        desde, hasta = rango_trimestre(timezone.localdate())
-        self.assertEqual(ind.aprobadas(desde, hasta), 1)
+        self.client.login(username="deleg", password=CLAVE)
+        self.client.post(reverse("gestion:revisar_tarea", args=[tareas["en_revision"].pk]), {"accion": "aprobar"})
+        self.assertEqual(Gestion.objects.count(), 1)
+        gestion = Gestion.objects.get()
+        self.assertEqual(gestion.tarea, tareas["en_revision"])
+        self.assertEqual(gestion.estado_validacion, Gestion.EstadoValidacion.APROBADA)
+        self.assertTrue(gestion.suma_avance)
+        self.assertEqual(Gestion.objects.que_suman().filter(indicador=ind).count(), 1)
+        # Repetir la aprobación no duplica: la tarea ya no está en revisión.
+        resp = self.client.post(reverse("gestion:revisar_tarea", args=[tareas["en_revision"].pk]), {"accion": "aprobar"})
+        self.assertEqual(resp.status_code, 404)
+        self.assertEqual(Gestion.objects.count(), 1)

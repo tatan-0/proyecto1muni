@@ -2,88 +2,115 @@
 {% block title %}Ficha del funcionario · SGR La Serena{% endblock %}
 {% block content %}
 <section aria-labelledby="page-title">
-    <div class="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-        <div>
-            <h1 id="page-title" class="text-3xl font-bold tracking-tight sm:text-4xl">Ficha del funcionario</h1>
-            <p class="mt-3 text-base-content/70">Cargo, delegación e indicadores asociados al perfil.</p>
-        </div>
-    </div>
+    {% include "gestion/_banner.html" with titulo="Ficha del funcionario" subtitulo="Ítems, metas, avance, felicitaciones, reclamos y semáforo del período." %}
+    {% if funcionario and periodo %}<div class="mb-4 flex flex-wrap items-center gap-2" role="group" aria-label="Exportar ficha"><span class="text-sm font-semibold">Exportar:</span><a class="btn btn-outline btn-sm" href="{% url 'gestion:exportar' 'ficha' %}?funcionario={{ funcionario.pk }}&periodo={{ periodo.pk }}&formato=xlsx">Excel (XLSX)</a><a class="btn btn-outline btn-sm" href="{% url 'gestion:exportar' 'ficha' %}?funcionario={{ funcionario.pk }}&periodo={{ periodo.pk }}&formato=csv">CSV</a></div>{% endif %}
 
     {% if funcionario %}
-        {% if funcionarios|length > 1 %}
-            <form method="get" class="mt-6 flex max-w-xl flex-col gap-2 sm:flex-row sm:items-end">
-                <div class="form-control flex-1 gap-2">
-                    <label for="funcionario" class="text-sm font-semibold">Funcionario/a visible</label>
-                    <select id="funcionario" name="funcionario" class="select w-full">
-                        {% for item in funcionarios %}<option value="{{ item.pk }}" {% if item.pk == funcionario.pk %}selected{% endif %}>{{ item.nombre }}</option>{% endfor %}
-                    </select>
-                </div>
-                <button class="btn btn-neutral" type="submit">Ver ficha</button>
-            </form>
+        <form method="get" class="ls-panel mb-6 flex flex-wrap items-end gap-3">
+            {% if funcionarios|length > 1 %}
+            <div class="form-control gap-1"><label for="funcionario" class="text-sm font-semibold">Funcionario/a visible</label>
+                <select id="funcionario" name="funcionario" class="select">{% for item in funcionarios %}<option value="{{ item.pk }}" {% if item.pk == funcionario.pk %}selected{% endif %}>{{ item.nombre }}</option>{% endfor %}</select></div>
+            {% else %}<input type="hidden" name="funcionario" value="{{ funcionario.pk }}">{% endif %}
+            <div class="form-control gap-1"><label for="periodo" class="text-sm font-semibold">Período</label>
+                <select id="periodo" name="periodo" class="select">{% for p in periodos %}<option value="{{ p.pk }}" {% if periodo and p.pk == periodo.pk %}selected{% endif %}>{{ p.nombre }}{% if p.cerrado %} (cerrado){% endif %}</option>{% endfor %}</select></div>
+            <button class="btn btn-neutral" type="submit">Ver ficha</button>
+        </form>
+
+        <dl class="ls-stats">
+            <div class="ls-stat"><dt>Funcionario/a</dt><dd style="font-size:1.1rem">{{ funcionario.nombre }}</dd></div>
+            <div class="ls-stat ls-stat--rev"><dt>Cargo</dt><dd style="font-size:1.1rem">{{ funcionario.cargo.nombre }}</dd></div>
+            <div class="ls-stat ls-stat--ok"><dt>Delegación</dt><dd style="font-size:1.1rem">{{ funcionario.delegacion.nombre }}</dd></div>
+            <div class="ls-stat ls-stat--pend"><dt>Período</dt><dd style="font-size:1.1rem">{{ periodo.nombre|default:"Sin período" }}</dd></div>
+        </dl>
+        {% if alerta_rrhh %}<div role="alert" class="alert alert-error mb-6"><span><strong>Informar a RRHH:</strong> registra reclamos en dos períodos seguidos.</span></div>{% endif %}
+
+        {% include "gestion/_mis_metas.html" with panel=panel periodo=periodo propio=es_propia cargo=funcionario.cargo %}
+        {% include "gestion/_graficos_funcionario.html" with g=graficos propio=es_propia %}
+        {% include "gestion/_analisis_funcionario.html" with a=analisis propio=es_propia %}
+
+        {% if resultado %}
+        <section class="ls-panel mb-6" style="overflow-x:auto" aria-labelledby="items-heading">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+                <h2 id="items-heading" class="ls-h2">Cumplimiento del período</h2>
+                <div class="flex items-center gap-3">{% include "gestion/_semaforo.html" with r=resultado %}<span class="text-sm text-base-content/70">Objetivo al día {{ resultado.esperado|floatformat:1 }} %</span></div>
+            </div>
+            <table class="table table-zebra w-full">
+                <caption class="sr-only">Ítems de {{ funcionario.nombre }} en el período</caption>
+                <thead><tr><th scope="col">Ítem</th><th scope="col">Ponderador</th><th scope="col">Meta</th><th scope="col">Avance</th><th scope="col">% cumplimiento</th><th scope="col">Cumplimiento ponderado</th></tr></thead>
+                <tbody>
+                {% for f in resultado.filas %}
+                    <tr>
+                        <th scope="row"><a class="link" href="{% url 'gestion:gestiones_lista' %}?funcionario={{ funcionario.pk }}&indicador={{ f.indicador_periodo.indicador_id }}&periodo={{ periodo.pk }}">{{ f.indicador_periodo.nombre }}</a>{% if f.meta_propia %} <span class="badge badge-outline">meta individual</span>{% endif %}</th>
+                        <td class="tabular-nums">{{ f.indicador_periodo.ponderador|floatformat:0 }} %</td>
+                        <td class="tabular-nums">{{ f.meta_ajustada }}{% if f.indicador_periodo.tipo_calculo == "PORCENTAJE_TUBO" %} %{% endif %}</td>
+                        <td class="tabular-nums">{{ f.avance }}{% if f.indicador_periodo.tipo_calculo == "PORCENTAJE_TUBO" %} %{% endif %}</td>
+                        <td class="tabular-nums">{{ f.cumplimiento_pct|floatformat:1 }} %</td>
+                        <td class="tabular-nums font-semibold">{{ f.ponderado|floatformat:2 }}</td>
+                    </tr>
+                {% empty %}<tr><td colspan="6" class="py-6 text-center text-base-content/70">El cargo no tiene ítems en este período.</td></tr>{% endfor %}
+                </tbody>
+                <tfoot>
+                    <tr><th scope="row" colspan="5">Cumplimiento de gestión</th><td class="tabular-nums font-semibold">{{ resultado.cumplimiento_gestion|floatformat:2 }}</td></tr>
+                    <tr><th scope="row" colspan="5">Felicitaciones ({{ resultado.felicitaciones|length }} de máx. {{ periodo.max_felicitaciones }})</th><td class="tabular-nums">+{{ resultado.felicitaciones_pct|floatformat:2 }}</td></tr>
+                    <tr><th scope="row" colspan="5">Reclamos ({{ resultado.reclamos|length }})</th><td class="tabular-nums">−{{ resultado.reclamos_pct|floatformat:2 }}</td></tr>
+                    <tr class="text-lg font-bold"><th scope="row" colspan="5">Cumplimiento total ponderado{% if resultado.total != resultado.total_real %} <span class="text-sm font-normal">(valor real {{ resultado.total_real|floatformat:2 }}; se muestra con tope {{ periodo.tope_total_pct }} y piso 0)</span>{% endif %}</th><td class="tabular-nums">{{ resultado.total|floatformat:2 }} %</td></tr>
+                </tfoot>
+            </table>
+            <p class="mt-2 text-sm text-base-content/70">Días del período: {{ resultado.dias_totales }} · ausencias: {{ resultado.dias_ausencia }} · disponibles: {{ resultado.dias_disponibles }}.</p>
+            {% if puede_ingresar_ajustes and not periodo.cerrado %}<p class="mt-2"><a class="btn btn-outline btn-sm" href="{% url 'gestion:ajuste_crear' %}?funcionario={{ funcionario.pk }}">Registrar felicitación o reclamo</a></p>{% endif %}
+            {% if resultado.felicitaciones or resultado.reclamos %}
+            <ul class="mt-3 space-y-1 text-sm">{% for a in resultado.felicitaciones %}<li>Felicitación · {{ a.fecha|date:"d-m-Y" }} · {{ a.get_medio_display }} · {{ a.descripcion|truncatechars:80 }}</li>{% endfor %}{% for a in resultado.reclamos %}<li>Reclamo (−{{ a.valor_pct|floatformat:0 }}) · {{ a.fecha|date:"d-m-Y" }} · {{ a.get_medio_display }} · {{ a.descripcion|truncatechars:80 }}</li>{% endfor %}</ul>
+            {% endif %}
+        </section>
+        {% elif not periodo %}
+            <div role="status" class="alert alert-warning mb-6"><span>No hay período de medición para calcular el cumplimiento.</span></div>
         {% endif %}
 
-        <div class="mt-6 grid gap-6 border-y border-base-300 bg-base-100 p-5 sm:grid-cols-3 sm:p-6">
-            <div><p class="text-sm text-base-content/65">Funcionario/a</p><p class="mt-1 font-semibold">{{ funcionario.nombre }}</p></div>
-            <div><p class="text-sm text-base-content/65">Cargo</p><p class="mt-1 font-semibold">{{ funcionario.cargo.nombre }}</p></div>
-            <div><p class="text-sm text-base-content/65">Delegación</p><p class="mt-1 font-semibold">{{ funcionario.delegacion.nombre }}</p></div>
-        </div>
-
         {% if funcionario.cargo.funciones %}
-            <section class="mt-6 rounded-box border border-base-300 bg-base-100 p-5 sm:p-6" aria-labelledby="responsibilities-heading">
-                <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
-                    <h2 id="responsibilities-heading" class="text-lg font-bold">Funciones principales del cargo</h2>
-                    <span class="badge badge-outline">Descriptor 2026</span>
-                </div>
+            <section class="ls-panel mb-6" aria-labelledby="responsibilities-heading">
+                <h2 id="responsibilities-heading" class="ls-h2">Funciones principales del cargo</h2>
                 <p class="whitespace-pre-line text-sm leading-7 text-base-content/75">{{ funcionario.cargo.funciones }}</p>
             </section>
         {% endif %}
 
-        <section class="mt-9" aria-labelledby="indicators-heading">
-            <div class="mb-4 flex flex-wrap items-end justify-between gap-3">
-                <div><h2 id="indicators-heading" class="text-xl font-semibold">Indicadores y metas trimestrales</h2><p class="mt-1 text-sm text-base-content/65">Ponderador activo del cargo: {{ ponderador_total }}%.</p></div>
-                <span class="badge badge-outline">{{ indicadores|length }} indicadores</span>
+        <section class="ls-panel mb-6" style="overflow-x:auto" aria-labelledby="activities-heading">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <h2 id="activities-heading" class="ls-h2">Gestiones del período</h2>
+                {% if funcionario.usuario_id == request.user.pk and not sgr_solo_lectura %}<a class="btn btn-primary btn-sm" href="{% url 'gestion:registrar_gestion' %}">Registrar gestión</a>{% endif %}
             </div>
-            <div class="municipal-panel overflow-x-auto rounded-box">
-                <table class="municipal-table table table-zebra">
-                    <caption class="sr-only">Indicadores y metas de {{ funcionario.nombre }}</caption>
-                    <thead><tr><th scope="col">Indicador / función</th><th scope="col">Meta trimestral</th><th scope="col">Ponderador</th><th scope="col">Avance</th></tr></thead>
-                    <tbody>
-                        {% for indicador in indicadores %}
-                            <tr><th scope="row">{{ indicador.nombre }}</th><td>{{ indicador.meta_trimestral }} {{ indicador.unidad_medida }}</td><td>{{ indicador.ponderador }}%</td><td><span class="badge badge-ghost">Sin registro</span></td></tr>
-                        {% empty %}<tr><td colspan="4" class="py-8 text-center text-base-content/70">El cargo no tiene indicadores activos configurados.</td></tr>{% endfor %}
-                    </tbody>
-                </table>
-            </div>
+            <table class="table w-full">
+                <caption class="sr-only">Gestiones registradas para {{ funcionario.nombre }}</caption>
+                <thead><tr><th scope="col">Código</th><th scope="col">Fecha</th><th scope="col">Actividad</th><th scope="col">Contacto</th><th scope="col">Ítem</th><th scope="col">Validación</th><th scope="col">Foto</th></tr></thead>
+                <tbody>
+                {% for actividad in actividades %}
+                    <tr>
+                        <th scope="row"><a class="link" href="{% url 'gestion:gestion_detalle' actividad.pk %}">{{ actividad.codigo_evidencia }}</a></th>
+                        <td>{{ actividad.fecha|date:"d-m-Y" }}</td>
+                        <td>{{ actividad.titulo }}<span class="block text-xs text-base-content/60">{{ actividad.get_tipo_display }} · {{ actividad.get_accion_display }}</span></td>
+                        <td>{{ actividad.usuario_nombre|default:"—" }}{% if actividad.usuario_telefono %}<span class="block text-xs">{{ actividad.usuario_telefono }}</span>{% endif %}</td>
+                        <td>{{ actividad.indicador.nombre|default:"—" }}</td>
+                        <td>{% include "gestion/_estado_validacion.html" with g=actividad %}{% if not actividad.contabilizable %} <span class="badge badge-ghost">No contabilizable</span>{% endif %}</td>
+                        <td>{% if actividad.foto_evidencia %}<a class="link" href="{{ actividad.foto_evidencia.url }}" target="_blank" rel="noopener">Ver foto</a>{% else %}—{% endif %}</td>
+                    </tr>
+                {% empty %}<tr><td colspan="7" class="py-8 text-center text-base-content/70">Aún no hay actividades registradas.</td></tr>{% endfor %}
+                </tbody>
+            </table>
         </section>
 
-        <section class="mt-9" aria-labelledby="activities-heading">
-            <div class="mb-4 flex flex-wrap items-end justify-between gap-3">
-                <div><h2 id="activities-heading" class="text-xl font-semibold">Registro de actividades</h2><p class="mt-1 text-sm text-base-content/65">Las acciones registradas y su estado de contabilización.</p></div>
-                {% if funcionario.usuario_id == request.user.pk %}<a class="btn btn-primary btn-sm" href="{% url 'gestion:registrar_gestion' %}">Registrar gestión</a>{% endif %}
-            </div>
-            <div class="municipal-panel overflow-x-auto rounded-box">
-                <table class="municipal-table table table-zebra">
-                    <caption class="sr-only">Actividades registradas para {{ funcionario.nombre }}</caption>
-                    <thead><tr><th scope="col">Acción</th><th scope="col">Fecha</th><th scope="col">Tipo</th><th scope="col">Indicador</th><th scope="col">Contabilización</th></tr></thead>
-                    <tbody>
-                        {% for actividad in actividades %}
-                            <tr>
-                                <th scope="row">{{ actividad.titulo }}</th>
-                                <td>{{ actividad.fecha|date:"d M Y" }}</td>
-                                <td>{{ actividad.get_tipo_display }} · {{ actividad.get_accion_display }}</td>
-                                <td>{{ actividad.indicador.nombre|default:"—" }}</td>
-                                <td>{% if actividad.contabilizable %}<span class="badge badge-success badge-soft">Aporta avance</span>{% else %}<span class="badge badge-ghost">No contabilizable</span>{% endif %}</td>
-                            </tr>
-                        {% empty %}<tr><td colspan="5" class="py-8 text-center text-base-content/70">Aún no hay actividades registradas.</td></tr>{% endfor %}
-                    </tbody>
-                </table>
-            </div>
+        <section class="ls-panel" style="overflow-x:auto" aria-labelledby="compromisos-heading">
+            <h2 id="compromisos-heading" class="ls-h2">Compromisos del tubo donde es responsable</h2>
+            <table class="table w-full">
+                <caption class="sr-only">Compromisos de {{ funcionario.nombre }}</caption>
+                <thead><tr><th scope="col">N°</th><th scope="col">Actividad</th><th scope="col">Compromiso</th><th scope="col">Estado</th></tr></thead>
+                <tbody>
+                {% for c in compromisos %}<tr><th scope="row"><a class="link" href="{% url 'gestion:compromiso_detalle' c.pk %}">{{ c.numero }}</a></th><td>{{ c.actividad_solicitud_problema|truncatechars:80 }}</td><td>{{ c.fecha_compromiso|date:"d-m-Y" }}</td><td>{{ c.get_estado_display }}</td></tr>
+                {% empty %}<tr><td colspan="4" class="py-6 text-center text-base-content/70">Sin compromisos en este período.</td></tr>{% endfor %}
+                </tbody>
+            </table>
         </section>
     {% else %}
-        <div class="mt-8 rounded-box border border-base-300 bg-base-100 p-6">
-            <h2 class="text-lg font-semibold">No hay una ficha disponible</h2>
-            <p class="mt-2 text-base-content/70">Tu perfil no tiene un funcionario activo asociado. Solicita a la administración que complete la asociación.</p>
-        </div>
+        <div class="ls-vacio mt-6">No hay funcionarios visibles para tu cuenta.</div>
     {% endif %}
 </section>
 {% endblock %}
+{% block scripts %}{% include "gestion/_graficos_js.html" %}{% endblock %}

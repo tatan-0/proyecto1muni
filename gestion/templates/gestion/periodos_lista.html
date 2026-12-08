@@ -1,0 +1,30 @@
+{% extends "gestion/base.html" %}
+{% block title %}Períodos de medición · SGR La Serena{% endblock %}
+{% block content %}
+<section aria-labelledby="page-title">
+    {% include "gestion/_banner.html" with titulo="Períodos de medición" subtitulo="Cada período congela los indicadores, ponderadores, metas y parámetros con que se calcula el cumplimiento." %}
+    <div class="ls-acciones">
+        <a class="btn btn-primary" href="{% url 'gestion:periodo_crear' %}">+ Nuevo período</a>
+    </div>
+    <div class="ls-panel" style="overflow-x:auto">
+        <table class="table w-full">
+            <caption class="sr-only">Períodos de medición registrados</caption>
+            <thead><tr><th scope="col">Período</th><th scope="col">Desde</th><th scope="col">Hasta</th><th scope="col">Días computables</th><th scope="col">Estado</th><th scope="col"><span class="sr-only">Acciones</span></th></tr></thead>
+            <tbody>
+            {% for p in periodos %}
+                <tr>
+                    <th scope="row"><strong>{{ p.nombre }}</strong>{% if vigente and p.pk == vigente.pk %} <span class="badge badge-info badge-soft">vigente</span>{% endif %}</th>
+                    <td>{{ p.fecha_inicio|date:"d-m-Y" }}</td>
+                    <td>{{ p.fecha_termino|date:"d-m-Y" }}</td>
+                    <td class="tabular-nums">{{ p.dias_computables }}</td>
+                    <td>{% if p.cerrado %}<span class="badge badge-neutral">Cerrado</span>{% else %}<span class="badge badge-success badge-soft">Abierto</span>{% endif %}</td>
+                    <td><a class="link" href="{% url 'gestion:periodo_detalle' p.pk %}">Ver detalle</a></td>
+                </tr>
+            {% empty %}
+                <tr><td colspan="6" class="py-8 text-center text-base-content/70">Aún no hay períodos. Crea el primero para que el semáforo calcule avances.</td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+{% endblock %}

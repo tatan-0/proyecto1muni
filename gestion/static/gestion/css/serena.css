@@ -125,6 +125,15 @@
 .ls-form .form-control { margin-bottom: 1.1rem; }
 .ls-form input[type="file"] { padding: 1rem; width: 100%; border: 2px dashed var(--ls-mar); border-radius: .75rem; background: var(--ls-mar-claro); }
 .ls-form input:focus, .ls-form select:focus, .ls-form textarea:focus { outline: 2px solid var(--ls-oro); outline-offset: 2px; }
+.ls-form-seccion { border: 0; border-top: 1px solid var(--ls-arena-osc); padding: 1.1rem 0 .25rem; margin: 0; min-width: 0; }
+.ls-form-seccion:first-of-type { border-top: 0; padding-top: 0; }
+.ls-form-seccion > legend { float: left; width: 100%; margin-bottom: .35rem; }
+.ls-form-seccion > legend + * { clear: both; }
+.ls-form .ls-form-seccion .form-control { margin-bottom: 0; }
+.ls-elegir-plazo { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); }
+.ls-elegir-plazo a { display: block; padding: 1.1rem 1.2rem; border: 2px solid var(--ls-arena-osc); border-radius: .9rem; background: #fff; color: inherit; text-decoration: none; }
+.ls-elegir-plazo a:hover, .ls-elegir-plazo a:focus-visible { border-color: var(--ls-oro); outline: none; }
+.ls-elegir-plazo strong { display: block; font-size: 1.1rem; margin-bottom: .25rem; }
 .ls-form-pie { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .5rem; padding-top: 1rem; border-top: 1px solid var(--ls-arena-osc); }
 
 @media (max-width: 40rem) {
@@ -136,3 +145,43 @@
   color: #fff !important;
   text-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
 }
+/* --- Situación de plazos del tubo (color + texto, nunca solo color) --- */
+.ls-sit { display: inline-flex; align-items: center; gap: .35rem; padding: .15rem .6rem; border-radius: 999px; font-size: .75rem; font-weight: 700; border: 1px solid transparent; }
+.ls-sit::before { content: ""; width: .55rem; height: .55rem; border-radius: 999px; background: currentColor; }
+.ls-sit--vencido { background: #fde8e8; color: #9b1c1c; border-color: #f5b5b5; }
+.ls-sit--por_vencer { background: #fff4db; color: #8a5a00; border-color: #f2d48c; }
+.ls-sit--fuera_de_plazo { background: #fff0e6; color: #9a3f12; border-color: #f2c2a1; }
+.ls-sit--a_tiempo { background: #e6f4ea; color: #1e6b3a; border-color: #b4dcc1; }
+.ls-sit--en_plazo { background: var(--ls-mar-claro); color: var(--ls-mar); border-color: #b6d4de; }
+.ls-fila-vencido { background: #fff5f5 !important; box-shadow: inset 6px 0 0 #c53030; }
+.ls-fila-vencido th, .ls-fila-vencido td { color: #7f1d1d; }
+.ls-grupo-fecha { margin: 1.25rem 0 .5rem; font-weight: 800; color: var(--ls-burdeos); }
+.ls-filtros { display: grid; gap: .75rem; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); align-items: end; }
+.ls-filtros-aplicados { font-size: .85rem; color: #555; margin: .5rem 0 1rem; }
+
+/* --- Semáforo (RN-008): color + texto + forma --- */
+.ls-semaforo { display: inline-flex; align-items: center; gap: .45rem; padding: .2rem .7rem; border-radius: 999px; font-weight: 800; font-size: .8rem; border: 2px solid transparent; white-space: nowrap; }
+.ls-semaforo::before { content: ""; width: .8rem; height: .8rem; border-radius: 999px; background: currentColor; box-shadow: 0 0 0 2px rgba(255,255,255,.7); }
+.ls-semaforo--VERDE { background: #e3f4e8; color: #17603a; border-color: #8fcca3; }
+.ls-semaforo--AMBAR { background: #fff3d6; color: #7a4f00; border-color: #e9c46a; }
+.ls-semaforo--ROJO { background: #fde4e4; color: #8f1d1d; border-color: #ee9b9b; }
+.ls-stat--verde { border-left-color: #2f855a; }
+.ls-stat--ambar { border-left-color: #d69e2e; }
+.ls-stat--rojo { border-left-color: #c53030; }
+.ls-barra { position: relative; height: .6rem; border-radius: 999px; background: var(--ls-arena); overflow: hidden; min-width: 6rem; }
+.ls-barra > span { position: absolute; inset: 0 auto 0 0; background: var(--ls-mar); border-radius: 999px; }
+.ls-barra > i { position: absolute; top: -2px; bottom: -2px; width: 2px; background: var(--ls-burdeos); }
+
+/* Respaldo de utilidades usadas en plantillas de la Etapa 3 que aún no están en styles.css
+   (este equipo no tenía Node para ejecutar `npm run build:css`). Son idénticas a las de
+   Tailwind/daisyUI; al recompilar el CSS quedan redundantes y se pueden quitar. */
+.self-end { align-self: flex-end; }
+.whitespace-pre-wrap { white-space: pre-wrap; }
+.space-y-2 > :not(:last-child) { margin-bottom: .5rem; }
+.py-6 { padding-top: 1.5rem; padding-bottom: 1.5rem; }
+.form-control { display: flex; flex-direction: column; }
+.btn.btn-xs { height: 1.5rem; min-height: 1.5rem; padding-inline: .5rem; font-size: .75rem; }
+@media (min-width: 64rem) {
+    .lg\:grid-cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+.ls-semaforo--SIN_MATRIZ { background: #eef1f4; color: #4b5563; border-color: #cbd2da; }

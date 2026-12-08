@@ -17,7 +17,7 @@ El Sistema de Gestión de Resultados (SGR) reúne la consulta del seguimiento te
 ## Operating Context
 
 - Aplicación académica construida para la Municipalidad de La Serena.
-- Las vistas principales incluyen dashboard, ficha de funcionario, agenda/tubo, semáforo y resumen.
+- Las vistas principales incluyen dashboard por rol, ficha de funcionario, agenda/tubo, validación de evidencias, semáforo, resumen de delegación, vista por cargos, rezagados, atención social, alertas, auditoría y exportación.
 - El usuario del proyecto tiene a cargo Diseño y Experiencia de Usuario (UX/UI), prototipos funcionales, consistencia visual, adaptación responsive e integración de retroalimentación. La seguridad técnica está fuera de su responsabilidad asignada.
 
 ## Capabilities and Constraints
@@ -25,9 +25,10 @@ El Sistema de Gestión de Resultados (SGR) reúne la consulta del seguimiento te
 - Django sirve la aplicación web y persiste los catálogos maestros en una base de datos. El desarrollo local usa SQLite; el proyecto documenta MySQL para despliegue.
 - Los catálogos incluyen delegaciones, cargos con funciones y responsabilidades, funcionarios, indicadores/funciones y servicios.
 - Los siete perfiles descritos en el Descriptor de Funciones 2026 se cargan como cargos de referencia y sus responsabilidades aparecen en la ficha del funcionario.
-- El descriptor define responsabilidades, pero no metas trimestrales, ponderaciones ni una matriz de puntaje; esos indicadores requieren configuración institucional.
+- Los indicadores, ponderadores y metas trimestrales de la matriz SGR se cargan con `load_demo_data` y se versionan por período de medición.
 - Los registros de demostración son ficticios.
-- Las gestiones y ausencias se guardan en la base de datos. La fórmula de puntaje del semáforo sigue siendo referencial hasta validar la matriz institucional; la agenda de compromisos todavía no tiene registros transaccionales.
+- Las gestiones (con código de evidencia y validación), ausencias, compromisos del tubo de trabajo, felicitaciones, reclamos, casos sociales, comentarios y auditoría se guardan en la base de datos.
+- El cumplimiento y el semáforo se calculan con las reglas de Octubre 2026 y la matriz SGR (ver `docs/reglas-negocio.md`); todos los valores de negocio son parámetros del período.
 - Una gestión solo aporta avance si su indicador pertenece al cargo actual del funcionario; los registros históricos incompatibles se muestran como no contabilizables.
 - No se confirmó un diferenciador de mercado ni se deben inventar afirmaciones de impacto o resultados institucionales.
 

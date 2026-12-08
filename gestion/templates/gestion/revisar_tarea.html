@@ -6,7 +6,8 @@
 
     <div class="ls-panel">
         <p>{{ tarea.descripcion|linebreaksbr }}</p>
-        <p class="ls-meta" style="margin-top:.5rem">Funcionario: {{ tarea.profesional.get_full_name|default:tarea.profesional.username }} · Límite {{ tarea.fecha_limite|date:"d/m/Y" }}</p>
+        <p class="ls-meta" style="margin-top:.5rem">Límite {{ tarea.fecha_limite|date:"d/m/Y" }} · {{ tarea.lugar|default:"Sin lugar registrado" }} · Indicador: {{ tarea.indicador|default:"—" }}</p>
+        {% include "gestion/_tarea_personas.html" %}
     </div>
 
     <section class="ls-seccion" aria-labelledby="ev-titulo">

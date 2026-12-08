@@ -48,18 +48,16 @@ class SGRPermissionTests(TestCase):
 
         self.assertEqual(response.status_code, 403)
 
-    def test_coordinator_without_sgr_access_is_redirected_to_mis_tareas(self):
+    def test_coordinator_sees_every_delegation_on_dashboard(self):
+        """D-001: el coordinador tiene vista de todas las delegaciones."""
         coordinator = get_user_model().objects.create_user("coordinator", password="test-pass-123")
         coordinator.groups.add(Group.objects.create(name="COORDINADOR"))
         self.client.force_login(coordinator)
 
         response = self.client.get(reverse("gestion:dashboard"))
 
-        self.assertRedirects(
-            response,
-            reverse("gestion:mis_tareas"),
-            fetch_redirect_response=False,
-        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(funcionarios_visibles(coordinator).count(), 3)
 
     def test_admin_sees_all_staff(self):
         visible = funcionarios_visibles(self.admin)
@@ -86,3 +84,83 @@ class SGRPermissionTests(TestCase):
         visible = funcionarios_visibles(self.employee)
 
         self.assertEqual(list(visible.values_list("usuario_id", flat=True)), [self.employee.pk])
+
+
+class RolesVerificadorConsultaTests(TestCase):
+    def setUp(self):
+        User = get_user_model()
+        self.cargo = Cargo.objects.create(nombre="Cargo roles nuevos")
+        self.centro = Delegacion.objects.create(nombre="Delegación prueba Centro")
+        self.rural = Delegacion.objects.create(nombre="Delegación prueba Rural")
+        self.verificador = User.objects.create_user("verif", password="test-pass-123")
+        self.verificador.groups.add(Group.objects.create(name="VERIFICADOR"))
+        self.consulta = User.objects.create_user("consulta", password="test-pass-123")
+        self.consulta.groups.add(Group.objects.create(name="CONSULTA"))
+        from gestion.models import PerfilUsuario
+
+        for user in (self.verificador, self.consulta):
+            PerfilUsuario.objects.create(usuario=user, sector=self.centro)
+        funcionario_group = Group.objects.create(name="FUNCIONARIO")
+        for nombre, delegacion in (("Centro uno", self.centro), ("Rural uno", self.rural)):
+            u = User.objects.create_user(nombre.replace(" ", "_"), password="test-pass-123")
+            u.groups.add(funcionario_group)
+            Funcionario.objects.create(usuario=u, nombre=nombre, cargo=self.cargo, delegacion=delegacion)
+
+    def test_roles_de_reconoce_verificador_y_consulta(self):
+        from gestion.permissions import roles_de
+
+        self.assertEqual(roles_de(self.verificador), {"verificador"})
+        self.assertEqual(roles_de(self.consulta), {"consulta"})
+
+    def test_verificador_y_consulta_solo_ven_su_delegacion(self):
+        for user in (self.verificador, self.consulta):
+            with self.subTest(user=user.username):
+                nombres = set(funcionarios_visibles(user).values_list("nombre", flat=True))
+                self.assertEqual(nombres, {"Centro uno"})
+
+    def test_puede_verificar_incluye_delegado_y_verificador_pero_no_consulta(self):
+        from gestion.permissions import puede_verificar
+
+        delegado = get_user_model().objects.create_user("deleg_v", password="test-pass-123")
+        delegado.groups.add(Group.objects.create(name="DELEGADO"))
+        self.assertTrue(puede_verificar(self.verificador))
+        self.assertTrue(puede_verificar(delegado))
+        self.assertFalse(puede_verificar(self.consulta))
+
+    def test_consulta_lee_tableros_pero_no_registra_gestiones(self):
+        self.client.force_login(self.consulta)
+        self.assertEqual(self.client.get(reverse("gestion:dashboard")).status_code, 200)
+        self.assertNotContains(self.client.get(reverse("gestion:dashboard")), "Rural uno")
+        self.assertEqual(self.client.get(reverse("gestion:registrar_gestion")).status_code, 403)
+
+    def test_formulario_de_usuario_exige_sector_para_verificador(self):
+        from gestion.forms_usuarios import UsuarioEditarForm
+
+        form = UsuarioEditarForm(data={"first_name": "V", "last_name": "R", "rol": "VERIFICADOR", "is_active": True})
+        self.assertFalse(form.is_valid())
+        self.assertIn("sector", form.errors)
+
+
+class CrearUsuariosDemoTests(TestCase):
+    def test_crea_una_cuenta_por_rol_con_delegacion(self):
+        from io import StringIO
+        from unittest.mock import patch
+
+        from django.core.management import call_command
+
+        from gestion.management.commands.crear_usuarios_demo import CUENTAS_DEMO
+        from gestion.permissions import delegacion_id_de_usuario
+
+        with patch.dict("os.environ", {"SGR_DEMO_PASSWORD": "Demo-clave-segura-2026"}):
+            call_command("crear_usuarios_demo", stdout=StringIO())
+            call_command("crear_usuarios_demo", stdout=StringIO())
+        User = get_user_model()
+        roles = set()
+        for username, rol, *_ in CUENTAS_DEMO:
+            user = User.objects.get(username=username)
+            self.assertEqual(list(user.groups.values_list("name", flat=True)), [rol])
+            self.assertIsNotNone(delegacion_id_de_usuario(user))
+            roles.add(rol)
+        self.assertEqual(
+            roles, {"ADMINISTRADOR", "COORDINADOR", "DELEGADO", "VERIFICADOR", "FUNCIONARIO", "CONSULTA"}
+        )

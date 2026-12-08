@@ -1,0 +1,17 @@
+{% if alertas %}{% with tope=limite|default:15 %}
+<section class="ls-panel mb-6" aria-labelledby="alertas-heading">
+    <h2 id="alertas-heading" class="ls-h2">Alertas ({{ alertas|length }})</h2>
+    <ul class="space-y-2">
+    {% for a in alertas %}{% if forloop.counter <= tope %}
+        <li class="flex flex-wrap items-center justify-between gap-2 rounded-box border {% if a.gravedad == 'error' %}border-error/40 bg-error/5{% else %}border-warning/40 bg-warning/5{% endif %} p-3 text-sm">
+            <span><strong>{% if a.gravedad == 'error' %}Urgente{% else %}Atención{% endif %}:</strong> {{ a.motivo }} · <span class="text-base-content/70">{{ a.responsable }}{% if a.fecha %} · {{ a.fecha|date:"d-m-Y" }}{% endif %}</span></span>
+            <span class="flex items-center gap-2">
+                <a class="link font-semibold" href="{{ a.url }}">Ver</a>
+                {% if puede_marcar_alertas %}<form method="post" action="{% url 'gestion:alerta_revisada' %}">{% csrf_token %}<input type="hidden" name="clave" value="{{ a.clave }}"><button class="btn btn-ghost btn-xs" type="submit">Marcar revisada</button></form>{% endif %}
+            </span>
+        </li>
+    {% endif %}{% endfor %}
+    </ul>
+    {% if alertas|length > tope %}<p class="sgr-alertas-pie">Se muestran las {{ tope }} más urgentes de {{ alertas|length }}.{% if ver_todas %} <a class="link font-semibold" href="{% url 'gestion:alertas' %}">Ver todas las alertas →</a>{% endif %}</p>{% endif %}
+</section>
+{% endwith %}{% endif %}

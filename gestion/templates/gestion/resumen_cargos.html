@@ -1,0 +1,30 @@
+{% extends "gestion/base.html" %}
+{% block title %}Vista global por cargos · SGR La Serena{% endblock %}
+{% block content %}
+<section aria-labelledby="page-title">
+    {% include "gestion/_banner.html" with titulo="Vista global por cargos" subtitulo="Metas y logrado por cargo, con acceso al detalle de cada funcionario." %}
+    <form method="get" class="ls-panel mb-6 flex flex-wrap items-end gap-3">
+        <div class="form-control gap-1"><label for="periodo" class="text-sm font-semibold">Período</label>
+            <select id="periodo" name="periodo" class="select">{% for p in periodos %}<option value="{{ p.pk }}" {% if periodo and p.pk == periodo.pk %}selected{% endif %}>{{ p.nombre }}</option>{% endfor %}</select></div>
+        <div class="form-control gap-1"><label for="delegacion" class="text-sm font-semibold">Delegación</label>
+            <select id="delegacion" name="delegacion" class="select"><option value="">Todas</option>{% for d in delegaciones %}<option value="{{ d.pk }}" {% if d.pk == delegacion_id %}selected{% endif %}>{{ d.nombre }}</option>{% endfor %}</select></div>
+        <button class="btn btn-neutral" type="submit">Ver</button>
+    </form>
+    {% for b in bloques %}
+        <details class="ls-panel mb-4" {% if forloop.first %}open{% endif %}>
+            <summary class="cursor-pointer"><span class="ls-h2" style="display:inline-flex">{{ b.cargo.nombre }}</span> <span class="text-sm">· {{ b.funcionarios|length }} funcionario{{ b.funcionarios|pluralize }} · promedio {{ b.promedio|floatformat:1 }} %</span></summary>
+            <div style="overflow-x:auto">
+            <table class="table w-full mt-2">
+                <caption class="sr-only">Ítems del cargo {{ b.cargo.nombre }}</caption>
+                <thead><tr><th scope="col">Ítem</th><th scope="col">Ponderador</th><th scope="col">Meta (suma)</th><th scope="col">Logrado (suma)</th><th scope="col">% logrado</th></tr></thead>
+                <tbody>{% for i in b.items %}<tr><th scope="row">{{ i.indicador.nombre }}</th><td class="tabular-nums">{{ i.indicador.ponderador|floatformat:0 }} %</td><td class="tabular-nums">{{ i.meta|floatformat:0 }}{% if i.indicador.tipo_calculo == "PORCENTAJE_TUBO" %} % (promedio){% endif %}</td><td class="tabular-nums">{{ i.logrado|floatformat:0 }}</td><td class="tabular-nums">{{ i.pct|floatformat:1 }} %</td></tr>{% endfor %}</tbody>
+            </table>
+            <h3 class="mt-4 font-semibold">Funcionarios</h3>
+            <ul class="mt-1 space-y-1 text-sm">{% for r in b.funcionarios %}<li><a class="link" href="{% url 'gestion:ficha' %}?funcionario={{ r.funcionario.pk }}&periodo={{ periodo.pk }}">{{ r.funcionario.nombre }}</a> · {{ r.funcionario.delegacion.nombre }} · {{ r.total|floatformat:1 }} % {% include "gestion/_semaforo.html" %}</li>{% endfor %}</ul>
+            </div>
+        </details>
+    {% empty %}
+        <p class="ls-vacio">{% if periodo %}No hay funcionarios con ítems en este período.{% else %}No hay período de medición.{% endif %}</p>
+    {% endfor %}
+</section>
+{% endblock %}
