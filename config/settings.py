@@ -144,6 +144,14 @@ if USE_HTTPS:
     SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 SECURE_REDIRECT_EXEMPT = [r"^health/$"]
 
+# Sesión (D-073): se cierra tras SGR_SESION_MINUTOS sin actividad (30 por defecto) y al cerrar el navegador.
+# Cada petición renueva el plazo, así que solo expira si la persona deja de usar el sistema.
+SESION_MINUTOS = int(os.environ.get("SGR_SESION_MINUTOS", "30"))
+SESSION_COOKIE_AGE = SESION_MINUTOS * 60
+SESSION_SAVE_EVERY_REQUEST = True
+SESSION_EXPIRE_AT_BROWSER_CLOSE = True
+SESSION_COOKIE_HTTPONLY = True
+
 # Configuración de correo para recuperación de contraseña.
 if os.environ.get("EMAIL_HOST"):
     EMAIL_BACKEND = "django.core.mail.backends.smtp.EmailBackend"

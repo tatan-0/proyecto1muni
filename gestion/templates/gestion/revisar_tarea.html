@@ -16,7 +16,7 @@
             <div class="ls-galeria ls-galeria--grande">
                 {% for ev in evidencias %}
                     <figure class="ls-polaroid">
-                        <img src="{{ ev.imagen.url }}" alt="Evidencia de {{ tarea.titulo }}" loading="lazy">
+                        {% if ev.es_pdf %}<a class="btn btn-outline btn-sm m-4" href="{{ ev.imagen.url }}" target="_blank" rel="noopener">📄 Abrir PDF de evidencia</a>{% else %}<img src="{{ ev.imagen.url }}" alt="Evidencia de {{ tarea.titulo }}" loading="lazy">{% endif %}
                         <figcaption>{% if ev.descripcion %}{{ ev.descripcion }}<br>{% endif %}{{ ev.subida_en|date:"d/m/Y H:i" }}</figcaption>
                     </figure>
                 {% endfor %}

@@ -7,13 +7,64 @@ TAMANO_MAXIMO_FOTO = 5 * 1024 * 1024
 TIPOS_FOTO = ("image/jpeg", "image/png", "image/webp")
 
 
+EXTENSIONES_EVIDENCIA = {"jpg", "jpeg", "png", "webp", "pdf"}
+ACCEPT_EVIDENCIA = "image/jpeg,image/png,image/webp,application/pdf"
+
+
+def tipo_por_firma(archivo):
+    """Tipo real según los primeros bytes (D-074), no según el nombre ni lo que declara el navegador."""
+    posicion = archivo.tell() if hasattr(archivo, "tell") else 0
+    archivo.seek(0)
+    cabecera = archivo.read(16)
+    archivo.seek(posicion)
+    if cabecera.startswith(b"\xff\xd8\xff"):
+        return "jpg"
+    if cabecera.startswith(b"\x89PNG\r\n\x1a\n"):
+        return "png"
+    if cabecera[:4] == b"RIFF" and cabecera[8:12] == b"WEBP":
+        return "webp"
+    if cabecera.startswith(b"%PDF-"):
+        return "pdf"
+    return None
+
+
+def _imagen_integra(archivo):
+    from PIL import Image
+
+    try:
+        archivo.seek(0)
+        Image.open(archivo).verify()
+    except Exception:
+        return False
+    finally:
+        archivo.seek(0)
+    return True
+
+
+def validar_evidencia(archivo, permitir_pdf=True):
+    """Evidencia de gestiones y tareas: JPG, PNG, WebP o PDF de hasta 5 MB, comprobados por su firma.
+
+    El nombre del archivo pasa a la extensión real detectada: un ejecutable renombrado a .jpg se rechaza.
+    """
+    if archivo.size > TAMANO_MAXIMO_FOTO:
+        raise forms.ValidationError("La evidencia no puede superar 5 MB.")
+    tipo = tipo_por_firma(archivo)
+    permitidos = "JPG, PNG, WebP o PDF" if permitir_pdf else "JPG, PNG o WebP"
+    if tipo is None or (tipo == "pdf" and not permitir_pdf):
+        raise forms.ValidationError(f"El archivo no es una foto {permitidos} válida. Solo se aceptan {permitidos}.")
+    if tipo != "pdf" and not _imagen_integra(archivo):
+        raise forms.ValidationError("La foto está dañada o no se puede abrir.")
+    archivo.name = f"evidencia.{tipo}"
+    return archivo
+
+
 def validar_foto(imagen):
-    """Misma regla para evidencias de tareas y de gestiones: JPG/PNG/WebP de hasta 5 MB."""
-    if imagen.size > TAMANO_MAXIMO_FOTO:
-        raise forms.ValidationError("La foto no puede superar 5 MB.")
-    if getattr(imagen, "content_type", "") not in TIPOS_FOTO:
-        raise forms.ValidationError("Solo se aceptan fotos JPG, PNG o WebP.")
-    return imagen
+    """Compatibilidad: solo fotos (sin PDF), con la misma comprobación por firma."""
+    return validar_evidencia(imagen, permitir_pdf=False)
+
+
+def es_pdf(nombre):
+    return str(nombre or "").lower().endswith(".pdf")
 
 
 # --- Teléfonos chilenos -------------------------------------------------------------------

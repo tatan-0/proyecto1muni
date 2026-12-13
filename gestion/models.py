@@ -8,7 +8,7 @@ from django.db import models
 from django.db.models import Sum
 from django.utils import timezone
 
-from gestion.validators import normalizar_telefono, validar_telefono_cl
+from gestion.validators import EXTENSIONES_EVIDENCIA, es_pdf, normalizar_telefono, validar_telefono_cl
 
 
 class TipoCalculo(models.TextChoices):
@@ -239,7 +239,7 @@ def ruta_evidencia_tarea(instance, filename):
     import secrets
 
     extension = filename.rsplit(".", 1)[-1].lower() if "." in filename else "jpg"
-    if extension not in {"jpg", "jpeg", "png", "webp", "gif"}:
+    if extension not in EXTENSIONES_EVIDENCIA:
         extension = "jpg"
     return f"evidencias/{timezone.localdate():%Y/%m}/{secrets.token_hex(12)}.{extension}"
 
@@ -250,7 +250,12 @@ class Evidencia(models.Model):
         VERIFICACION = "verificacion", "Verificación del delegado"
 
     tarea = models.ForeignKey(Tarea, on_delete=models.CASCADE, related_name="evidencias")
-    imagen = models.ImageField(upload_to=ruta_evidencia_tarea)
+    # FileField: acepta fotos y PDF; el tipo real lo comprueba validators.validar_evidencia (D-074).
+    imagen = models.FileField("foto o PDF de evidencia", upload_to=ruta_evidencia_tarea)
+
+    @property
+    def es_pdf(self):
+        return es_pdf(self.imagen.name)
     descripcion = models.CharField(max_length=200, blank=True)
     tipo = models.CharField(max_length=15, choices=Tipo.choices, default=Tipo.EJECUCION)
     subida_por = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
@@ -524,7 +529,7 @@ def ruta_foto_gestion(instance, filename):
     import secrets
 
     extension = filename.rsplit(".", 1)[-1].lower() if "." in filename else "jpg"
-    if extension not in {"jpg", "jpeg", "png", "webp"}:
+    if extension not in EXTENSIONES_EVIDENCIA:
         extension = "jpg"
     fecha = instance.fecha or timezone.localdate()
     return f"gestiones/{fecha:%Y/%m}/{instance.codigo_evidencia}-{secrets.token_hex(4)}.{extension}"
@@ -590,7 +595,11 @@ class Gestion(models.Model):
     codigo_evidencia = models.CharField(
         "código de evidencia", max_length=24, unique=True, null=True, blank=True, editable=False,
     )
-    foto_evidencia = models.ImageField("foto de evidencia", upload_to=ruta_foto_gestion, blank=True)
+    foto_evidencia = models.FileField("foto o PDF de evidencia", upload_to=ruta_foto_gestion, blank=True)
+
+    @property
+    def evidencia_es_pdf(self):
+        return es_pdf(self.foto_evidencia.name)
     estado_validacion = models.CharField(
         "estado de validación", max_length=10, choices=EstadoValidacion.choices,
         default=EstadoValidacion.PENDIENTE, db_index=True,

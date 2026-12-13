@@ -6,7 +6,7 @@
 
     <form method="post" enctype="multipart/form-data" class="ls-panel ls-form">
         {% csrf_token %}
-        <p class="mb-4">Toma una foto clara del trabajo terminado (JPG, PNG o WebP, máximo 5 MB). Al enviarla, la persona revisora la evaluará.</p>
+        <p class="mb-4">Toma una foto clara del trabajo terminado o adjunta un PDF (acta, oficio o informe). Se aceptan JPG, PNG, WebP o PDF de hasta 5 MB. Al enviarla, la persona revisora la evaluará.</p>
         {% if form.non_field_errors %}
             <div role="alert" class="alert alert-error mb-4">{% for error in form.non_field_errors %}<p>{{ error }}</p>{% endfor %}</div>
         {% endif %}

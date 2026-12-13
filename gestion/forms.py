@@ -25,7 +25,7 @@ from gestion.models import (
     TipoCalculo,
 )
 from gestion.services.periodos import exigir_fecha_editable
-from gestion.validators import normalizar_telefono, validar_foto, validar_telefono_cl
+from gestion.validators import ACCEPT_EVIDENCIA, normalizar_telefono, validar_evidencia, validar_telefono_cl
 
 
 class SGRModelForm(forms.ModelForm):
@@ -179,7 +179,7 @@ class GestionForm(SGRModelForm):
             "ingreso_a_tubo",
         )
         widgets = {
-            "foto_evidencia": forms.ClearableFileInput(attrs={"accept": "image/jpeg,image/png,image/webp", "capture": "environment"}),
+            "foto_evidencia": forms.ClearableFileInput(attrs={"accept": ACCEPT_EVIDENCIA}),
             "fecha": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
             "descripcion": forms.Textarea(attrs={"rows": 3}),
         }
@@ -194,7 +194,7 @@ class GestionForm(SGRModelForm):
             "usuario_nombre": "Nombre del usuario",
             "usuario_telefono": "Teléfono del usuario",
             "usuario_es_delegado": "El usuario es delegado",
-            "foto_evidencia": "Foto de evidencia (opcional)",
+            "foto_evidencia": "Foto o PDF de evidencia (opcional)",
             "ingreso_a_tubo": "La solicitud ingresa al tubo de trabajo",
         }
 
@@ -232,7 +232,7 @@ class GestionForm(SGRModelForm):
     def clean_foto_evidencia(self):
         foto = self.cleaned_data.get("foto_evidencia")
         if foto and hasattr(foto, "content_type"):
-            validar_foto(foto)
+            validar_evidencia(foto)
         return foto
 
     def clean(self):
@@ -540,11 +540,11 @@ class EvidenciaForm(SGRModelForm):
     class Meta:
         model = Evidencia
         fields = ("imagen", "descripcion")
-        labels = {"imagen": "Foto de evidencia", "descripcion": "Descripción (opcional)"}
-        widgets = {"imagen": forms.ClearableFileInput(attrs={"accept": "image/*", "capture": "environment"})}
+        labels = {"imagen": "Foto o PDF de evidencia", "descripcion": "Descripción (opcional)"}
+        widgets = {"imagen": forms.ClearableFileInput(attrs={"accept": ACCEPT_EVIDENCIA})}
 
     def clean_imagen(self):
-        return validar_foto(self.cleaned_data["imagen"])
+        return validar_evidencia(self.cleaned_data["imagen"])
 
 
 # --- Atención social -----------------------------------------------------------------

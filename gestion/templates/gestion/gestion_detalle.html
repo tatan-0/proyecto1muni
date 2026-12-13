@@ -31,10 +31,12 @@
         </div>
         <div class="ls-panel">
             <h2 class="ls-h2">Foto de evidencia</h2>
-            {% if gestion.foto_evidencia %}
+            {% if gestion.foto_evidencia and gestion.evidencia_es_pdf %}
+                <a class="btn btn-outline" href="{{ gestion.foto_evidencia.url }}" target="_blank" rel="noopener">📄 Abrir la evidencia (PDF)</a>
+            {% elif gestion.foto_evidencia %}
                 <a href="{{ gestion.foto_evidencia.url }}" target="_blank" rel="noopener"><img src="{{ gestion.foto_evidencia.url }}" alt="Foto de evidencia de la gestión {{ gestion.codigo_evidencia }}" class="w-full rounded-box border border-base-300"></a>
             {% else %}
-                <p class="ls-vacio">Sin foto adjunta.</p>
+                <p class="ls-vacio">Sin evidencia adjunta.</p>
             {% endif %}
         </div>
     </div>
