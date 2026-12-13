@@ -213,3 +213,74 @@ class ImprimirTests(TestCase):
         impresion = css.split("@media print")[-1]
         for selector in (".sgr-header", "nav", ".btn", "footer"):
             self.assertIn(selector, impresion)
+
+
+class RespaldoTests(TestCase):
+    """CP-INF-006: `manage.py respaldo` genera un ZIP con datos y archivos, y conserva los últimos N."""
+
+    def setUp(self):
+        import tempfile
+        from pathlib import Path
+
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        self.destino = Path(self._tmp.name) / "respaldos"
+        self.media = Path(self._tmp.name) / "media"
+        (self.media / "evidencias").mkdir(parents=True)
+        (self.media / "evidencias" / "foto-ficticia.jpg").write_bytes(b"\xff\xd8\xff demo")
+        User.objects.create_user("persona_respaldo", password=CLAVE)
+
+    def _respaldar(self, **extra):
+        from io import StringIO
+
+        from django.core.management import call_command
+
+        salida = StringIO()
+        with self.settings(MEDIA_ROOT=self.media):
+            call_command("respaldo", destino=str(self.destino), stdout=salida, **extra)
+        return salida.getvalue()
+
+    def test_zip_con_datos_archivos_e_instrucciones(self):
+        import json
+        import zipfile
+
+        salida = self._respaldar()
+        zips = sorted(self.destino.glob("sgr-respaldo-*.zip"))
+        self.assertEqual(len(zips), 1)
+        self.assertIn(zips[0].name, salida)
+        with zipfile.ZipFile(zips[0]) as z:
+            nombres = z.namelist()
+            self.assertIn("datos.json", nombres)
+            self.assertIn("LEEME.txt", nombres)
+            self.assertIn("media/evidencias/foto-ficticia.jpg", nombres)
+            datos = json.loads(z.read("datos.json"))
+            self.assertIn("persona_respaldo", [d["fields"].get("username") for d in datos])
+            self.assertNotIn("sessions.session", {d["model"] for d in datos})
+            self.assertIn("loaddata", z.read("LEEME.txt").decode("utf-8"))
+
+    def test_conserva_solo_los_ultimos(self):
+        import os
+        import time
+
+        self.destino.mkdir(parents=True)
+        for i in range(4):
+            viejo = self.destino / f"sgr-respaldo-2026010{i + 1}-000000.zip"
+            viejo.write_bytes(b"PK")
+            os.utime(viejo, (time.time() - 86400 * (10 - i),) * 2)
+        (self.destino / "otro-archivo.zip").write_bytes(b"PK")  # no es un respaldo: no se toca
+        self._respaldar(conservar=3)
+        quedan = sorted(p.name for p in self.destino.glob("sgr-respaldo-*.zip"))
+        self.assertEqual(len(quedan), 3)
+        self.assertNotIn("sgr-respaldo-20260101-000000.zip", quedan)
+        self.assertNotIn("sgr-respaldo-20260102-000000.zip", quedan)
+        self.assertTrue((self.destino / "otro-archivo.zip").exists())
+
+    def test_sin_archivos_cuando_estan_en_s3(self):
+        import zipfile
+
+        s3 = {**settings.STORAGES, "default": {"BACKEND": "django.core.files.storage.InMemoryStorage"}}
+        with self.settings(STORAGES=s3):
+            self._respaldar()
+        with zipfile.ZipFile(next(self.destino.glob("sgr-respaldo-*.zip"))) as z:
+            self.assertFalse([n for n in z.namelist() if n.startswith("media/")])
+            self.assertIn("no se incluyen", z.read("LEEME.txt").decode("utf-8"))
