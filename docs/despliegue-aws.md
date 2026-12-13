@@ -67,6 +67,19 @@ La app falla al iniciar en modo producción si no se definen `DJANGO_SECRET_KEY`
 
 No correr migraciones automáticas por instancia durante un despliegue con varias instancias. Aplicarlas una vez, de manera controlada y compatible con la versión que se libera.
 
+## Respaldo diario (D-078)
+
+En el servidor, programar `manage.py respaldo` una vez al día con cron, usando las mismas variables de entorno del servicio (conexión a la base, bucket). Ejemplo para EC2 con la aplicación en `/var/www/sgr` y su entorno virtual en `/var/www/sgr/venv`:
+
+```bash
+sudo mkdir -p /var/backups/sgr && sudo chown "$USER" /var/backups/sgr && chmod 700 /var/backups/sgr
+crontab -e
+# 03:15 todos los días; conserva 7 respaldos
+15 3 * * * cd /var/www/sgr && set -a && . ./.env && set +a && venv/bin/python manage.py respaldo --destino /var/backups/sgr >> /var/backups/sgr/respaldo.log 2>&1
+```
+
+Ajustar la línea `. ./.env` a donde el servicio lea sus variables. Los ZIP contienen datos personales: la carpeta debe ser accesible solo para el usuario de la aplicación. Conviene copiarlos fuera de la instancia (por ejemplo, a un bucket S3 privado con cifrado). Para restaurar: `python manage.py migrate` en una base vacía y `python manage.py loaddata datos.json`; las fotos y PDF se copian desde `media/` del ZIP si estaban en el disco.
+
 ## Verificaciones y advertencias
 
 Para comprobar settings de producción localmente sin usar una clave ni base reales, PowerShell permite ejecutar:

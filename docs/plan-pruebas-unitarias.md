@@ -263,3 +263,32 @@ Módulo **ACT**: campos obligatorios de la tarea, datos del solicitante, teléfo
 | CP-ACT-041 | `test_settings.TestStorageTests.test_runserver_mantiene_manifiesto` | Desarrollo y producción mantienen el manifiesto | Desarrollo; revisión QA del equipo | PASS — 2026-12-07 |
 | CP-ACT-042 | `test_demo.DemoDataTests.test_tareas_completas_y_una_derivada_al_tubo` | Demo con tareas completas y una derivada | Desarrollo; revisión QA del equipo | PASS — 2026-12-07 |
 | CP-ACT-043 | `test_volumen.CargarDatosVolumenTests.test_tareas_y_compromisos_con_datos_completos` | Volumen con tareas y compromisos completos | Desarrollo; revisión QA del equipo | PASS — 2026-12-07 |
+
+## Casos de las mejoras del informe final (rama `feat/mejoras-informe`)
+
+Módulo **INF**: cierre de sesión por inactividad, evidencia en PDF, auditoría de accesos denegados, accesibilidad, impresión y respaldo (D-073 a D-078). La integración continua (D-079) corre toda la suite en GitHub Actions. Datos ficticios.
+
+| ID | Prueba | Objetivo | Responsable | Resultado de ejecución |
+|---|---|---|---|---|
+| CP-INF-001 | `test_mejoras_informe.SesionTests.test_parametros_de_sesion` | 30 minutos, renovación por petición y cierre con el navegador | Desarrollo; revisión QA del equipo | PASS — 2026-12-13 |
+| CP-INF-002 | `test_mejoras_informe.SesionTests.test_sin_actividad_vuelve_al_login` | Sesión vencida vuelve al inicio de sesión | Desarrollo; revisión QA del equipo | PASS — 2026-12-13 |
+| CP-INF-003 | `test_mejoras_informe.SesionTests.test_cookie_de_sesion_no_persistente` | Cookie de sesión de navegador y HttpOnly | Desarrollo; revisión QA del equipo | PASS — 2026-12-13 |
+| CP-INF-004 | `test_mejoras_informe.EvidenciaPorFirmaTests.test_detecta_el_tipo_real` | Detecta JPG, PNG, WEBP y PDF por sus bytes | Desarrollo; revisión QA del equipo | PASS — 2026-12-13 |
+| CP-INF-005 | `test_mejoras_informe.EvidenciaPorFirmaTests.test_pdf_aceptado_y_renombrado` | PDF válido aceptado con nombre neutro | Desarrollo; revisión QA del equipo | PASS — 2026-12-13 |
+| CP-INF-006 | `test_mejoras_informe.EvidenciaPorFirmaTests.test_archivo_disfrazado_se_rechaza` | Archivo con extensión falsa rechazado | Desarrollo; revisión QA del equipo | PASS — 2026-12-13 |
+| CP-INF-007 | `test_mejoras_informe.EvidenciaPorFirmaTests.test_extension_sigue_al_contenido` | La extensión guardada sigue al contenido real | Desarrollo; revisión QA del equipo | PASS — 2026-12-13 |
+| CP-INF-008 | `test_mejoras_informe.EvidenciaPorFirmaTests.test_tamano_maximo` | Más de 5 MB rechazado | Desarrollo; revisión QA del equipo | PASS — 2026-12-13 |
+| CP-INF-009 | `test_mejoras_informe.EvidenciaPorFirmaTests.test_validar_foto_no_acepta_pdf` | Foto de perfil sigue siendo solo imagen | Desarrollo; revisión QA del equipo | PASS — 2026-12-13 |
+| CP-INF-010 | `test_mejoras_informe.EvidenciaPdfEnTareaTests.test_funcionario_sube_pdf_y_el_revisor_lo_abre` | Flujo completo con evidencia PDF | Desarrollo; revisión QA del equipo | PASS — 2026-12-13 |
+| CP-INF-011 | `test_mejoras_informe.AccesoDenegadoAuditadoTests.test_403_queda_registrado_sin_query_string` | 403 auditado sin parámetros de la URL | Desarrollo; revisión QA del equipo | PASS — 2026-12-13 |
+| CP-INF-012 | `test_mejoras_informe.AccesoDenegadoAuditadoTests.test_respuesta_permitida_no_se_registra` | Acceso permitido no se audita como denegado | Desarrollo; revisión QA del equipo | PASS — 2026-12-13 |
+| CP-INF-013 | `test_mejoras_informe.AccesoDenegadoAuditadoTests.test_se_filtra_en_la_pantalla_de_auditoria` | Se filtra en la pantalla de Auditoría | Desarrollo; revisión QA del equipo | PASS — 2026-12-13 |
+| CP-INF-014 | `test_mejoras_informe.AccesibilidadTests.test_botones_en_la_barra_superior` | Botones A+ y contraste en la barra superior | Desarrollo; revisión QA del equipo | PASS — 2026-12-13 |
+| CP-INF-015 | `test_mejoras_informe.AccesibilidadTests.test_por_defecto_html_sin_clases_de_accesibilidad` | Por defecto la página no cambia | Desarrollo; revisión QA del equipo | PASS — 2026-12-13 |
+| CP-INF-016 | `test_mejoras_informe.AccesibilidadTests.test_estilos_solo_bajo_las_clases` | El CSS nuevo solo actúa con las clases activas | Desarrollo; revisión QA del equipo | PASS — 2026-12-13 |
+| CP-INF-017 | `test_mejoras_informe.ImprimirTests.test_boton_en_resumen_y_tubo` | Botón Imprimir en resumen y tubo | Desarrollo; revisión QA del equipo | PASS — 2026-12-13 |
+| CP-INF-018 | `test_mejoras_informe.ImprimirTests.test_boton_en_ficha` | Botón Imprimir en la ficha | Desarrollo; revisión QA del equipo | PASS — 2026-12-13 |
+| CP-INF-019 | `test_mejoras_informe.ImprimirTests.test_css_de_impresion` | La impresión oculta barra, menú, pie y botones | Desarrollo; revisión QA del equipo | PASS — 2026-12-13 |
+| CP-INF-020 | `test_mejoras_informe.RespaldoTests.test_zip_con_datos_archivos_e_instrucciones` | ZIP con datos, archivos e instrucciones | Desarrollo; revisión QA del equipo | PASS — 2026-12-13 |
+| CP-INF-021 | `test_mejoras_informe.RespaldoTests.test_conserva_solo_los_ultimos` | Conserva solo los últimos N respaldos | Desarrollo; revisión QA del equipo | PASS — 2026-12-13 |
+| CP-INF-022 | `test_mejoras_informe.RespaldoTests.test_sin_archivos_cuando_estan_en_s3` | Con S3 no copia archivos y lo explica | Desarrollo; revisión QA del equipo | PASS — 2026-12-13 |

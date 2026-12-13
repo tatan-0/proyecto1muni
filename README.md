@@ -114,6 +114,8 @@ python manage.py check
 python manage.py test
 ```
 
+En GitHub, cada push y pull request corre estas mismas revisiones y la suite completa (GitHub Actions, `.github/workflows/pruebas.yml`, D-079).
+
 El plan de casos (IDs `CP-<MÓDULO>-NNN`) está en [docs/plan-pruebas-unitarias.md](docs/plan-pruebas-unitarias.md) y la matriz HU ↔ requisito ↔ prueba en [docs/trazabilidad.md](docs/trazabilidad.md).
 
 ## Documentación
@@ -135,6 +137,21 @@ El plan de casos (IDs `CP-<MÓDULO>-NNN`) está en [docs/plan-pruebas-unitarias.
 - **Proyección al cierre**: es lineal (el ritmo de hoy se mantiene); no anticipa estacionalidad (D-058).
 - **Tubo de cartas (P2)**: no implementado (D-044).
 - Las HU cuyo texto no estaba disponible se marcan "por confirmar" en la trazabilidad.
+
+## Respaldo
+
+```powershell
+python manage.py respaldo                      # ZIP en respaldos/, conserva los últimos 7
+python manage.py respaldo --destino D:\SGR --conservar 14
+```
+
+Cada ZIP trae `datos.json`, las fotos y PDF (si están en el disco) y un `LEEME.txt` con los pasos para restaurar (D-078). Contiene datos personales: guárdalo con acceso restringido y nunca en el repositorio.
+
+## Accesibilidad e impresión
+
+- **A+** y **◐** en la barra superior activan letra más grande y alto contraste; cada navegador recuerda la elección (D-076).
+- **Imprimir** (junto a "Exportar") imprime o guarda en PDF el resumen, el tubo, la ficha, las gestiones o los casos sin el menú ni los botones (D-077).
+- La sesión se cierra tras 30 minutos sin actividad y al cerrar el navegador (D-073).
 
 ## Seguridad y arquitectura
 
