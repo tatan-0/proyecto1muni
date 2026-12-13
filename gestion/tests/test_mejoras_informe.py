@@ -159,3 +159,57 @@ class AccesoDenegadoAuditadoTests(TestCase):
         self.client.login(username="coord_403", password=CLAVE)
         r = self.client.get(reverse("gestion:auditoria"), {"accion": "acceso_denegado"})
         self.assertContains(r, "panel_cumplimiento")
+
+
+class AccesibilidadTests(TestCase):
+    """CP-INF-004: botones de letra grande y alto contraste; por defecto nada cambia."""
+
+    def test_botones_en_la_barra_superior(self):
+        User.objects.create_user("acc_user", password=CLAVE)
+        self.client.login(username="acc_user", password=CLAVE)
+        r = self.client.get(reverse("gestion:mis_tareas"))
+        self.assertContains(r, 'aria-label="Accesibilidad"')
+        self.assertContains(r, 'data-sgr-acc="sgr-letra-grande"')
+        self.assertContains(r, 'data-sgr-acc="sgr-alto-contraste"')
+
+    def test_por_defecto_html_sin_clases_de_accesibilidad(self):
+        html = self.client.get(reverse("gestion:login")).content.decode()
+        self.assertNotIn('class="sgr-letra-grande', html)
+        self.assertIn('localStorage.getItem(c)==="1"', html)
+
+    def test_estilos_solo_bajo_las_clases(self):
+        from pathlib import Path
+
+        css = (Path(settings.BASE_DIR) / "gestion/static/gestion/css/sgr-pro.css").read_text(encoding="utf-8")
+        bloque = css.split("Accesibilidad (D-076)")[1].split("Impresión (D-077)")[0]
+        for linea in bloque.splitlines():
+            if "{" in linea and not linea.strip().startswith(".sgr-accesibilidad"):
+                self.assertIn("html.sgr-", linea)
+
+
+class ImprimirTests(TestCase):
+    """CP-INF-005: botón Imprimir en resumen, tubo y ficha; la impresión oculta menú y botones."""
+
+    def setUp(self):
+        self.coord = User.objects.create_user("coord_imp", password=CLAVE)
+        self.coord.groups.add(Group.objects.get_or_create(name="COORDINADOR")[0])
+        self.client.login(username="coord_imp", password=CLAVE)
+
+    def test_boton_en_resumen_y_tubo(self):
+        for nombre in ("gestion:resumen", "gestion:tubo"):
+            with self.subTest(nombre):
+                self.assertContains(self.client.get(reverse(nombre)), "data-sgr-imprimir")
+
+    def test_boton_en_ficha(self):
+        from pathlib import Path
+
+        html = (Path(settings.BASE_DIR) / "gestion/templates/gestion/ficha_funcionario.html").read_text(encoding="utf-8")
+        self.assertIn("data-sgr-imprimir", html)
+
+    def test_css_de_impresion(self):
+        from pathlib import Path
+
+        css = (Path(settings.BASE_DIR) / "gestion/static/gestion/css/sgr-pro.css").read_text(encoding="utf-8")
+        impresion = css.split("@media print")[-1]
+        for selector in (".sgr-header", "nav", ".btn", "footer"):
+            self.assertIn(selector, impresion)

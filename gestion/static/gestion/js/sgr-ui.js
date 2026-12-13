@@ -7,6 +7,23 @@
   doc.classList.add("sgr-js");
   const quieto = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
+  /* Accesibilidad (D-076): letra grande y alto contraste, recordados en este navegador */
+  document.querySelectorAll("[data-sgr-acc]").forEach((boton) => {
+    const clase = boton.dataset.sgrAcc;
+    const pintar = () => boton.setAttribute("aria-pressed", doc.classList.contains(clase) ? "true" : "false");
+    pintar();
+    boton.addEventListener("click", () => {
+      const activo = doc.classList.toggle(clase);
+      try { localStorage.setItem(clase, activo ? "1" : "0"); } catch (e) { /* modo privado */ }
+      pintar();
+    });
+  });
+
+  /* Imprimir (D-077) */
+  document.querySelectorAll("[data-sgr-imprimir]").forEach((boton) => {
+    boton.addEventListener("click", () => window.print());
+  });
+
   /* Barra de carga al navegar */
   const loader = document.createElement("div");
   loader.className = "sgr-loader";

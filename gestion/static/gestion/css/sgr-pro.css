@@ -660,3 +660,43 @@ button[disabled]#sgr-guardar-gestion { cursor: not-allowed; }
 .sgr-analisis-datos dt { font-size: .74rem; text-transform: uppercase; letter-spacing: .05em; color: #64748b; font-weight: 700; }
 .sgr-analisis-datos dd { margin-top: .2rem; font-size: .88rem; }
 .sgr-analisis-h3 { font-weight: 700; margin-bottom: .4rem; }
+
+
+/* --- Accesibilidad (D-076): solo actúa si la persona activa los botones de la barra superior --- */
+html.sgr-letra-grande { font-size: 118.75%; }
+@media (min-width: 1024px) {
+  html.sgr-letra-grande .sgr-layout { grid-template-columns: 320px minmax(0, 1fr) !important; }
+}
+.sgr-accesibilidad .btn[aria-pressed="true"] { box-shadow: inset 0 0 0 2px currentColor; }
+html.sgr-alto-contraste body { color: #000; }
+html.sgr-alto-contraste main [class*="text-base-content/"],
+html.sgr-alto-contraste main .ls-meta,
+html.sgr-alto-contraste main .ls-nota,
+html.sgr-alto-contraste main .text-sm,
+html.sgr-alto-contraste main .text-xs { color: #000 !important; }
+html.sgr-alto-contraste main a:not(.btn) { text-decoration: underline; text-underline-offset: 2px; }
+html.sgr-alto-contraste main .ls-panel,
+html.sgr-alto-contraste main .card,
+html.sgr-alto-contraste main .input,
+html.sgr-alto-contraste main .select,
+html.sgr-alto-contraste main .textarea,
+html.sgr-alto-contraste main table td,
+html.sgr-alto-contraste main table th { border-color: #000 !important; }
+html.sgr-alto-contraste main .ls-panel { border-width: 2px; border-style: solid; }
+html.sgr-alto-contraste :focus-visible { outline: 3px solid #000 !important; outline-offset: 2px; }
+html.sgr-alto-contraste .sgr-header :focus-visible { outline-color: #fff !important; }
+
+/* --- Impresión (D-077): solo el contenido, sin menú, barra ni botones --- */
+@media print {
+  .sgr-header, footer, nav, aside.sgr-sidebar, .sgr-sidebar, .drawer-side, .sgr-toasts, .sgr-loader,
+  .ls-acciones, .btn, form[method="get"], [role="group"][aria-label^="Exportar"] { display: none !important; }
+  body, main, .ls-panel { background: #fff !important; box-shadow: none !important; }
+  main { padding: 0 !important; margin: 0 !important; width: 100% !important; }
+  .sgr-layout { display: block !important; min-height: 0 !important; }
+  .sgr-toasts, .sgr-loader { display: none !important; }
+  a { color: #000 !important; text-decoration: none !important; }
+  .ls-panel, table, tr, figure { break-inside: avoid; }
+  canvas { max-width: 100% !important; }
+  .sgr-impreso { display: block !important; }
+}
+.sgr-impreso { display: none; }

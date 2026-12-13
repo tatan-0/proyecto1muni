@@ -2,4 +2,5 @@
     <span class="text-sm font-semibold">Exportar:</span>
     <a class="btn btn-outline btn-sm" href="{% url 'gestion:exportar' que %}?{{ filtros }}{% if filtros %}&{% endif %}formato=xlsx">Excel (XLSX)</a>
     <a class="btn btn-outline btn-sm" href="{% url 'gestion:exportar' que %}?{{ filtros }}{% if filtros %}&{% endif %}formato=csv">CSV</a>
+    <button type="button" class="btn btn-outline btn-sm" data-sgr-imprimir>Imprimir</button>
 </div>

@@ -12,6 +12,8 @@
     <meta name="theme-color" content="#800000">
     <link rel="icon" type="image/png" href="{% static 'gestion/img/favicon.png' %}">
     <link rel="apple-touch-icon" href="{% static 'gestion/img/apple-touch-icon.png' %}">
+    {# Accesibilidad (D-076): se aplica antes de pintar para que no parpadee. #}
+    <script>(function(){try{var d=document.documentElement;["sgr-letra-grande","sgr-alto-contraste"].forEach(function(c){if(localStorage.getItem(c)==="1")d.classList.add(c);});}catch(e){}})();</script>
 </head>
 <body class="min-h-screen bg-base-200 text-base-content">
     <svg class="sr-only" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
@@ -37,6 +39,10 @@
                 </a>
             </div>
             <div class="navbar-end gap-2 sm:gap-4">
+                <div class="sgr-accesibilidad flex gap-1" role="group" aria-label="Accesibilidad">
+                    <button type="button" class="btn btn-sm sgr-salir" data-sgr-acc="sgr-letra-grande" aria-pressed="false" title="Letra más grande">A+<span class="sr-only"> Letra más grande</span></button>
+                    <button type="button" class="btn btn-sm sgr-salir" data-sgr-acc="sgr-alto-contraste" aria-pressed="false" title="Alto contraste"><span aria-hidden="true">◐</span><span class="sr-only">Alto contraste</span></button>
+                </div>
                 {% if request.user.is_authenticated %}
                     <span class="sgr-usuario hidden sm:inline-flex"><span class="sgr-avatar" aria-hidden="true">{{ request.user.get_username|slice:":2" }}</span>{{ request.user.get_full_name|default:request.user.get_username }}</span>
                     <form method="post" action="{% url 'gestion:logout' %}">
@@ -112,6 +118,7 @@
         {% endif %}
 
         <main class="municipal-main min-h-[70vh] px-4 py-7 sm:px-7 sm:py-9 lg:px-9">
+            <p class="sgr-impreso text-sm">Municipalidad de La Serena · Sistema de Gestión de Resultados · impreso el {% now "d-m-Y H:i" %}</p>
         {% if messages %}
             <div class="sgr-toasts" aria-live="polite">
                 {% for message in messages %}
