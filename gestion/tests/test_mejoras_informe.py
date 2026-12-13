@@ -123,3 +123,39 @@ class EvidenciaPdfEnTareaTests(TestCase):
         self.assertNotIn("acta", evidencia.imagen.name)
         self.client.login(username="deleg_pdf", password=CLAVE)
         self.assertContains(self.client.get(reverse("gestion:revisar_tarea", args=[tarea.pk])), "Abrir PDF de evidencia")
+
+
+# --- CP-INF-003: accesos denegados en la auditoría --------------------------------------
+class AccesoDenegadoAuditadoTests(TestCase):
+    def setUp(self):
+        self.func = User.objects.create_user("func_403", password=CLAVE)
+        self.func.groups.add(Group.objects.get_or_create(name="FUNCIONARIO")[0])
+        self.coord = User.objects.create_user("coord_403", password=CLAVE)
+        self.coord.groups.add(Group.objects.get_or_create(name="COORDINADOR")[0])
+
+    def test_403_queda_registrado_sin_query_string(self):
+        from gestion.models import RegistroAuditoria
+
+        self.client.login(username="func_403", password=CLAVE)
+        r = self.client.get(reverse("gestion:panel_cumplimiento") + "?telefono=+56912345678")
+        self.assertEqual(r.status_code, 403)
+        registro = RegistroAuditoria.objects.get(accion="acceso_denegado")
+        self.assertEqual(registro.usuario, self.func)
+        self.assertEqual(registro.entidad_id, "panel_cumplimiento")
+        self.assertIn("GET /", registro.detalle)
+        self.assertNotIn("56912345678", registro.detalle)
+
+    def test_respuesta_permitida_no_se_registra(self):
+        from gestion.models import RegistroAuditoria
+
+        self.client.login(username="coord_403", password=CLAVE)
+        self.assertEqual(self.client.get(reverse("gestion:panel_cumplimiento")).status_code, 200)
+        self.assertFalse(RegistroAuditoria.objects.filter(accion="acceso_denegado").exists())
+
+    def test_se_filtra_en_la_pantalla_de_auditoria(self):
+        self.client.login(username="func_403", password=CLAVE)
+        self.client.get(reverse("gestion:panel_cumplimiento"))
+        self.client.logout()
+        self.client.login(username="coord_403", password=CLAVE)
+        r = self.client.get(reverse("gestion:auditoria"), {"accion": "acceso_denegado"})
+        self.assertContains(r, "panel_cumplimiento")
