@@ -1,0 +1,48 @@
+# Integración continua (D-079): en cada push y pull request corre las pruebas del SGR.
+# Usa SQLite y datos ficticios de las propias pruebas; no necesita secretos.
+name: Pruebas
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pruebas-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  pruebas:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      DJANGO_DEBUG: "True"
+      DB_ENGINE: sqlite
+      PYTHONUTF8: "1"
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Dependencias del sistema (mysqlclient)
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libmysqlclient-dev pkg-config
+
+      - name: Dependencias de Python
+        run: python -m pip install -r requirements.txt
+
+      - name: Revisión de Django
+        run: python manage.py check
+
+      - name: Migraciones al día
+        run: python manage.py makemigrations --check --dry-run
+
+      - name: Archivos estáticos
+        run: python manage.py collectstatic --noinput -v0
+
+      - name: Pruebas
+        run: python manage.py test --parallel auto

@@ -183,7 +183,7 @@ class AccesibilidadTests(TestCase):
         css = (Path(settings.BASE_DIR) / "gestion/static/gestion/css/sgr-pro.css").read_text(encoding="utf-8")
         bloque = css.split("Accesibilidad (D-076)")[1].split("Impresión (D-077)")[0]
         for linea in bloque.splitlines():
-            if "{" in linea and not linea.strip().startswith(".sgr-accesibilidad"):
+            if "{" in linea and not linea.strip().startswith((".sgr-accesibilidad", "@media")):
                 self.assertIn("html.sgr-", linea)
 
 
