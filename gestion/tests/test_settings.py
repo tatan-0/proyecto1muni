@@ -45,6 +45,38 @@ class SettingsEnvironmentTests(unittest.TestCase):
         self.assertNotEqual(missing_hosts.returncode, 0)
         self.assertIn("DJANGO_ALLOWED_HOSTS", missing_hosts.stderr)
 
+    def test_production_https_on_by_default_without_django_https(self):
+        """D-12: con DEBUG=False y sin DJANGO_HTTPS, HTTPS queda activo."""
+        environment = os.environ.copy()
+        for key in ("DJANGO_HTTPS", "DB_ENGINE", "DB_NAME", "DB_USER", "DB_PASSWORD", "DB_HOST", "DB_PORT"):
+            environment.pop(key, None)
+        environment.update(
+            DJANGO_DEBUG="False",
+            DJANGO_SECRET_KEY="test-only-secret-long-enough-for-settings-import",
+            DJANGO_ALLOWED_HOSTS="sgr.example.cl",
+            DB_ENGINE="mysql",
+            DB_NAME="sgr_test",
+            DB_USER="sgr_user",
+            DB_PASSWORD="test-only-password",
+            DB_HOST="db.example.test",
+        )
+        result = subprocess.run(
+            [
+                sys.executable,
+                "-c",
+                "import config.settings as s; "
+                "print(s.SESSION_COOKIE_SECURE, s.CSRF_COOKIE_SECURE, s.SECURE_SSL_REDIRECT, s.SECURE_HSTS_SECONDS)",
+            ],
+            capture_output=True,
+            text=True,
+            env=environment,
+            check=False,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        cookie_sesion, cookie_csrf, redireccion, hsts = result.stdout.split()
+        self.assertEqual((cookie_sesion, cookie_csrf, redireccion), ("True", "True", "True"))
+        self.assertGreater(int(hsts), 0)
+
     def test_production_settings_load_with_https_and_proxy_configuration(self):
         result = self.run_settings_import(
             DJANGO_DEBUG="False",
@@ -62,8 +94,10 @@ class SettingsEnvironmentTests(unittest.TestCase):
         self.assertIn("health/", result.stdout)
 
     def test_production_settings_without_https_keep_http_working(self):
+        # Desde D-12, el modo solo HTTP se pide de forma explícita con DJANGO_HTTPS=False.
         result = self.run_settings_import(
             DJANGO_DEBUG="False",
+            DJANGO_HTTPS="False",
             DJANGO_SECRET_KEY="test-only-secret-long-enough-for-settings-import",
             DJANGO_ALLOWED_HOSTS="sgr.example.cl",
             DB_ENGINE="mysql",
