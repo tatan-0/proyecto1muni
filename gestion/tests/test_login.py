@@ -1,5 +1,6 @@
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
+from django.core.cache import cache
 from django.test import TestCase
 from django.urls import reverse
 
@@ -74,3 +75,30 @@ class LoginLogoutTests(TestCase):
             f"{self.login_url}?next={self.dashboard_url}",
             fetch_redirect_response=False,
         )
+
+
+class LoginCredencialesEnBlancoTests(TestCase):
+    def setUp(self):
+        cache.clear()
+        get_user_model().objects.create_user("usuario_blanco", password="test-pass-123")
+        self.login_url = reverse("gestion:login")
+
+    def tearDown(self):
+        cache.clear()
+
+    def test_login_rejects_blank_credentials(self):
+        """Usuario y/o contraseña en blanco: vuelve el formulario con errores y no hay sesión."""
+        casos = (
+            {"username": "", "password": ""},
+            {"username": "", "password": "test-pass-123"},
+            {"username": "usuario_blanco", "password": ""},
+        )
+        for datos in casos:
+            with self.subTest(datos=datos):
+                response = self.client.post(self.login_url, datos)
+
+                self.assertEqual(response.status_code, 200)
+                self.assertIn("form", response.context)
+                self.assertTrue(response.context["form"].errors)
+                self.assertNotIn("_auth_user_id", self.client.session)
+

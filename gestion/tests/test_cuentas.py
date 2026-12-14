@@ -110,6 +110,31 @@ class RolesUsuariosTests(TestCase):
         self.assertIn("sector", form.errors)
         self.assertIn("Un funcionario debe tener un sector asignado.", form.errors["sector"])
 
+    def test_crear_cuenta_queda_auditada_sin_contrasena(self):
+        from gestion.models import RegistroAuditoria
+
+        clave = "Clave-Ficticia-Alta-2026!"
+        respuesta = self.client.post(reverse("gestion:usuario_crear"), {
+            "username": "cuenta_ficticia",
+            "first_name": "Cuenta",
+            "last_name": "Ficticia",
+            "email": "",
+            "rol": "COORDINADOR",
+            "sector": "",
+            "password1": clave,
+            "password2": clave,
+        })
+
+        self.assertEqual(respuesta.status_code, 302)
+        creado = User.objects.get(username="cuenta_ficticia")
+        registro = RegistroAuditoria.objects.get(accion="crear", entidad="usuario", entidad_id=str(creado.pk))
+        self.assertEqual(registro.usuario, self.admin)
+        texto = " ".join(
+            str(getattr(registro, campo.attname)) for campo in RegistroAuditoria._meta.concrete_fields
+        )
+        self.assertNotIn(clave, texto)
+        self.assertNotIn(creado.password, texto)
+
     def test_lista_muestra_funcionario_en_lugar_del_nombre_interno(self):
         usuario = User.objects.create_user("funcionario", password="Clave123!")
         usuario.groups.add(Group.objects.create(name="PROFESIONAL"))
