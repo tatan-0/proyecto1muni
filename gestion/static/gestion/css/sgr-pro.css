@@ -662,6 +662,42 @@ button[disabled]#sgr-guardar-gestion { cursor: not-allowed; }
 .sgr-analisis-h3 { font-weight: 700; margin-bottom: .4rem; }
 
 
+/* --- Menú del usuario (D-084): el mismo distintivo de la cabecera abre ficha, contraseña y salida --- */
+.sgr-usuario-menu { position: relative; }
+.sgr-usuario-menu > summary { list-style: none; cursor: pointer; user-select: none; transition: background .2s, border-color .2s; }
+.sgr-usuario-menu > summary::-webkit-details-marker { display: none; }
+.sgr-usuario-menu > summary:hover, .sgr-usuario-menu[open] > summary { background: rgba(255, 255, 255, .18); border-color: rgba(255, 255, 255, .4); }
+.sgr-usuario-flecha { opacity: .8; transition: transform .25s var(--sgr-ease); }
+.sgr-usuario-menu[open] .sgr-usuario-flecha { transform: rotate(180deg); }
+.sgr-usuario-lista {
+  position: absolute; right: 0; top: calc(100% + .5rem); z-index: 50; min-width: 13.5rem; margin: 0; padding: .4rem; list-style: none;
+  background: var(--sgr-blanco); border: 1px solid var(--sgr-borde); border-radius: 12px; box-shadow: var(--sgr-sombra-3);
+  animation: sgr-sube .25s var(--sgr-ease) both;
+}
+.sgr-usuario-lista a, .sgr-usuario-lista button {
+  display: flex; align-items: center; gap: .6rem; width: 100%; padding: .55rem .7rem; border: 0; border-radius: 8px;
+  background: transparent; color: var(--sgr-tinta); font: inherit; font-size: .88rem; font-weight: 600; text-align: left; cursor: pointer; text-decoration: none;
+}
+.sgr-usuario-lista svg { flex: none; color: var(--sgr-gris); }
+.sgr-usuario-lista a:hover, .sgr-usuario-lista button:hover { background: var(--sgr-rojo-50); color: var(--sgr-rojo); }
+.sgr-usuario-lista a:hover svg, .sgr-usuario-lista button:hover svg { color: currentColor; }
+.sgr-usuario-sep { margin-top: .3rem; padding-top: .3rem; border-top: 1px solid var(--sgr-borde); }
+@media (max-width: 39.99rem) { .sgr-usuario-menu { display: none; } }
+.sgr-usuario-menu .sgr-usuario, .sgr-header .sgr-salir { white-space: nowrap; }
+@media (max-width: 63.99rem) { .sgr-usuario-nombre { display: none; } .sgr-usuario-menu .sgr-usuario { padding-right: .55rem; } }
+@media (min-width: 40rem) and (max-width: 63.99rem) { .sgr-usuario-menu .sgr-usuario { display: inline-flex; } }
+
+/* Celular angosto: que el nombre del municipio no choque con A+, ◐ y Cerrar sesión */
+@media (max-width: 39.99rem) {
+  .sgr-header .navbar { padding-inline: .6rem !important; }
+  .sgr-header .navbar-end { flex: none; gap: .3rem !important; }
+  .sgr-marca { gap: .5rem !important; }
+  .sgr-marca > span:last-child > span:first-child { font-size: .62rem; letter-spacing: .03em; }
+  .sgr-escudo-img { height: 2rem; }
+  .sgr-header .btn-sm { padding-inline: .5rem; white-space: nowrap; }
+  .sgr-menu-btn { margin-right: .35rem !important; width: 2.25rem; height: 2.25rem; }
+}
+
 /* --- Accesibilidad (D-076): solo actúa si la persona activa los botones de la barra superior --- */
 html.sgr-letra-grande { font-size: 118.75%; }
 @media (min-width: 1024px) {
@@ -686,7 +722,7 @@ html.sgr-oscuro .table thead th, html.sgr-oscuro .table thead td { background: #
 html.sgr-oscuro .table-zebra tbody tr:nth-child(even) > * { background: #181b20; }
 html.sgr-oscuro .table td, html.sgr-oscuro .table th { border-color: #262b33 !important; }
 html.sgr-oscuro .btn-outline { background: transparent !important; border-color: #424955 !important; color: var(--sgr-tinta) !important; }
-html.sgr-oscuro .btn-outline:hover, html.sgr-oscuro .btn-ghost:hover { color: #f2a0a0 !important; border-color: #f2a0a0 !important; }
+html.sgr-oscuro .btn-outline:hover, html.sgr-oscuro .btn-ghost:hover, html.sgr-oscuro .sgr-usuario-lista a:hover, html.sgr-oscuro .sgr-usuario-lista button:hover { color: #f2a0a0 !important; border-color: #f2a0a0 !important; }
 html.sgr-oscuro .btn-outline.btn-error { color: #f4a3a3 !important; border-color: #8f3a3a !important; }
 html.sgr-oscuro .btn-neutral { background: #2c3440 !important; border-color: #3a4350 !important; }
 html.sgr-oscuro .input, html.sgr-oscuro .select, html.sgr-oscuro .textarea, html.sgr-oscuro .file-input { background-color: #0f1216 !important; border-color: #3a414c !important; color: var(--sgr-tinta); }

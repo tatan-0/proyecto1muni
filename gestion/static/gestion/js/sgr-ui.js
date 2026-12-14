@@ -19,6 +19,14 @@
     });
   });
 
+  /* Menú del usuario (D-084): se cierra al hacer clic fuera o con Escape */
+  document.querySelectorAll(".sgr-usuario-menu").forEach((menu) => {
+    document.addEventListener("click", (e) => { if (menu.open && !menu.contains(e.target)) menu.open = false; });
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && menu.open) { menu.open = false; menu.querySelector("summary").focus(); }
+    });
+  });
+
   /* Imprimir (D-077) */
   document.querySelectorAll("[data-sgr-imprimir]").forEach((boton) => {
     boton.addEventListener("click", () => window.print());
