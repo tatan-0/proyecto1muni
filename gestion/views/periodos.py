@@ -25,8 +25,10 @@ def _errores(request, error):
 @login_required
 def periodos_lista(request):
     _solo_admin_o_coordinador(request.user)
+    q = request.GET.get("q", "").strip()[:80]
     return render(request, "gestion/periodos_lista.html", {
-        "periodos": PeriodoMedicion.objects.all(),
+        "periodos": servicio.buscar_periodos(PeriodoMedicion.objects.all(), q),
+        "q": q,
         "vigente": servicio.periodo_vigente(),
     })
 

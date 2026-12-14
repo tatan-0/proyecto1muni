@@ -82,7 +82,7 @@ Permisos verificados en el servidor:
 
 ## Mejoras del informe final (rama `feat/mejoras-informe`)
 
-Ejecutado el **2026-12-13**, con TDD. Casos `CP-INF-001` a `CP-INF-034` en [plan-pruebas-unitarias.md](plan-pruebas-unitarias.md). Ninguna cambia el diseño de las pantallas: lo nuevo son dos botones chicos en la barra superior y "Imprimir" junto a "Exportar".
+Ejecutado el **2026-12-13**, con TDD. Casos `CP-INF-001` a `CP-INF-037` en [plan-pruebas-unitarias.md](plan-pruebas-unitarias.md). Ninguna cambia el diseño de las pantallas: lo nuevo son dos botones chicos en la barra superior y "Imprimir" junto a "Exportar".
 
 | Mejora | Implementación (archivos · commit) | Pruebas | Resultado |
 |---|---|---|---|
@@ -96,6 +96,7 @@ Ejecutado el **2026-12-13**, con TDD. Casos `CP-INF-001` a `CP-INF-034` en [plan
 | Enlace de recuperación de 1 hora | `PASSWORD_RESET_TIMEOUT`, `recuperar_correo.html` (D-081) | `RecuperarClaveTests` | PASS |
 | Buscar en el tubo | `views/tubo.filtrar` (`q`), `tubo.html` (D-082) | `BusquedaTuboTests` | PASS |
 | Menú del usuario (ficha, contraseña, salida) | `base.html`, `sgr-pro.css`, `sgr-ui.js` (D-084) | `MenuUsuarioTests` (CP-INF-034) + revisión visual | PASS |
+| Buscar en períodos de medición | `periodos_lista.html`, `views/periodos.py`, `services/periodos.py` (D-085) | `BuscarPeriodosTests` (CP-INF-035 a 037) + revisión visual | PASS |
 | Integración continua | `.github/workflows/pruebas.yml` · `f55b0f2` (D-079) | suite completa en serie y en paralelo (383 pruebas) | PASS |
 
 ## Funcionalidades opcionales no implementadas
