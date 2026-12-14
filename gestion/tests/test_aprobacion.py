@@ -185,3 +185,34 @@ class AprobacionTests(TestCase):
         resp = self.client.post(reverse("gestion:revisar_tarea", args=[tareas["en_revision"].pk]), {"accion": "aprobar"})
         self.assertEqual(resp.status_code, 404)
         self.assertEqual(Gestion.objects.count(), 1)
+
+
+class GestionDesdeTareaSinPerfilTests(TestCase):
+    """OBS-A10: sin perfil SGR no se crea gestión, pero queda un aviso en el log."""
+
+    def test_sin_perfil_sgr_devuelve_none_y_registra_aviso(self):
+        from gestion.models import Gestion
+        from gestion.services.gestiones import gestion_desde_tarea
+
+        coord = usuario("coord_obs", "COORDINADOR")
+        prof = usuario("prof_sin_perfil", "PROFESIONAL")
+        cargo = Cargo.objects.create(nombre="Cargo ficticio OBS")
+        ind = Indicador.objects.create(
+            nombre="Indicador ficticio", cargo=cargo, ponderador=100, meta_trimestral=12, unidad_medida="acciones",
+        )
+        tarea = Tarea.objects.create(
+            titulo="Tarea ficticia", descripcion="d", fecha_limite="2026-12-31",
+            creada_por=coord, profesional=prof, delegado=usuario("deleg_obs", "DELEGADO"),
+            indicador=ind, estado="aprobada",
+        )
+
+        with self.assertLogs("gestion.services.gestiones", level="WARNING") as registro:
+            resultado = gestion_desde_tarea(tarea, coord)
+
+        self.assertIsNone(resultado)
+        self.assertFalse(Gestion.objects.filter(tarea=tarea).exists())
+        self.assertEqual(len(registro.records), 1)
+        mensaje = registro.records[0].getMessage()
+        self.assertIn(f"tarea={tarea.pk}", mensaje)
+        self.assertIn(f"usuario={prof.pk}", mensaje)
+        self.assertNotIn("prof_sin_perfil", mensaje)
