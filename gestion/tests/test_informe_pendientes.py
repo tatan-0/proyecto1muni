@@ -199,3 +199,35 @@ class MenuUsuarioTests(TestCase):
         self.assertIn(f'href="{reverse("cambiar_clave")}"', menu)
         self.assertIn(f'action="{reverse("gestion:logout")}"', menu)
         self.assertIn("csrfmiddlewaretoken", menu)
+
+
+class BuscarPeriodosTests(TestCase):
+    """CP-INF-035 a 037: buscador en la lista de períodos de medición."""
+
+    def setUp(self):
+        from datetime import date
+
+        coord = User.objects.create_user("coord_per", password="Clave-Prueba-2026!")
+        coord.groups.add(Group.objects.get_or_create(name="COORDINADOR")[0])
+        self.client.login(username="coord_per", password="Clave-Prueba-2026!")
+        PeriodoMedicion.objects.create(nombre="Trimestre Julio", fecha_inicio=date(2026, 7, 10), fecha_termino=date(2026, 9, 30), estado="CERRADO")
+        PeriodoMedicion.objects.create(nombre="2026 - T4", fecha_inicio=date(2026, 10, 1), fecha_termino=date(2026, 12, 31))
+        PeriodoMedicion.objects.create(nombre="Prueba antigua", fecha_inicio=date(2025, 1, 1), fecha_termino=date(2025, 3, 31))
+
+    def nombres(self, **params):
+        r = self.client.get(reverse("gestion:periodos_lista"), params)
+        self.assertEqual(r.status_code, 200)
+        return sorted(p.nombre for p in r.context["periodos"])
+
+    def test_buscar_por_nombre(self):
+        self.assertEqual(self.nombres(q="julio"), ["Trimestre Julio"])
+
+    def test_buscar_por_anio_o_estado(self):
+        self.assertEqual(self.nombres(q="2025"), ["Prueba antigua"])
+        self.assertEqual(self.nombres(q="cerrado"), ["Trimestre Julio"])
+
+    def test_sin_texto_muestra_todos_y_hay_campo(self):
+        self.assertEqual(len(self.nombres()), 3)
+        r = self.client.get(reverse("gestion:periodos_lista"), {"q": "zzz"})
+        self.assertContains(r, 'type="search"')
+        self.assertContains(r, "Ningún período coincide")

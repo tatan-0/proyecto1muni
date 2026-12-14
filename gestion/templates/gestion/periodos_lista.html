@@ -3,8 +3,15 @@
 {% block content %}
 <section aria-labelledby="page-title">
     {% include "gestion/_banner.html" with titulo="Períodos de medición" subtitulo="Cada período congela los indicadores, ponderadores, metas y parámetros con que se calcula el cumplimiento." %}
-    <div class="ls-acciones">
+    <div class="ls-acciones sgr-acciones-buscar">
         <a class="btn btn-primary" href="{% url 'gestion:periodo_crear' %}">+ Nuevo período</a>
+        {# Buscador (D-085): por nombre, año o estado #}
+        <form method="get" class="sgr-buscar" role="search" aria-label="Buscar períodos">
+            <label for="buscar-periodo" class="sr-only">Buscar períodos</label>
+            <input id="buscar-periodo" class="input w-full" type="search" name="q" value="{{ q }}" maxlength="80" placeholder="Buscar por nombre, año o estado" autocomplete="off">
+            <button class="btn btn-outline" type="submit">Buscar</button>
+            {% if q %}<a class="btn btn-ghost" href="{% url 'gestion:periodos_lista' %}">Limpiar</a>{% endif %}
+        </form>
     </div>
     <div class="ls-panel" style="overflow-x:auto">
         <table class="table w-full">
@@ -21,7 +28,7 @@
                     <td><a class="link" href="{% url 'gestion:periodo_detalle' p.pk %}">Ver detalle</a></td>
                 </tr>
             {% empty %}
-                <tr><td colspan="6" class="py-8 text-center text-base-content/70">Aún no hay períodos. Crea el primero para que el semáforo calcule avances.</td></tr>
+                <tr><td colspan="6" class="py-8 text-center text-base-content/70">{% if q %}Ningún período coincide con «{{ q }}».{% else %}Aún no hay períodos. Crea el primero para que el semáforo calcule avances.{% endif %}</td></tr>
             {% endfor %}
             </tbody>
         </table>

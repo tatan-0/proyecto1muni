@@ -3,7 +3,7 @@ from decimal import Decimal
 
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
-from django.db.models import Sum
+from django.db.models import Q, Sum
 from django.utils import timezone
 
 from gestion.models import (
@@ -164,3 +164,18 @@ def reabrir_periodo(periodo, usuario, motivo, request=None):
     auditar(usuario, "reabrir", periodo, antes=antes, despues=instantanea(periodo),
             detalle=motivo.strip(), request=request)
     return periodo
+
+
+def buscar_periodos(qs, texto):
+    """Filtra períodos por nombre, año de inicio o término, o estado ("abierto"/"cerrado") (D-085)."""
+    texto = (texto or "").strip()[:80]
+    if not texto:
+        return qs
+    filtro = Q(nombre__icontains=texto)
+    if texto.isdigit() and len(texto) == 4:
+        filtro |= Q(fecha_inicio__year=int(texto)) | Q(fecha_termino__year=int(texto))
+    for valor, etiqueta in PeriodoMedicion.Estado.choices:
+        if texto.lower() == etiqueta.lower():
+            filtro |= Q(estado=valor)
+    return qs.filter(filtro)
+

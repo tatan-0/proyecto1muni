@@ -698,6 +698,11 @@ button[disabled]#sgr-guardar-gestion { cursor: not-allowed; }
   .sgr-menu-btn { margin-right: .35rem !important; width: 2.25rem; height: 2.25rem; }
 }
 
+/* --- Buscador junto al botón principal (D-085): misma altura que "+ Nuevo período" --- */
+.sgr-acciones-buscar { align-items: center; }
+.sgr-buscar { display: flex; gap: .5rem; flex: 1 1 22rem; max-width: 40rem; margin-inline: auto; }
+.sgr-buscar .input { flex: 1 1 auto; min-width: 0; height: var(--size, 2.5rem); }
+
 /* --- Accesibilidad (D-076): solo actúa si la persona activa los botones de la barra superior --- */
 html.sgr-letra-grande { font-size: 118.75%; }
 @media (min-width: 1024px) {
