@@ -184,3 +184,18 @@ class BusquedaTuboTests(Base):
     def test_no_salta_el_alcance_de_la_delegacion(self):
         self.client.force_login(self.delegado_centro)
         self.assertEqual(self.numeros("luminaria")[0], set())
+
+
+class MenuUsuarioTests(TestCase):
+    """CP-INF-034: el distintivo del usuario abre su ficha, el cambio de contraseña y la salida."""
+
+    def test_menu_con_ficha_clave_y_salida(self):
+        User.objects.create_user("menu_user", password="Clave-Prueba-2026!", first_name="Ana", last_name="Ficticia")
+        self.client.login(username="menu_user", password="Clave-Prueba-2026!")
+        html = self.client.get(reverse("gestion:mis_tareas")).content.decode()
+        menu = html.split('class="sgr-usuario-menu"')[1].split("</details>")[0]
+        self.assertIn("Ana Ficticia", menu)
+        self.assertIn(f'href="{reverse("gestion:ficha")}"', menu)
+        self.assertIn(f'href="{reverse("cambiar_clave")}"', menu)
+        self.assertIn(f'action="{reverse("gestion:logout")}"', menu)
+        self.assertIn("csrfmiddlewaretoken", menu)

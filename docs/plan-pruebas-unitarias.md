@@ -303,3 +303,4 @@ Módulo **INF**: cierre de sesión por inactividad, evidencia en PDF, auditoría
 | CP-INF-031 | `test_informe_pendientes.BusquedaTuboTests.test_busca_por_texto_numero_y_telefono` | Búsqueda por texto, N° y teléfono | Desarrollo; revisión QA del equipo | PASS — 2026-12-13 |
 | CP-INF-032 | `test_informe_pendientes.BusquedaTuboTests.test_campo_visible_y_filtro_aplicado` | Campo visible y filtro aplicado | Desarrollo; revisión QA del equipo | PASS — 2026-12-13 |
 | CP-INF-033 | `test_informe_pendientes.BusquedaTuboTests.test_no_salta_el_alcance_de_la_delegacion` | La búsqueda respeta la delegación | Desarrollo; revisión QA del equipo | PASS — 2026-12-13 |
+| CP-INF-034 | `test_informe_pendientes.MenuUsuarioTests.test_menu_con_ficha_clave_y_salida` | El menú del usuario enlaza a su ficha, al cambio de contraseña y cierra sesión por POST | Desarrollo; revisión visual | PASS — 2026-12-13 |
