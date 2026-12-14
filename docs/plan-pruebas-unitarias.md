@@ -283,7 +283,7 @@ Módulo **INF**: cierre de sesión por inactividad, evidencia en PDF, auditoría
 | CP-INF-011 | `test_mejoras_informe.AccesoDenegadoAuditadoTests.test_403_queda_registrado_sin_query_string` | 403 auditado sin parámetros de la URL | Desarrollo; revisión QA del equipo | PASS — 2026-12-13 |
 | CP-INF-012 | `test_mejoras_informe.AccesoDenegadoAuditadoTests.test_respuesta_permitida_no_se_registra` | Acceso permitido no se audita como denegado | Desarrollo; revisión QA del equipo | PASS — 2026-12-13 |
 | CP-INF-013 | `test_mejoras_informe.AccesoDenegadoAuditadoTests.test_se_filtra_en_la_pantalla_de_auditoria` | Se filtra en la pantalla de Auditoría | Desarrollo; revisión QA del equipo | PASS — 2026-12-13 |
-| CP-INF-014 | `test_mejoras_informe.AccesibilidadTests.test_botones_en_la_barra_superior` | Botones A+ y contraste en la barra superior | Desarrollo; revisión QA del equipo | PASS — 2026-12-13 |
+| CP-INF-014 | `test_mejoras_informe.AccesibilidadTests.test_botones_en_la_barra_superior` | Botones A+ y modo oscuro en la barra superior | Desarrollo; revisión QA del equipo | PASS — 2026-12-13 |
 | CP-INF-015 | `test_mejoras_informe.AccesibilidadTests.test_por_defecto_html_sin_clases_de_accesibilidad` | Por defecto la página no cambia | Desarrollo; revisión QA del equipo | PASS — 2026-12-13 |
 | CP-INF-016 | `test_mejoras_informe.AccesibilidadTests.test_estilos_solo_bajo_las_clases` | El CSS nuevo solo actúa con las clases activas | Desarrollo; revisión QA del equipo | PASS — 2026-12-13 |
 | CP-INF-017 | `test_mejoras_informe.ImprimirTests.test_boton_en_resumen_y_tubo` | Botón Imprimir en resumen y tubo | Desarrollo; revisión QA del equipo | PASS — 2026-12-13 |

@@ -89,7 +89,7 @@ Ejecutado el **2026-12-13**, con TDD. Casos `CP-INF-001` a `CP-INF-033` en [plan
 | Cierre de sesión por inactividad | `config/settings.py` (`SGR_SESION_MINUTOS`) · `955d5ff` (D-073) | `SesionTests` | PASS |
 | Evidencia en PDF comprobada por su firma | `validators.validar_evidencia` / `tipo_por_firma`, `Evidencia.imagen` y `Gestion.foto_evidencia` como `FileField` (migración 0029), enlaces "Ver PDF" · `955d5ff` (D-074) | `EvidenciaPorFirmaTests`, `EvidenciaPdfEnTareaTests` | PASS |
 | Auditoría de accesos denegados | `middleware.AuditarAccesoDenegadoMiddleware` · `c873803` (D-075) | `AccesoDenegadoAuditadoTests` | PASS |
-| Accesibilidad (letra grande, alto contraste) | `base.html`, `cuenta_base.html`, `sgr-ui.js`, `sgr-pro.css` · `9f2e1f9` (D-076) | `AccesibilidadTests` + revisión visual | PASS |
+| Accesibilidad (letra grande, modo oscuro) | `base.html`, `cuenta_base.html`, `sgr-ui.js`, `sgr-pro.css` · `9f2e1f9` (D-076), modo oscuro (D-083) | `AccesibilidadTests` + revisión visual | PASS |
 | Imprimir resumen, tubo y ficha | `_exportar.html`, `ficha_funcionario.html`, `@media print` · `9f2e1f9` (D-077) | `ImprimirTests` + revisión visual | PASS |
 | Respaldo | `services/respaldo.py`, comando `respaldo` · `ba812ee` (D-078) | `RespaldoTests` + restauración de la base de volumen | PASS |
 | Evidencias con permisos | `services/archivos.py`, `views/archivos.py`, `/archivos/<tipo>/<id>/`; sin `/media/` público (D-080) | `EvidenciaProtegidaTests` | PASS |
