@@ -7,7 +7,7 @@
   doc.classList.add("sgr-js");
   const quieto = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-  /* Accesibilidad (D-076): letra grande y alto contraste, recordados en este navegador */
+  /* Accesibilidad (D-076): letra grande y modo oscuro (D-083), recordados en este navegador */
   document.querySelectorAll("[data-sgr-acc]").forEach((boton) => {
     const clase = boton.dataset.sgrAcc;
     const pintar = () => boton.setAttribute("aria-pressed", doc.classList.contains(clase) ? "true" : "false");

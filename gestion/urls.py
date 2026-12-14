@@ -11,6 +11,7 @@ from gestion.views import gestiones as gestiones_views
 from gestion.views import mensajeria as mensajeria_views
 from gestion.views import periodos as periodos_views
 from gestion.views import control as control_views
+from gestion.views.archivos import archivo_evidencia
 from gestion.views import social as social_views
 from gestion.views import tubo as tubo_views
 from gestion.views import actividades as actividades_views
@@ -42,6 +43,7 @@ urlpatterns = [
     path("gestiones/<int:pk>/comentar/", control_views.comentar_gestion, name="comentar_gestion"),
     path("agenda/<int:pk>/comentar/", control_views.comentar_compromiso, name="comentar_compromiso"),
     path("exportar/<slug:que>/", control_views.exportar, name="exportar"),
+    path("archivos/<slug:tipo>/<int:pk>/", archivo_evidencia, name="archivo_evidencia"),
     path("social/", social_views.casos_lista, name="casos"),
     path("social/nuevo/", social_views.caso_crear, name="caso_crear"),
     path("social/<int:pk>/", social_views.caso_detalle, name="caso_detalle"),

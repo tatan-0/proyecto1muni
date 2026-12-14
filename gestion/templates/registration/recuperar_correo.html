@@ -3,6 +3,8 @@
 Para elegir una nueva contraseña, abre este enlace:
 {{ protocol }}://{{ domain }}{% url 'password_reset_confirm' uidb64=uid token=token %}
 
+El enlace vence en 1 hora y sirve una sola vez.
+
 Tu nombre de usuario es: {{ user.get_username }}
 
 Si no pediste este cambio, ignora este mensaje: tu contraseña no se modificará.{% endautoescape %}

@@ -152,6 +152,8 @@ SESSION_COOKIE_AGE = SESION_MINUTOS * 60
 SESSION_SAVE_EVERY_REQUEST = True
 SESSION_EXPIRE_AT_BROWSER_CLOSE = True
 SESSION_COOKIE_HTTPONLY = True
+# Recuperar contraseña (D-081): el enlace del correo vence en una hora y sirve una sola vez.
+PASSWORD_RESET_TIMEOUT = 60 * 60
 
 # Configuración de correo para recuperación de contraseña.
 if os.environ.get("EMAIL_HOST"):

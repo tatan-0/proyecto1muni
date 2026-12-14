@@ -20,6 +20,7 @@
                 <select id="f-resp" name="responsable" class="select w-full"><option value="">Todos</option>{% for r in responsables %}<option value="{{ r.pk }}" {% if f.responsable == r.pk|stringformat:"s" %}selected{% endif %}>{{ r.nombre }}</option>{% endfor %}</select></div>
             <div class="form-control gap-1"><label for="f-est" class="text-sm font-semibold">Estado</label>
                 <select id="f-est" name="estado" class="select w-full"><option value="">Todos</option>{% for v, n in estados %}<option value="{{ v }}" {% if f.estado == v %}selected{% endif %}>{{ n }}</option>{% endfor %}</select></div>
+            <div class="form-control gap-1"><label for="f-q" class="text-sm font-semibold">Buscar</label><input id="f-q" type="search" name="q" value="{{ f.q }}" maxlength="100" placeholder="N°, solicitante o actividad" class="input w-full"></div>
             <div class="form-control gap-1"><label for="f-ter" class="text-sm font-semibold">Territorio</label><input id="f-ter" name="territorio" value="{{ f.territorio }}" class="input w-full"></div>
             <div class="form-control gap-1"><label for="f-desde" class="text-sm font-semibold">Compromiso desde</label><input id="f-desde" type="date" name="desde" value="{{ f.desde }}" class="input w-full"></div>
             <div class="form-control gap-1"><label for="f-hasta" class="text-sm font-semibold">Compromiso hasta</label><input id="f-hasta" type="date" name="hasta" value="{{ f.hasta }}" class="input w-full"></div>

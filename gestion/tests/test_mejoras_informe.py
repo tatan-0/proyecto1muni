@@ -162,7 +162,7 @@ class AccesoDenegadoAuditadoTests(TestCase):
 
 
 class AccesibilidadTests(TestCase):
-    """CP-INF-004: botones de letra grande y alto contraste; por defecto nada cambia."""
+    """CP-INF-004: botones de letra grande y modo oscuro; por defecto nada cambia."""
 
     def test_botones_en_la_barra_superior(self):
         User.objects.create_user("acc_user", password=CLAVE)
@@ -170,7 +170,7 @@ class AccesibilidadTests(TestCase):
         r = self.client.get(reverse("gestion:mis_tareas"))
         self.assertContains(r, 'aria-label="Accesibilidad"')
         self.assertContains(r, 'data-sgr-acc="sgr-letra-grande"')
-        self.assertContains(r, 'data-sgr-acc="sgr-alto-contraste"')
+        self.assertContains(r, 'data-sgr-acc="sgr-oscuro"')
 
     def test_por_defecto_html_sin_clases_de_accesibilidad(self):
         html = self.client.get(reverse("gestion:login")).content.decode()

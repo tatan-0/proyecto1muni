@@ -149,7 +149,7 @@ Cada ZIP trae `datos.json`, las fotos y PDF (si están en el disco) y un `LEEME.
 
 ## Accesibilidad e impresión
 
-- **A+** y **◐** en la barra superior activan letra más grande y alto contraste; cada navegador recuerda la elección (D-076).
+- **A+** y **◐** en la barra superior activan letra más grande y modo oscuro (fondo negro); cada navegador recuerda la elección (D-076, D-083).
 - **Imprimir** (junto a "Exportar") imprime o guarda en PDF el resumen, el tubo, la ficha, las gestiones o los casos sin el menú ni los botones (D-077).
 - La sesión se cierra tras 30 minutos sin actividad y al cerrar el navegador (D-073).
 
