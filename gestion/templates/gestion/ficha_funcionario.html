@@ -90,7 +90,7 @@
                         <td>{{ actividad.usuario_nombre|default:"—" }}{% if actividad.usuario_telefono %}<span class="block text-xs">{{ actividad.usuario_telefono }}</span>{% endif %}</td>
                         <td>{{ actividad.indicador.nombre|default:"—" }}</td>
                         <td>{% include "gestion/_estado_validacion.html" with g=actividad %}{% if not actividad.contabilizable %} <span class="badge badge-ghost">No contabilizable</span>{% endif %}</td>
-                        <td>{% if actividad.foto_evidencia %}<a class="link" href="{{ actividad.foto_evidencia.url }}" target="_blank" rel="noopener">{% if actividad.evidencia_es_pdf %}Ver PDF{% else %}Ver foto{% endif %}</a>{% else %}—{% endif %}</td>
+                        <td>{% if actividad.foto_evidencia %}<a class="link" href="{% url 'gestion:archivo_evidencia' 'gestion' actividad.pk %}" target="_blank" rel="noopener">{% if actividad.evidencia_es_pdf %}Ver PDF{% else %}Ver foto{% endif %}</a>{% else %}—{% endif %}</td>
                     </tr>
                 {% empty %}<tr><td colspan="7" class="py-8 text-center text-base-content/70">Aún no hay actividades registradas.</td></tr>{% endfor %}
                 </tbody>

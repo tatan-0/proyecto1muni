@@ -292,3 +292,14 @@ Módulo **INF**: cierre de sesión por inactividad, evidencia en PDF, auditoría
 | CP-INF-020 | `test_mejoras_informe.RespaldoTests.test_zip_con_datos_archivos_e_instrucciones` | ZIP con datos, archivos e instrucciones | Desarrollo; revisión QA del equipo | PASS — 2026-12-13 |
 | CP-INF-021 | `test_mejoras_informe.RespaldoTests.test_conserva_solo_los_ultimos` | Conserva solo los últimos N respaldos | Desarrollo; revisión QA del equipo | PASS — 2026-12-13 |
 | CP-INF-022 | `test_mejoras_informe.RespaldoTests.test_sin_archivos_cuando_estan_en_s3` | Con S3 no copia archivos y lo explica | Desarrollo; revisión QA del equipo | PASS — 2026-12-13 |
+| CP-INF-023 | `test_informe_pendientes.EvidenciaProtegidaTests.test_el_funcionario_y_su_delegado_la_ven` | Dueño, delegado y administración ven la evidencia | Desarrollo; revisión QA del equipo | PASS — 2026-12-13 |
+| CP-INF-024 | `test_informe_pendientes.EvidenciaProtegidaTests.test_otra_delegacion_recibe_404_y_anonimo_va_al_login` | Otra delegación recibe 404 y anónimo va al login | Desarrollo; revisión QA del equipo | PASS — 2026-12-13 |
+| CP-INF-025 | `test_informe_pendientes.EvidenciaProtegidaTests.test_pdf_con_su_tipo` | El PDF se entrega como PDF | Desarrollo; revisión QA del equipo | PASS — 2026-12-13 |
+| CP-INF-026 | `test_informe_pendientes.EvidenciaProtegidaTests.test_sin_archivo_o_tipo_desconocido_es_404` | Sin archivo o tipo desconocido: 404 | Desarrollo; revisión QA del equipo | PASS — 2026-12-13 |
+| CP-INF-027 | `test_informe_pendientes.EvidenciaProtegidaTests.test_las_pantallas_no_muestran_la_ruta_de_media` | Las pantallas no muestran la ruta de media | Desarrollo; revisión QA del equipo | PASS — 2026-12-13 |
+| CP-INF-028 | `test_informe_pendientes.EvidenciaProtegidaTests.test_evidencia_de_tarea` | Evidencia de tarea con el mismo alcance | Desarrollo; revisión QA del equipo | PASS — 2026-12-13 |
+| CP-INF-029 | `test_informe_pendientes.RecuperarClaveTests.test_vence_en_una_hora_y_el_correo_lo_dice` | Enlace de recuperación de 1 hora, avisado en el correo | Desarrollo; revisión QA del equipo | PASS — 2026-12-13 |
+| CP-INF-030 | `test_informe_pendientes.RecuperarClaveTests.test_token_vencido_no_sirve` | Un enlace vencido no sirve | Desarrollo; revisión QA del equipo | PASS — 2026-12-13 |
+| CP-INF-031 | `test_informe_pendientes.BusquedaTuboTests.test_busca_por_texto_numero_y_telefono` | Búsqueda por texto, N° y teléfono | Desarrollo; revisión QA del equipo | PASS — 2026-12-13 |
+| CP-INF-032 | `test_informe_pendientes.BusquedaTuboTests.test_campo_visible_y_filtro_aplicado` | Campo visible y filtro aplicado | Desarrollo; revisión QA del equipo | PASS — 2026-12-13 |
+| CP-INF-033 | `test_informe_pendientes.BusquedaTuboTests.test_no_salta_el_alcance_de_la_delegacion` | La búsqueda respeta la delegación | Desarrollo; revisión QA del equipo | PASS — 2026-12-13 |

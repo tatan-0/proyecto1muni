@@ -26,7 +26,7 @@
                 </div>
                 <div class="flex items-center gap-3">
                     {% include "gestion/_estado_validacion.html" %}
-                    {% if g.foto_evidencia and g.evidencia_es_pdf %}<a class="btn btn-outline btn-sm" href="{{ g.foto_evidencia.url }}" target="_blank" rel="noopener">📄 Ver PDF</a>{% elif g.foto_evidencia %}<a href="{{ g.foto_evidencia.url }}" target="_blank" rel="noopener"><img src="{{ g.foto_evidencia.url }}" alt="Foto de evidencia {{ g.codigo_evidencia }}" class="size-20 rounded-box border border-base-300 object-cover"></a>{% else %}<span class="text-xs text-base-content/60">Sin evidencia</span>{% endif %}
+                    {% if g.foto_evidencia and g.evidencia_es_pdf %}<a class="btn btn-outline btn-sm" href="{% url 'gestion:archivo_evidencia' 'gestion' g.pk %}" target="_blank" rel="noopener">📄 Ver PDF</a>{% elif g.foto_evidencia %}<a href="{% url 'gestion:archivo_evidencia' 'gestion' g.pk %}" target="_blank" rel="noopener"><img src="{% url 'gestion:archivo_evidencia' 'gestion' g.pk %}" alt="Foto de evidencia {{ g.codigo_evidencia }}" class="size-20 rounded-box border border-base-300 object-cover"></a>{% else %}<span class="text-xs text-base-content/60">Sin evidencia</span>{% endif %}
                 </div>
             </div>
             {% if g.estado_validacion != "APROBADA" %}

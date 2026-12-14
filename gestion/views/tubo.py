@@ -3,6 +3,7 @@ from itertools import groupby
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
+from django.db.models import Q
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
@@ -43,6 +44,14 @@ def filtrar(qs, params):
     if (estado := params.get("estado")) in Compromiso.Estado.values:
         qs = qs.filter(estado=estado)
         aplicados["Estado"] = Compromiso.Estado(estado).label
+    if (texto := (params.get("q") or "").strip()[:100]):
+        # Búsqueda (D-082): N° exacto, o texto en solicitante, teléfono, actividad o territorio.
+        busqueda = (Q(solicitante__icontains=texto) | Q(telefono_solicitante__icontains=texto)
+                    | Q(actividad_solicitud_problema__icontains=texto) | Q(territorio__icontains=texto))
+        if texto.isdigit():
+            busqueda |= Q(numero=int(texto))
+        qs = qs.filter(busqueda)
+        aplicados["Búsqueda"] = texto
     if (territorio := (params.get("territorio") or "").strip()):
         qs = qs.filter(territorio__icontains=territorio)
         aplicados["Territorio"] = territorio
