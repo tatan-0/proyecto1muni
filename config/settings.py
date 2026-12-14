@@ -131,8 +131,10 @@ STORAGES = {
 }
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
-# HTTPS is enabled only with DJANGO_HTTPS=True (the site currently works over HTTP).
-USE_HTTPS = env_bool("DJANGO_HTTPS", False)
+# HTTPS is on by default when DEBUG=False (secure cookies, redirect and HSTS).
+# A server without a certificate yet must set DJANGO_HTTPS=False explicitly.
+# In development (DEBUG=True) it stays off unless DJANGO_HTTPS=True.
+USE_HTTPS = env_bool("DJANGO_HTTPS", not DEBUG)
 
 SESSION_COOKIE_SECURE = USE_HTTPS
 CSRF_COOKIE_SECURE = USE_HTTPS

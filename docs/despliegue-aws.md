@@ -40,6 +40,7 @@ Configurar estas variables en el entorno de Elastic Beanstalk. No poner valores 
 | `DJANGO_SECRET_KEY` | Clave secreta generada para el ambiente. Mantenerla privada. |
 | `DJANGO_DEBUG` | Debe ser `False`. |
 | `DJANGO_ALLOWED_HOSTS` | Lista separada por comas con dominio y nombres DNS autorizados. |
+| `DJANGO_HTTPS` | Opcional. Con `DJANGO_DEBUG=False` vale `True` por defecto: cookies `Secure`, redirección a HTTPS y HSTS (D-12). **Mientras el servidor no tenga certificado y funcione solo por HTTP, poner `DJANGO_HTTPS=False` de forma explícita**; si no, el navegador queda en un bucle de redirección a `https://`. Quitarla (o poner `True`) en cuanto el certificado funcione. |
 | `DB_ENGINE` | `mysql`. |
 | `DB_NAME` | Base creada en RDS. |
 | `DB_USER` / `DB_PASSWORD` | Usuario de aplicación y secreto almacenado en configuración segura del entorno. |

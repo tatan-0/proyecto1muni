@@ -1,12 +1,16 @@
 """Registro, corrección y validación de gestiones (RF-009 a RF-014, RN-009, RN-010)."""
+import logging
+
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
 from django.utils import timezone
 
-from gestion.models import Gestion, Tarea
+from gestion.models import Funcionario, Gestion, Tarea
 from gestion.permissions import funcionarios_visibles, puede_verificar
 from gestion.services.auditoria import auditar, instantanea
 from gestion.services.periodos import exigir_fecha_editable
+
+logger = logging.getLogger(__name__)
 
 CAMPOS_AUDITADOS = (
     "funcionario", "indicador", "organizacion", "tipo", "accion", "fecha", "titulo", "descripcion",
@@ -104,7 +108,13 @@ def gestion_desde_tarea(tarea, usuario):
         return existente
     try:
         funcionario = tarea.profesional.perfil_sgr
-    except Exception:
+    except Funcionario.DoesNotExist:
+        # Único caso esperado: el usuario no tiene perfil SGR (RelatedObjectDoesNotExist
+        # hereda de Funcionario.DoesNotExist). Cualquier otro error se propaga (OBS-A10).
+        logger.warning(
+            "Tarea aprobada sin gestión: el profesional no tiene perfil SGR (tarea=%s, usuario=%s).",
+            tarea.pk, tarea.profesional_id,
+        )
         return None
     hoy = timezone.localdate()
     gestion = Gestion(
