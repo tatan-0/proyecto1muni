@@ -2,7 +2,7 @@ from django.urls import path
 from drf_spectacular.views import SpectacularAPIView, SpectacularRedocView, SpectacularSwaggerView
 from rest_framework.routers import SimpleRouter
 
-from api import views
+from api import movil, views
 
 app_name = "api"
 
@@ -22,6 +22,10 @@ urlpatterns = [
     path("token/verify/", views.SGRTokenVerifyView.as_view(), name="token_verify"),
     path("token/blacklist/", views.SGRTokenBlacklistView.as_view(), name="token_blacklist"),
     path("me/", views.MeView.as_view(), name="me"),
+    # App móvil del funcionario
+    path("mis-tareas/", movil.MisTareasView.as_view(), name="mis_tareas"),
+    path("mis-tareas/<int:pk>/", movil.MiTareaDetalleView.as_view(), name="mi_tarea"),
+    path("mis-tareas/<int:pk>/evidencias/", movil.SubirEvidenciaView.as_view(), name="subir_evidencia"),
     # Documentación OpenAPI / Swagger
     path("schema/", SpectacularAPIView.as_view(), name="schema"),
     path("docs/", SpectacularSwaggerView.as_view(url_name="api:schema"), name="swagger-ui"),
