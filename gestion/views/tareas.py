@@ -1,6 +1,7 @@
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied, ValidationError
+from django.db import transaction
 from django.db.models import Q
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -8,9 +9,10 @@ from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from ..forms import EvidenciaForm, TareaForm
-from ..models import Tarea
+from ..models import Evidencia, Tarea
 from ..permissions import roles_de, sector_id_de_usuario
 from ..services import actividades as servicio_actividades
+from ..services import evidencias as servicio_evidencias
 from ..services import gestiones as servicio_gestiones
 from ..services.periodos import parametro
 
@@ -151,13 +153,19 @@ def subir_evidencia(request, pk):
         return redirect("gestion:detalle_tarea", pk=tarea.pk)
     form = EvidenciaForm(request.POST or None, request.FILES or None)
     if request.method == "POST" and form.is_valid():
-        ev = form.save(commit=False)
-        ev.tarea, ev.subida_por, ev.tipo = tarea, request.user, "ejecucion"
-        ev.save()
-        tarea.estado = "en_revision"
-        tarea.save(update_fields=["estado"])
-        messages.success(request, "Evidencia enviada a la persona revisora.")
-        return redirect("gestion:detalle_tarea", pk=tarea.pk)
+        try:
+            with transaction.atomic():
+                servicio_evidencias.adjuntar_a_tarea(
+                    tarea, form.cleaned_data["imagen"], request.user, Evidencia.Tipo.EJECUCION,
+                    form.cleaned_data["descripcion"],
+                )
+                tarea.estado = "en_revision"
+                tarea.save(update_fields=["estado"])
+        except ValidationError as error:
+            form.add_error("imagen", error)
+        else:
+            messages.success(request, "Evidencia enviada a la persona revisora.")
+            return redirect("gestion:detalle_tarea", pk=tarea.pk)
     return render(request, "gestion/subir_evidencia.html",
                   {"form": form, "tarea": tarea, "roles": roles_de(request.user)})
 

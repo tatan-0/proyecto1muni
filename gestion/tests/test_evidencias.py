@@ -152,3 +152,59 @@ class EntregaTxtTests(TestCase):
         r = self.client.get(reverse("gestion:archivo_evidencia", args=["tarea", ev.pk]))
         self.assertEqual(r["Content-Type"], "image/png")
         self.assertEqual(r["Content-Security-Policy"], "sandbox")
+
+
+@override_settings(MEDIA_ROOT=MEDIA)
+class VariosArchivosTests(TestCase):
+    """Parte 3: hasta 5 archivos por envío y 10 por registro; si uno falla, no se guarda ninguno."""
+
+    def setUp(self):
+        from gestion.models import Tarea
+
+        self.prof = usuario("prof_varios", "PROFESIONAL")
+        self.tarea = Tarea.objects.create(
+            titulo="Tarea ficticia", descripcion="d", fecha_limite="2026-12-31",
+            creada_por=self.prof, profesional=self.prof, delegado=usuario("deleg_varios", "DELEGADO"),
+        )
+        self.client.force_login(self.prof)
+
+    def subir(self, archivos, descripcion="Frente ficticio"):
+        from django.urls import reverse
+
+        return self.client.post(
+            reverse("gestion:subir_evidencia", args=[self.tarea.pk]), {"imagen": archivos, "descripcion": descripcion},
+        )
+
+    def test_sube_imagen_pdf_y_txt_en_un_envio(self):
+        r = self.subir([archivo("a.png", png_bytes(), "image/png"), archivo("b.pdf", PDF, "application/pdf"), txt()])
+        self.assertEqual(r.status_code, 302)
+        nombres = sorted(n.rsplit(".", 1)[1] for n in self.tarea.evidencias.values_list("imagen", flat=True))
+        self.assertEqual(nombres, ["pdf", "png", "txt"])
+        self.tarea.refresh_from_db()
+        self.assertEqual(self.tarea.estado, "en_revision")
+
+    def test_un_archivo_malo_rechaza_todo_el_envio(self):
+        r = self.subir([archivo("a.png", png_bytes(), "image/png"), archivo("b.pdf", PDF, "application/pdf"),
+                        archivo("virus.txt", b"MZ\x00\x00binario", "text/plain")])
+        self.assertEqual(r.status_code, 200)
+        self.assertContains(r, "El archivo 3")
+        self.assertFalse(self.tarea.evidencias.exists())
+        self.tarea.refresh_from_db()
+        self.assertNotEqual(self.tarea.estado, "en_revision")
+
+    def test_mas_de_5_por_envio_se_rechaza(self):
+        r = self.subir([txt() for _ in range(6)])
+        self.assertContains(r, "hasta 5 archivos por envío")
+        self.assertFalse(self.tarea.evidencias.exists())
+
+    def test_maximo_10_por_registro(self):
+        from gestion.models import Evidencia
+
+        for _ in range(8):
+            Evidencia.objects.create(
+                tarea=self.tarea, imagen=validar_evidencia(txt(), permitir_txt=True), subida_por=self.prof,
+            )
+        r = self.subir([txt(), txt(), txt()])
+        self.assertEqual(r.status_code, 200)
+        self.assertContains(r, "hasta 10 archivos")
+        self.assertEqual(self.tarea.evidencias.count(), 8)
