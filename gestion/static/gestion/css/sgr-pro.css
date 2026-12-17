@@ -861,3 +861,63 @@ html.sgr-oscuro .sgr-rechazo-aviso .ls-h2 { color: #f4a3a3; }
 }
 html.sgr-oscuro .sgr-rechazo-panel { background: #15181c; border-color: #8f3a3a; }
 html.sgr-oscuro .sgr-rechazo-fila[open] > summary { background: #3a1515 !important; }
+
+/* Diseño de aprobar / rechazar (D-093): chips con ícono, botones tipo píldora y panel de rechazo tipo tarjeta */
+.sgr-estado { font-weight: 600; }
+.sgr-estado-previo { display: block; margin-top: .25rem; font-size: .72rem; opacity: .65; text-decoration: line-through; }
+.sgr-aprob { display: inline-flex; align-items: center; gap: .3rem; margin-left: .35rem; padding: .15rem .6rem .15rem .25rem; font-size: .72rem; letter-spacing: .01em; box-shadow: 0 1px 2px rgba(0,0,0,.06); }
+td > .sgr-aprob--RECHAZADO:first-child { margin-left: 0; }
+.sgr-aprob-ico { display: inline-grid; place-items: center; width: 1.05rem; height: 1.05rem; border-radius: 50%; font-size: .62rem; line-height: 1; color: #fff; }
+.sgr-aprob--POR_APROBAR .sgr-aprob-ico { background: #d89b00; animation: sgr-latido 2.4s ease-in-out infinite; }
+.sgr-aprob--RECHAZADO .sgr-aprob-ico { background: #b42318; }
+@keyframes sgr-latido { 0%, 100% { box-shadow: 0 0 0 0 rgba(216,155,0,.45); } 50% { box-shadow: 0 0 0 4px rgba(216,155,0,0); } }
+
+.sgr-btn-aprobar, .sgr-btn-rechazar {
+  border-radius: 999px !important; font-weight: 700; letter-spacing: .01em; gap: .45rem;
+  padding-left: .35rem !important; padding-right: 1rem !important;
+  transition: transform .15s var(--sgr-ease, ease), box-shadow .15s ease, background-color .15s ease, color .15s ease;
+}
+.sgr-btn-aprobar { background: linear-gradient(135deg, #24a062, #1a6e3f) !important; border: 0 !important; box-shadow: 0 2px 8px rgba(30,122,70,.35); }
+.sgr-btn-aprobar:hover { background: linear-gradient(135deg, #1e8c55, #155a33) !important; transform: translateY(-1px); box-shadow: 0 6px 14px rgba(30,122,70,.4); }
+.sgr-btn-rechazar { border-width: 1.5px !important; box-shadow: 0 1px 3px rgba(180,35,24,.12); }
+.sgr-btn-rechazar:hover { background: #b42318 !important; color: #fff !important; transform: translateY(-1px); box-shadow: 0 6px 14px rgba(180,35,24,.3); }
+.sgr-btn-aprobar:active, .sgr-btn-rechazar:active { transform: translateY(0) scale(.97); }
+.sgr-btn-aprobar:focus-visible, .sgr-btn-rechazar:focus-visible { outline: 3px solid #f2b705; outline-offset: 2px; }
+.sgr-btn-ico { display: inline-grid; place-items: center; width: 1.5rem; height: 1.5rem; border-radius: 50%; font-size: .78rem; line-height: 1; }
+.btn-sm .sgr-btn-ico { width: 1.3rem; height: 1.3rem; font-size: .7rem; }
+.sgr-btn-aprobar .sgr-btn-ico { background: rgba(255,255,255,.25); }
+.sgr-btn-rechazar .sgr-btn-ico { background: #b42318; color: #fff; }
+.sgr-btn-rechazar:hover .sgr-btn-ico { background: rgba(255,255,255,.25); }
+.sgr-rechazo[open] > summary, .sgr-rechazo-fila[open] > summary { background: #b42318 !important; color: #fff !important; }
+.sgr-rechazo[open] > summary .sgr-btn-ico, .sgr-rechazo-fila[open] > summary .sgr-btn-ico { background: rgba(255,255,255,.25); }
+.sgr-btn-confirmar { padding-left: 1rem !important; background: #b42318 !important; color: #fff !important; border-color: #b42318 !important; }
+.sgr-btn-confirmar:hover { background: #8f1c13 !important; }
+
+.sgr-aprob-fila { gap: .5rem; }
+.sgr-rechazo-panel { position: relative; width: 17rem; border: 0; border-top: 4px solid #b42318; padding: .9rem 1rem 1rem; animation: sgr-panel-entra .18s ease-out both; }
+.sgr-rechazo-panel::before { content: ""; position: absolute; top: -10px; left: 1.6rem; border: 6px solid transparent; border-bottom-color: #b42318; }
+.sgr-rechazo-titulo { display: flex; align-items: center; gap: .45rem; margin: 0; font-weight: 800; color: #b42318; }
+.sgr-rechazo-titulo .sgr-btn-ico { width: 1.3rem; height: 1.3rem; font-size: .7rem; background: #b42318; color: #fff; }
+.sgr-rechazo-panel .textarea:focus { outline: 2px solid #b42318; outline-offset: 1px; }
+@keyframes sgr-panel-entra { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .sgr-aprob--POR_APROBAR .sgr-aprob-ico, .sgr-rechazo-panel { animation: none; }
+  .sgr-btn-aprobar, .sgr-btn-rechazar { transition: none; }
+  .sgr-btn-aprobar:hover, .sgr-btn-rechazar:hover { transform: none; }
+}
+html.sgr-oscuro .sgr-btn-aprobar { box-shadow: 0 2px 10px rgba(36,160,98,.3); }
+html.sgr-oscuro .sgr-btn-rechazar { background: rgba(244,163,163,.06) !important; }
+html.sgr-oscuro .sgr-btn-rechazar:hover, html.sgr-oscuro .sgr-rechazo[open] > summary, html.sgr-oscuro .sgr-rechazo-fila[open] > summary { background: #b42318 !important; color: #fff !important; border-color: #b42318 !important; }
+html.sgr-oscuro .sgr-btn-confirmar { background: #b42318 !important; color: #fff !important; border-color: #b42318 !important; }
+html.sgr-oscuro .sgr-rechazo-panel { border-top-color: #e5484d; }
+html.sgr-oscuro .sgr-rechazo-panel::before { border-bottom-color: #e5484d; }
+html.sgr-oscuro .sgr-rechazo-titulo { color: #f4a3a3; }
+.sgr-aprob-fila { display: grid; grid-template-columns: repeat(auto-fit, minmax(6.4rem, 1fr)); align-items: start; }
+.sgr-aprob-fila > form > .btn, .sgr-aprob-fila > details > summary { width: 100%; justify-content: flex-start; }
+.sgr-aprob-fila > .sgr-rechazo-fila[open] { grid-column: 1 / -1; }
+.sgr-aprob-fila .btn-sm { padding-left: .25rem !important; padding-right: .7rem !important; gap: .3rem; }
+.sgr-aprob-fila .btn-sm .sgr-btn-ico { width: 1.15rem; height: 1.15rem; font-size: .62rem; }
+.sgr-aprob-fila { gap: .35rem; }
+.sgr-rechazo-fila .sgr-btn-confirmar { padding-left: .7rem !important; }
+.sgr-aprob-fila > form, .sgr-aprob-fila > details > summary { white-space: nowrap; }
+.sgr-rechazo-fila .sgr-rechazo-panel { width: 15.5rem; max-width: 80vw; box-sizing: border-box; }

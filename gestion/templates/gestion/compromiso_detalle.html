@@ -37,17 +37,17 @@
             <form method="post" action="{% url 'gestion:compromiso_aprobacion' c.pk %}">
                 {% csrf_token %}
                 <input type="hidden" name="version" value="{{ c.version }}">
-                <button class="btn sgr-btn-aprobar" name="accion" value="aprobar" type="submit"><span aria-hidden="true">✔</span> Aprobar</button>
+                <button class="btn sgr-btn-aprobar" name="accion" value="aprobar" type="submit"><span class="sgr-btn-ico" aria-hidden="true">✔</span>Aprobar</button>
             </form>
             <details class="sgr-rechazo">
-                <summary class="btn sgr-btn-rechazar"><span aria-hidden="true">✖</span> Rechazar</summary>
+                <summary class="btn sgr-btn-rechazar"><span class="sgr-btn-ico" aria-hidden="true">✖</span>Rechazar</summary>
                 <form method="post" action="{% url 'gestion:compromiso_aprobacion' c.pk %}" class="grid gap-3 mt-3">
                     {% csrf_token %}
                     <input type="hidden" name="version" value="{{ c.version }}">
                     <label for="motivo-rechazo" class="text-sm font-semibold">Motivo del rechazo<span aria-hidden="true" class="text-error"> *</span><span class="sr-only"> (obligatorio)</span></label>
                     <textarea id="motivo-rechazo" name="motivo" rows="3" class="textarea w-full" required maxlength="{{ aprobacion_max }}" aria-describedby="motivo-ayuda"></textarea>
                     <p id="motivo-ayuda" class="text-sm text-base-content/70">Lo verá el responsable en el historial del compromiso.</p>
-                    <div><button class="btn sgr-btn-rechazar" name="accion" value="rechazar" type="submit">Confirmar rechazo</button></div>
+                    <div><button class="btn sgr-btn-rechazar sgr-btn-confirmar" name="accion" value="rechazar" type="submit">Confirmar rechazo</button></div>
                 </form>
             </details>
         </div>
