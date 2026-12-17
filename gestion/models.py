@@ -248,6 +248,7 @@ class Evidencia(models.Model):
     class Tipo(models.TextChoices):
         EJECUCION = "ejecucion", "Evidencia de ejecución"
         VERIFICACION = "verificacion", "Verificación del delegado"
+        ANTECEDENTE = "antecedente", "Antecedente de la solicitud"
 
     tarea = models.ForeignKey(Tarea, on_delete=models.CASCADE, related_name="evidencias")
     # FileField: acepta fotos y PDF; el tipo real lo comprueba validators.validar_evidencia (D-074).

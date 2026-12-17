@@ -30,6 +30,53 @@ from gestion.validators import (
 )
 
 
+AYUDA_EVIDENCIAS = (
+    "JPG, PNG, WebP o PDF hasta 5 MB; TXT hasta 1 MB. Máximo 5 archivos por envío y 10 por registro."
+)
+
+
+class EntradaVariosArchivos(forms.ClearableFileInput):
+    allow_multiple_selected = True
+
+
+class CampoEvidencias(forms.FileField):
+    """Varios archivos de evidencia en un envío (D-086): fotos, PDF o TXT, hasta 5.
+
+    Cada archivo pasa por `validar_evidencia(permitir_txt=True)`. Si uno falla, el envío completo se
+    rechaza y el error dice cuál fue. Devuelve la lista de archivos ya validados (vacía si no hay).
+    """
+
+    def __init__(self, *args, **kwargs):
+        from gestion.services.evidencias import MAXIMO_POR_ENVIO
+
+        self.maximo = MAXIMO_POR_ENVIO
+        kwargs.setdefault("widget", EntradaVariosArchivos(attrs={
+            "accept": ACCEPT_EVIDENCIA_CON_TXT, "class": "input w-full", "data-sgr-adjuntos": str(MAXIMO_POR_ENVIO),
+        }))
+        kwargs.setdefault("help_text", AYUDA_EVIDENCIAS)
+        super().__init__(*args, **kwargs)
+
+    def clean(self, data, initial=None):
+        archivos = [a for a in data if a] if isinstance(data, (list, tuple)) else ([data] if data else [])
+        if not archivos:
+            if self.required:
+                raise ValidationError(self.error_messages["required"], code="required")
+            return []
+        if len(archivos) > self.maximo:
+            raise ValidationError(f"Puedes adjuntar hasta {self.maximo} archivos por envío.", code="demasiados")
+        limpios = []
+        for numero, archivo in enumerate(archivos, start=1):
+            nombre = str(getattr(archivo, "name", ""))[:80]
+            try:
+                limpios.append(validar_evidencia(super().clean(archivo, initial), permitir_txt=True))
+            except ValidationError as error:
+                raise ValidationError(
+                    f"El archivo {numero} («{nombre}») no se puede adjuntar: {' '.join(error.messages)}",
+                    code="archivo_invalido",
+                )
+        return limpios
+
+
 class SGRModelForm(forms.ModelForm):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -433,6 +480,8 @@ def _active_or_current(queryset, instance, field_name):
 class TareaForm(SGRModelForm):
     """Tarea de corto plazo que el funcionario crea para sí mismo (D-051, D-067, D-070)."""
 
+    antecedentes = CampoEvidencias(label="Archivos de antecedentes", required=False)
+
     SECCIONES = (
         ("plazo", "Tipo y plazo", "Corto plazo: la haces tú y subes la evidencia.", ("fecha_limite",)),
         ("detalle", "Detalle de la actividad", "", ("titulo", "descripcion", "ubicacion", "prioridad", "indicador")),
@@ -441,6 +490,9 @@ class TareaForm(SGRModelForm):
           "fecha_solicitud", "solicitante_es_delegado")),
         ("responsables", "Responsables", "", ("delegado", "responsable_nombre", "responsable_telefono",
                                               "responsable_correo")),
+        ("antecedentes", "Antecedentes (opcional)",
+         "Fotos, PDF o TXT que respaldan la solicitud: carta del vecino, foto del problema, correo. "
+         "Hasta 5 archivos.", ("antecedentes",)),
     )
 
     class Meta:
@@ -536,53 +588,6 @@ class TareaForm(SGRModelForm):
              "campos": [self[nombre] for nombre in campos if nombre in self.fields]}
             for clave, titulo, ayuda, campos in self.SECCIONES
         ]
-
-
-AYUDA_EVIDENCIAS = (
-    "JPG, PNG, WebP o PDF hasta 5 MB; TXT hasta 1 MB. Máximo 5 archivos por envío y 10 por registro."
-)
-
-
-class EntradaVariosArchivos(forms.ClearableFileInput):
-    allow_multiple_selected = True
-
-
-class CampoEvidencias(forms.FileField):
-    """Varios archivos de evidencia en un envío (D-086): fotos, PDF o TXT, hasta 5.
-
-    Cada archivo pasa por `validar_evidencia(permitir_txt=True)`. Si uno falla, el envío completo se
-    rechaza y el error dice cuál fue. Devuelve la lista de archivos ya validados (vacía si no hay).
-    """
-
-    def __init__(self, *args, **kwargs):
-        from gestion.services.evidencias import MAXIMO_POR_ENVIO
-
-        self.maximo = MAXIMO_POR_ENVIO
-        kwargs.setdefault("widget", EntradaVariosArchivos(attrs={
-            "accept": ACCEPT_EVIDENCIA_CON_TXT, "class": "input w-full", "data-sgr-adjuntos": str(MAXIMO_POR_ENVIO),
-        }))
-        kwargs.setdefault("help_text", AYUDA_EVIDENCIAS)
-        super().__init__(*args, **kwargs)
-
-    def clean(self, data, initial=None):
-        archivos = [a for a in data if a] if isinstance(data, (list, tuple)) else ([data] if data else [])
-        if not archivos:
-            if self.required:
-                raise ValidationError(self.error_messages["required"], code="required")
-            return []
-        if len(archivos) > self.maximo:
-            raise ValidationError(f"Puedes adjuntar hasta {self.maximo} archivos por envío.", code="demasiados")
-        limpios = []
-        for numero, archivo in enumerate(archivos, start=1):
-            nombre = str(getattr(archivo, "name", ""))[:80]
-            try:
-                limpios.append(validar_evidencia(super().clean(archivo, initial), permitir_txt=True))
-            except ValidationError as error:
-                raise ValidationError(
-                    f"El archivo {numero} («{nombre}») no se puede adjuntar: {' '.join(error.messages)}",
-                    code="archivo_invalido",
-                )
-        return limpios
 
 
 class EvidenciaForm(forms.Form):

@@ -11,18 +11,11 @@
     </div>
 
     <section class="ls-seccion" aria-labelledby="ev-titulo">
-        <h2 id="ev-titulo" class="ls-h2">Fotos enviadas</h2>
+        <h2 id="ev-titulo" class="ls-h2">Evidencias enviadas</h2>
         {% if evidencias %}
-            <div class="ls-galeria ls-galeria--grande">
-                {% for ev in evidencias %}
-                    <figure class="ls-polaroid">
-                        {% if ev.es_pdf %}<a class="btn btn-outline btn-sm m-4" href="{% url 'gestion:archivo_evidencia' 'tarea' ev.pk %}" target="_blank" rel="noopener">📄 Abrir PDF de evidencia</a>{% else %}<img src="{% url 'gestion:archivo_evidencia' 'tarea' ev.pk %}" alt="Evidencia de {{ tarea.titulo }}" loading="lazy">{% endif %}
-                        <figcaption>{% if ev.descripcion %}{{ ev.descripcion }}<br>{% endif %}{{ ev.subida_en|date:"d/m/Y H:i" }}</figcaption>
-                    </figure>
-                {% endfor %}
-            </div>
+            {% include "gestion/_evidencias_lista.html" with grupos=grupos_evidencia tipo_archivo="tarea" %}
         {% else %}
-            <p class="ls-vacio">Esta tarea no tiene fotos.</p>
+            <p class="ls-vacio">Esta tarea no tiene evidencias.</p>
         {% endif %}
     </section>
 

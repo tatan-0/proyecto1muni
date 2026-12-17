@@ -39,3 +39,17 @@ def adjuntar_a_tarea(tarea, archivos, usuario, tipo, descripcion=""):
         Evidencia.objects.create(tarea=tarea, imagen=a, descripcion=descripcion, tipo=tipo, subida_por=usuario)
         for a in archivos
     ]
+
+
+def agrupar_tarea(evidencias):
+    """Evidencias de una tarea por tipo, en el orden en que ocurren: antecedentes, ejecución, verificación."""
+    from gestion.models import Evidencia
+
+    orden = (
+        (Evidencia.Tipo.ANTECEDENTE, "Antecedentes"),
+        (Evidencia.Tipo.EJECUCION, "Ejecución"),
+        (Evidencia.Tipo.VERIFICACION, "Verificación"),
+    )
+    lista = list(evidencias)
+    return [{"titulo": titulo, "items": [e for e in lista if e.tipo == tipo]} for tipo, titulo in orden]
+

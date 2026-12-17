@@ -78,10 +78,17 @@ def crear_tarea(request):
         return redirect("gestion:mis_tareas")
 
     roles = roles_de(request.user)
-    form = TareaForm(request.POST or None, funcionario=request.user)
+    form = TareaForm(request.POST or None, request.FILES or None, funcionario=request.user)
     if request.method == "POST" and form.is_valid():
-        tarea = form.save()  # profesional, creada_por y sector los fija el formulario (D-051)
-        messages.success(request, "Tarea creada y asignada a tu cuenta.")
+        antecedentes = form.cleaned_data.get("antecedentes") or []
+        with transaction.atomic():
+            tarea = form.save()  # profesional, creada_por y sector los fija el formulario (D-051)
+            if antecedentes:
+                # Respaldan la solicitud: no cambian el estado de la tarea (D-086).
+                servicio_evidencias.adjuntar_a_tarea(tarea, antecedentes, request.user, Evidencia.Tipo.ANTECEDENTE)
+        messages.success(request, "Tarea creada y asignada a tu cuenta." + (
+            f" Se adjuntaron {len(antecedentes)} archivo(s) de antecedentes." if antecedentes else ""
+        ))
         return redirect("gestion:detalle_tarea", pk=tarea.pk)
     url_tubo = reverse("gestion:compromiso_crear") if servicio_actividades.puede_crear_en_tubo(request.user) else ""
     supera_plazo = form.is_bound and form.has_error("fecha_limite", code="supera_corto_plazo")
@@ -97,6 +104,8 @@ def crear_tarea(request):
     )
     return render(request, "gestion/tarea_form.html", {
         "form": form, "roles": roles, "calles": calles, "url_tubo": url_tubo, "supera_plazo": supera_plazo,
+        # Los archivos no viajan en la sesión al tubo (D-071, D-086): hay que volver a adjuntarlos allá.
+        "adjuntos_no_traspasan": supera_plazo and bool(url_tubo) and bool(request.FILES.getlist("antecedentes")),
         "dias_max_corto_plazo": parametro("dias_max_corto_plazo", fecha=timezone.localdate()),
     })
 
@@ -129,10 +138,12 @@ def tomar_tarea(request, pk):
 def detalle_tarea(request, pk):
     tarea = get_object_or_404(tareas_visibles(request.user), pk=pk)
     roles = roles_de(request.user)
+    evidencias = tarea.evidencias.select_related("subida_por")
     return render(request, "gestion/tarea_detalle.html", {
         "roles": roles,
         "tarea": tarea,
-        "evidencias": tarea.evidencias.all(),
+        "evidencias": evidencias,
+        "grupos_evidencia": servicio_evidencias.agrupar_tarea(evidencias),
         "puede_revisar": (
             bool(roles.intersection({"delegado", "coordinador", "admin"}))
             and tarea.delegado_id == request.user.pk
@@ -190,6 +201,7 @@ def revisar_tarea(request, pk):
         "roles": roles_de(request.user),
         "tarea": tarea,
         "evidencias": tarea.evidencias.all(),
+        "grupos_evidencia": servicio_evidencias.agrupar_tarea(tarea.evidencias.select_related("subida_por")),
     })
 
 

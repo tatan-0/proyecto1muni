@@ -4,6 +4,7 @@ Solo datos ficticios.
 """
 import io
 import tempfile
+from datetime import timedelta
 
 from django import forms
 from django.core.files.uploadedfile import SimpleUploadedFile
@@ -208,3 +209,75 @@ class VariosArchivosTests(TestCase):
         self.assertEqual(r.status_code, 200)
         self.assertContains(r, "hasta 10 archivos")
         self.assertEqual(self.tarea.evidencias.count(), 8)
+
+
+from gestion.tests.test_actividades import ActividadesBase  # noqa: E402  (datos ficticios compartidos)
+
+
+@override_settings(MEDIA_ROOT=MEDIA)
+class AntecedentesTareaTests(ActividadesBase):
+    """Parte 4: antecedentes adjuntos al crear una tarea de corto plazo."""
+
+    def crear(self, archivos=None, **cambios):
+        from django.urls import reverse
+
+        self.client.force_login(self.func)
+        datos = self.datos_tarea(**cambios)
+        if archivos is not None:
+            datos["antecedentes"] = archivos
+        return self.client.post(reverse("gestion:crear_tarea"), datos)
+
+    def test_crear_tarea_con_antecedentes_guarda_archivos(self):
+        from gestion.models import Evidencia, Tarea
+
+        r = self.crear([archivo("carta.png", png_bytes(), "image/png"), archivo("oficio.pdf", PDF, "application/pdf"),
+                        txt()])
+        tarea = Tarea.objects.get(profesional=self.func)
+        self.assertRedirects(r, f"/tareas/{tarea.pk}/", fetch_redirect_response=False)
+        evidencias = tarea.evidencias.all()
+        self.assertEqual(evidencias.count(), 3)
+        self.assertEqual({e.tipo for e in evidencias}, {Evidencia.Tipo.ANTECEDENTE})
+        self.assertEqual(sorted(str(e.imagen.name).rsplit(".", 1)[1] for e in evidencias), ["pdf", "png", "txt"])
+        self.assertEqual({e.subida_por_id for e in evidencias}, {self.func.pk})
+
+    def test_crear_tarea_sin_antecedentes_sigue_funcionando(self):
+        from gestion.models import Tarea
+
+        r = self.crear()
+        tarea = Tarea.objects.get(profesional=self.func)
+        self.assertEqual(r.status_code, 302)
+        self.assertFalse(tarea.evidencias.exists())
+
+    def test_antecedente_no_cambia_estado_de_la_tarea(self):
+        from gestion.models import Tarea
+
+        self.crear([txt()])
+        tarea = Tarea.objects.get(profesional=self.func)
+        self.assertEqual(tarea.estado, Tarea.Estado.PENDIENTE)
+
+    def test_antecedente_invalido_no_crea_la_tarea(self):
+        from gestion.models import Evidencia, Tarea
+
+        r = self.crear([archivo("a.png", png_bytes(), "image/png"), archivo("programa.txt", b"MZ\x00\x00", "text/plain")])
+        self.assertEqual(r.status_code, 200)
+        self.assertContains(r, "El archivo 2")
+        self.assertFalse(Tarea.objects.filter(profesional=self.func).exists())
+        self.assertFalse(Evidencia.objects.exists())
+
+    def test_detalle_agrupa_por_tipo_y_usa_la_vista_protegida(self):
+        from django.urls import reverse
+
+        from gestion.models import Tarea
+
+        self.crear([archivo("carta.png", png_bytes(), "image/png"), txt()])
+        tarea = Tarea.objects.get(profesional=self.func)
+        r = self.client.get(reverse("gestion:detalle_tarea", args=[tarea.pk]))
+        self.assertContains(r, "Antecedentes")
+        self.assertContains(r, "Ver texto")
+        self.assertContains(r, "Ver imagen")
+        self.assertNotContains(r, "/media/")
+
+    def test_supera_plazo_avisa_que_los_adjuntos_no_se_traspasan(self):
+        r = self.crear([txt()], fecha_limite=(self.hoy + timedelta(days=40)).isoformat())
+        self.assertEqual(r.status_code, 200)
+        self.assertContains(r, "Los archivos adjuntos no se traspasan")
