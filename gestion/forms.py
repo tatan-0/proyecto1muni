@@ -333,6 +333,12 @@ class GestionCorregirForm(GestionForm):
 
 class CompromisoForm(SGRModelForm):
     version = forms.IntegerField(widget=forms.HiddenInput, required=False)
+    # Solo al crear (D-086); al editar se quita en __init__ y la evidencia se agrega desde el detalle.
+    antecedentes = CampoEvidencias(
+        label="Antecedentes (opcional)", required=False,
+        help_text="Fotos, PDF o TXT que respaldan la solicitud: carta del vecino, foto del problema, correo. "
+                  + AYUDA_EVIDENCIAS,
+    )
 
     class Meta:
         model = Compromiso
@@ -351,6 +357,7 @@ class CompromisoForm(SGRModelForm):
     def __init__(self, *args, delegacion=None, puede_elegir_delegacion=False, **kwargs):
         super().__init__(*args, **kwargs)
         if self.instance.pk:
+            self.fields.pop("antecedentes")
             delegacion = self.instance.delegacion
             self.fields.pop("delegacion")
             self.fields["version"].initial = self.instance.version
@@ -588,6 +595,16 @@ class TareaForm(SGRModelForm):
              "campos": [self[nombre] for nombre in campos if nombre in self.fields]}
             for clave, titulo, ayuda, campos in self.SECCIONES
         ]
+
+
+class EvidenciaCompromisoForm(forms.Form):
+    """Evidencia que se agrega a un compromiso del tubo después de crearlo (D-086)."""
+
+    archivos = CampoEvidencias(label="Fotos, PDF o TXT")
+    descripcion = forms.CharField(
+        label="Descripción (opcional)", max_length=200, required=False,
+        widget=forms.TextInput(attrs={"class": "input w-full", "placeholder": "Ej: foto del trabajo terminado"}),
+    )
 
 
 class EvidenciaForm(forms.Form):

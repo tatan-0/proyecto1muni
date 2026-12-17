@@ -1127,6 +1127,45 @@ class CompromisoHistorial(models.Model):
         verbose_name_plural = "historial de compromisos"
 
 
+def ruta_evidencia_compromiso(instance, filename):
+    """Igual que `ruta_evidencia_tarea`: nombre aleatorio, nunca el original (D-086)."""
+    import secrets
+
+    extension = filename.rsplit(".", 1)[-1].lower() if "." in filename else "jpg"
+    if extension not in EXTENSIONES_EVIDENCIA:
+        extension = "jpg"
+    return f"evidencias_tubo/{timezone.localdate():%Y/%m}/{secrets.token_hex(12)}.{extension}"
+
+
+class EvidenciaCompromiso(models.Model):
+    """Foto, PDF o TXT de un compromiso del tubo (D-086). No se borra desde la aplicación."""
+
+    compromiso = models.ForeignKey(
+        Compromiso, on_delete=models.PROTECT, related_name="evidencias", verbose_name="compromiso",
+    )
+    # El tipo real lo comprueba validators.validar_evidencia(permitir_txt=True) (D-074).
+    archivo = models.FileField("foto, PDF o TXT", upload_to=ruta_evidencia_compromiso)
+    descripcion = models.CharField("descripción", max_length=200, blank=True)
+    subida_por = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, verbose_name="subida por")
+    subida_en = models.DateTimeField("subida en", auto_now_add=True)
+
+    class Meta:
+        ordering = ["-subida_en", "-pk"]
+        verbose_name = "evidencia de compromiso"
+        verbose_name_plural = "evidencias de compromisos"
+
+    def __str__(self):
+        return f"Evidencia {self.pk} del compromiso {self.compromiso_id}"
+
+    @property
+    def es_pdf(self):
+        return es_pdf(self.archivo.name)
+
+    @property
+    def es_txt(self):
+        return es_txt(self.archivo.name)
+
+
 
 # --- Felicitaciones y reclamos (RF-024, RF-025, RN-005, RN-006) ---------------
 def ruta_adjunto_ajuste(instance, filename):

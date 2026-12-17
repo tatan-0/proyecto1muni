@@ -281,3 +281,169 @@ class AntecedentesTareaTests(ActividadesBase):
         r = self.crear([txt()], fecha_limite=(self.hoy + timedelta(days=40)).isoformat())
         self.assertEqual(r.status_code, 200)
         self.assertContains(r, "Los archivos adjuntos no se traspasan")
+
+
+@override_settings(MEDIA_ROOT=MEDIA)
+class EvidenciaTuboTests(ActividadesBase):
+    """Parte 5: evidencias en el tubo de trabajo (largo plazo)."""
+
+    def compromiso(self, **cambios):
+        from gestion.models import Compromiso
+        from gestion.services import tubo
+
+        datos = {
+            "fecha_solicitud": self.hoy, "origen": Compromiso.Origen.EXTERNO,
+            "actividad_solicitud_problema": "Reparar luminaria de plaza ficticia",
+            "solicitante": "Junta Vecinal Ficticia", "telefono_solicitante": "+56922223333",
+            "territorio": "Plaza Ficticia", "delegacion": self.centro, "responsable": self.func.perfil_sgr,
+            "fecha_compromiso": self.hoy + timedelta(days=30),
+        }
+        datos.update(cambios)
+        return tubo.crear(Compromiso(**datos), self.delegado)
+
+    def subir(self, compromiso, archivos, usuario=None, descripcion="Foto ficticia del lugar"):
+        from django.urls import reverse
+
+        self.client.force_login(usuario or self.func)
+        return self.client.post(
+            reverse("gestion:compromiso_evidencia", args=[compromiso.pk]),
+            {"archivos": archivos, "descripcion": descripcion},
+        )
+
+    def test_crear_compromiso_con_antecedentes(self):
+        from django.urls import reverse
+
+        from gestion.models import Compromiso
+
+        self.client.force_login(self.func)
+        datos = {
+            "fecha_solicitud": self.hoy.isoformat(), "origen": Compromiso.Origen.EXTERNO,
+            "actividad_solicitud_problema": "Reparar luminaria de plaza ficticia",
+            "solicitante": "Junta Vecinal Ficticia", "telefono_solicitante": "+56 9 2222 3333",
+            "solicitante_correo": "", "territorio": "Plaza Ficticia", "responsable": self.func.perfil_sgr.pk,
+            "fecha_compromiso": (self.hoy + timedelta(days=30)).isoformat(),
+            "antecedentes": [archivo("carta.png", png_bytes(), "image/png"), txt()],
+        }
+        r = self.client.post(reverse("gestion:compromiso_crear"), datos)
+        c = Compromiso.objects.get(actividad_solicitud_problema="Reparar luminaria de plaza ficticia")
+        self.assertRedirects(r, reverse("gestion:compromiso_detalle", args=[c.pk]), fetch_redirect_response=False)
+        self.assertEqual(c.evidencias.count(), 2)
+        self.assertEqual(c.evidencias.first().subida_por, self.func)
+
+    def test_antecedente_invalido_no_crea_el_compromiso(self):
+        from django.urls import reverse
+
+        from gestion.models import Compromiso, EvidenciaCompromiso
+
+        self.client.force_login(self.func)
+        r = self.client.post(reverse("gestion:compromiso_crear"), {
+            "fecha_solicitud": self.hoy.isoformat(), "origen": Compromiso.Origen.EXTERNO,
+            "actividad_solicitud_problema": "Compromiso que no debe crearse",
+            "solicitante": "Junta Vecinal Ficticia", "telefono_solicitante": "+56 9 2222 3333",
+            "territorio": "Plaza Ficticia", "responsable": self.func.perfil_sgr.pk,
+            "fecha_compromiso": (self.hoy + timedelta(days=30)).isoformat(),
+            "antecedentes": [archivo("x.txt", b"\x00\x01binario", "text/plain")],
+        })
+        self.assertEqual(r.status_code, 200)
+        self.assertFalse(Compromiso.objects.filter(actividad_solicitud_problema="Compromiso que no debe crearse").exists())
+        self.assertFalse(EvidenciaCompromiso.objects.exists())
+
+    def test_responsable_sube_evidencia_a_compromiso(self):
+        from django.urls import reverse
+
+        c = self.compromiso()
+        r = self.subir(c, [archivo("a.png", png_bytes(), "image/png"), archivo("b.pdf", PDF, "application/pdf")])
+        self.assertRedirects(r, reverse("gestion:compromiso_detalle", args=[c.pk]), fetch_redirect_response=False)
+        self.assertEqual(c.evidencias.count(), 2)
+        detalle = self.client.get(reverse("gestion:compromiso_detalle", args=[c.pk]))
+        self.assertContains(detalle, "Ver PDF")
+        self.assertContains(detalle, "Ver imagen")
+        self.assertNotContains(detalle, "/media/")
+
+    def test_usuario_sin_permiso_no_sube_evidencia(self):
+        c = self.compromiso()
+        consulta = self.consulta  # solo lectura en la misma delegación
+        for usuario_sin_permiso in (self.func2, consulta):
+            with self.subTest(usuario=usuario_sin_permiso.username):
+                r = self.subir(c, [txt()], usuario=usuario_sin_permiso)
+                self.assertEqual(r.status_code, 403)
+        self.assertFalse(c.evidencias.exists())
+
+    def test_otra_delegacion_no_ve_evidencia_del_compromiso(self):
+        from django.urls import reverse
+
+        c = self.compromiso()
+        self.subir(c, [txt()])
+        ev = c.evidencias.get()
+        self.client.force_login(self.delegado_rural)
+        r = self.client.get(reverse("gestion:archivo_evidencia", args=["compromiso", ev.pk]))
+        self.assertEqual(r.status_code, 404)
+        self.assertEqual(self.subir(c, [txt()], usuario=self.delegado_rural).status_code, 404)
+        self.client.force_login(self.func)
+        propio = self.client.get(reverse("gestion:archivo_evidencia", args=["compromiso", ev.pk]))
+        self.assertEqual(propio.status_code, 200)
+        self.assertEqual(propio["Content-Type"], "text/plain; charset=utf-8")
+
+    def test_compromiso_realizado_acepta_evidencia_pero_no_se_borra(self):
+        from django.contrib import admin
+        from django.test import RequestFactory
+        from django.urls import NoReverseMatch, reverse
+
+        from gestion.models import Compromiso, EvidenciaCompromiso
+        from gestion.services import tubo
+
+        c = self.compromiso()
+        tubo.cambiar_estado(c.pk, Compromiso.Estado.REALIZADO, self.delegado, "Trabajo terminado (ficticio)")
+        r = self.subir(c, [archivo("final.png", png_bytes(), "image/png")], descripcion="Trabajo terminado")
+        self.assertEqual(r.status_code, 302)
+        self.assertEqual(c.evidencias.count(), 1)
+        # No hay ruta para borrar desde la aplicación y el detalle no ofrece borrar.
+        with self.assertRaises(NoReverseMatch):
+            reverse("gestion:compromiso_evidencia_borrar", args=[c.pk])
+        detalle = self.client.get(reverse("gestion:compromiso_detalle", args=[c.pk]))
+        self.assertNotContains(detalle, "Eliminar evidencia")
+        # En el admin solo el superusuario puede borrar; nadie puede agregar ni modificar.
+        modelo_admin = admin.site._registry[EvidenciaCompromiso]
+        peticion = RequestFactory().get("/")
+        peticion.user = self.coord
+        self.assertFalse(modelo_admin.has_delete_permission(peticion, c.evidencias.get()))
+        self.assertFalse(modelo_admin.has_add_permission(peticion))
+        peticion.user = self.admin
+        self.assertTrue(modelo_admin.has_delete_permission(peticion, c.evidencias.get()))
+        self.assertFalse(modelo_admin.has_change_permission(peticion, c.evidencias.get()))
+
+    def test_subida_queda_auditada_sin_contenido(self):
+        from gestion.models import RegistroAuditoria
+
+        c = self.compromiso()
+        secreto = "Contenido ficticio que no debe aparecer en la auditoría"
+        self.subir(c, [txt(secreto), archivo("a.png", png_bytes(), "image/png")])
+        registro = RegistroAuditoria.objects.get(accion="subir_evidencia", entidad="compromiso", entidad_id=str(c.pk))
+        self.assertEqual(registro.usuario, self.func)
+        self.assertEqual(registro.valor_nuevo["cantidad"], 2)
+        self.assertEqual(registro.valor_nuevo["tipos"], {"txt": 1, "png": 1})
+        texto = " ".join(str(getattr(registro, f.attname)) for f in RegistroAuditoria._meta.concrete_fields)
+        self.assertNotIn(secreto, texto)
+
+    def test_agenda_con_contador_no_genera_n_mas_1(self):
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+        from django.urls import reverse
+
+        primero = self.compromiso()
+        self.subir(primero, [txt(), txt()])
+        self.client.force_login(self.delegado)
+        url = reverse("gestion:tubo")
+        self.client.get(url)  # calentamiento: cachés de una sola vez (sesión, parámetros)
+        with CaptureQueriesContext(connection) as con_uno:
+            self.client.get(url)
+        consultas_con_uno = len(con_uno.captured_queries)
+        for numero in range(19):
+            c = self.compromiso(actividad_solicitud_problema=f"Compromiso ficticio {numero}")
+            self.subir(c, [txt()])
+        self.client.force_login(self.delegado)
+        self.client.get(url)
+        with self.assertNumQueries(consultas_con_uno):
+            r = self.client.get(url)
+        self.assertEqual(len([c for _, items in r.context["grupos"] for c in items]), 20)
+        self.assertContains(r, "📎 2")

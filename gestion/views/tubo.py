@@ -3,16 +3,18 @@ from itertools import groupby
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
-from django.db.models import Q
+from django.db import transaction
+from django.db.models import Count, Q
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.utils.dateparse import parse_date
 from django.views.decorators.http import require_GET, require_POST
 
-from gestion.forms import CompromisoForm
+from gestion.forms import CompromisoForm, EvidenciaCompromisoForm
 from gestion.models import Compromiso, Delegacion, Funcionario, Tarea
 from gestion.permissions import delegacion_id_de_usuario, usuario_tiene_acceso_sgr
+from gestion.services import evidencias as servicio_evidencias
 from gestion.services import tubo as servicio
 from gestion.services.gestiones import gestiones_visibles
 from gestion.services.social import casos_visibles
@@ -75,7 +77,8 @@ def agenda(request):
     compromisos, aplicados = filtrar(visibles, request.GET)
     hoy = timezone.localdate()
     dias_alerta = parametro("dias_alerta_vencimiento", fecha=hoy)
-    lista = list(compromisos.order_by("fecha_compromiso", "numero"))
+    # El contador de evidencias va en la misma consulta (D-086): sin N+1.
+    lista = list(compromisos.annotate(n_evidencias=Count("evidencias")).order_by("fecha_compromiso", "numero"))
     for c in lista:
         c.situacion = servicio.situacion(c, hoy, dias_alerta)
         c.situacion_txt = servicio.ETIQUETAS_SITUACION[c.situacion]
@@ -153,12 +156,18 @@ def compromiso_crear(request):
         except Funcionario.DoesNotExist:
             pass
     form = CompromisoForm(
-        request.POST or None, initial=inicial, delegacion=delegacion,
+        request.POST or None, request.FILES or None, initial=inicial, delegacion=delegacion,
         puede_elegir_delegacion=es_global and gestion is None,
     )
     if request.method == "POST" and form.is_valid():
         try:
-            compromiso = servicio.crear(form.save(commit=False), request.user, gestion=gestion, request=request)
+            with transaction.atomic():  # el compromiso y sus antecedentes, todo o nada (D-086)
+                compromiso = servicio.crear(form.save(commit=False), request.user, gestion=gestion, request=request)
+                if form.cleaned_data.get("antecedentes"):
+                    servicio_evidencias.adjuntar_a_compromiso(
+                        compromiso, form.cleaned_data["antecedentes"], request.user, request=request,
+                        momento="antecedentes al ingresar",
+                    )
         except ValidationError as error:
             for texto in error.messages:
                 form.add_error(None, texto)
@@ -178,27 +187,59 @@ def compromiso_crear(request):
     })
 
 
-@login_required
-@require_GET
-def compromiso_detalle(request, pk):
-    _exigir_acceso(request.user)
-    compromiso = get_object_or_404(servicio.compromisos_visibles(request.user), pk=pk)
+def _detalle(request, compromiso, form_evidencia=None, status=200):
     situacion = servicio.situacion(compromiso)
     supervisor = servicio.es_supervisor_de(request.user, compromiso)
+    puede_editar = servicio.puede_editar(request.user, compromiso)
+    tareas_origen = list(compromiso.tareas_derivadas.prefetch_related("evidencias__subida_por"))
     return render(request, "gestion/compromiso_detalle.html", {
         "c": compromiso,
         "situacion": situacion,
         "situacion_txt": servicio.ETIQUETAS_SITUACION[situacion],
         "historial": compromiso.historial.select_related("autor"),
-        "tareas_origen": compromiso.tareas_derivadas.all(),
+        "tareas_origen": tareas_origen,
+        "evidencias_tareas_origen": sum(len(t.evidencias.all()) for t in tareas_origen),
         "gestiones": compromiso.gestiones.all(),
-        "puede_editar": servicio.puede_editar(request.user, compromiso),
+        "puede_editar": puede_editar,
+        "grupos_evidencia": [{"titulo": "Archivos del compromiso",
+                              "items": list(compromiso.evidencias.select_related("subida_por"))}],
+        "form_evidencia": form_evidencia or (EvidenciaCompromisoForm() if puede_editar else None),
         "puede_reabrir": supervisor,
         "puede_reasignar": supervisor,
         "candidatos": Funcionario.objects.filter(delegacion=compromiso.delegacion, activo=True).exclude(pk=compromiso.responsable_id),
         "estados": [e for e in Compromiso.Estado.choices if e[0] != compromiso.estado],
         "volver": request.GET.get("volver", ""),
-    })
+    }, status=status)
+
+
+@login_required
+@require_GET
+def compromiso_detalle(request, pk):
+    _exigir_acceso(request.user)
+    return _detalle(request, get_object_or_404(servicio.compromisos_visibles(request.user), pk=pk))
+
+
+@login_required
+@require_POST
+def compromiso_evidencia(request, pk):
+    """Agrega fotos, PDF o TXT a un compromiso (D-086). Sube quien puede editarlo; nadie borra desde aquí."""
+    _exigir_acceso(request.user)
+    compromiso = get_object_or_404(servicio.compromisos_visibles(request.user), pk=pk)
+    if not servicio.puede_editar(request.user, compromiso):
+        raise PermissionDenied
+    form = EvidenciaCompromisoForm(request.POST, request.FILES)
+    if form.is_valid():
+        try:
+            guardadas = servicio_evidencias.adjuntar_a_compromiso(
+                compromiso, form.cleaned_data["archivos"], request.user, form.cleaned_data["descripcion"],
+                request=request,
+            )
+        except ValidationError as error:
+            form.add_error("archivos", error)
+        else:
+            messages.success(request, f"Se adjuntaron {len(guardadas)} archivo(s) al compromiso N° {compromiso.numero}.")
+            return redirect("gestion:compromiso_detalle", pk=compromiso.pk)
+    return _detalle(request, compromiso, form_evidencia=form)
 
 
 @login_required

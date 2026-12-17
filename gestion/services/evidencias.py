@@ -53,3 +53,28 @@ def agrupar_tarea(evidencias):
     lista = list(evidencias)
     return [{"titulo": titulo, "items": [e for e in lista if e.tipo == tipo]} for tipo, titulo in orden]
 
+
+@transaction.atomic
+def adjuntar_a_compromiso(compromiso, archivos, usuario, descripcion="", request=None, momento="seguimiento"):
+    """Guarda los archivos del compromiso y deja constancia en la auditoría (cantidad y tipos, sin contenido).
+
+    Un compromiso Realizado sigue aceptando evidencia (por ejemplo, la foto del trabajo terminado).
+    """
+    from gestion.models import Compromiso, EvidenciaCompromiso
+    from gestion.services.auditoria import auditar
+
+    Compromiso.objects.select_for_update().filter(pk=compromiso.pk).first()  # una subida a la vez
+    exigir_cupo(EvidenciaCompromiso.objects.filter(compromiso=compromiso).count(), len(archivos))
+    guardadas = [
+        EvidenciaCompromiso.objects.create(
+            compromiso=compromiso, archivo=a, descripcion=descripcion, subida_por=usuario,
+        )
+        for a in archivos
+    ]
+    auditar(
+        usuario, "subir_evidencia", compromiso, entidad="compromiso",
+        despues={"cantidad": len(guardadas), "tipos": tipos_de(e.archivo for e in guardadas)},
+        detalle=f"Evidencia del compromiso N° {compromiso.numero} ({momento})", request=request,
+    )
+    return guardadas
+
