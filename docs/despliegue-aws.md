@@ -127,3 +127,8 @@ La clave del ejemplo es solo de prueba y no debe copiarse a AWS. `python manage.
 - [ ] Captura del panel de configuración sin mostrar claves, contraseñas o datos personales.
 
 **Pendiente:** cuenta, región, presupuesto, dominio, ejecución de AWS y capturas de evidencia requieren acuerdo explícito del equipo.
+
+
+## App móvil: fotos de evidencia (D-088)
+
+La API entrega cada foto por `/api/archivos/<firma>/`, un enlace firmado con `DJANGO_SECRET_KEY` que vence en 1 hora. No requiere tocar Nginx ni abrir `/media/`. Si la app guarda en caché el detalle de una tarea por más de una hora, debe volver a pedir `GET /api/mis-tareas/<id>/` para obtener enlaces nuevos. Cambiar `DJANGO_SECRET_KEY` invalida los enlaces vigentes (igual que las sesiones).
