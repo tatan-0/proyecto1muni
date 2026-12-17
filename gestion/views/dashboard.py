@@ -103,7 +103,7 @@ def dashboard(request):
         contexto["por_corregir"] = Gestion.objects.filter(
             funcionario=perfil, estado_validacion__in=(Gestion.EstadoValidacion.RECHAZADA, Gestion.EstadoValidacion.CORRECCION)
         )
-        contexto["mis_compromisos"] = Compromiso.objects.filter(responsable=perfil).exclude(estado=Compromiso.Estado.REALIZADO).order_by("fecha_compromiso")[:10]
+        contexto["mis_compromisos"] = Compromiso.objects.vigentes().filter(responsable=perfil).exclude(estado=Compromiso.Estado.REALIZADO).order_by("fecha_compromiso")[:10]
         contexto["mis_tareas_pendientes"] = Tarea.objects.filter(
             profesional=user, estado__in=Tarea.ESTADOS_PENDIENTES
         ).count()
@@ -113,7 +113,7 @@ def dashboard(request):
         ).count()
     if roles & {"delegado", "verificador", "consulta", "admin", "coordinador"}:
         contexto["vencidos"] = (
-            servicio_tubo.compromisos_visibles(user).exclude(estado=Compromiso.Estado.REALIZADO)
+            servicio_tubo.compromisos_visibles(user).vigentes().exclude(estado=Compromiso.Estado.REALIZADO)
             .filter(fecha_compromiso__lt=timezone.localdate()).select_related("responsable").order_by("fecha_compromiso")
         )
         if periodo and not es_global:

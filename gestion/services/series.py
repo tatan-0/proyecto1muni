@@ -77,7 +77,7 @@ def serie_avance_diario(funcionario, periodo, hoy, resultado=None):
         por_dia[_dia_habil_de(dias, fila["fecha"])][fila["indicador_id"]] += fila["n"]
     # Una consulta: compromisos del funcionario en el período (para el ítem % del tubo).
     compromisos = list(
-        Compromiso.objects.filter(responsable=funcionario, periodo=periodo).values_list("estado", "fecha_realizado")
+        Compromiso.objects.vigentes().filter(responsable=funcionario, periodo=periodo).values_list("estado", "fecha_realizado")
     )
     total_tubo = len(compromisos)
     realizados_por_dia = defaultdict(int)

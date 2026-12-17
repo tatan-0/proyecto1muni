@@ -10,7 +10,7 @@
     <div class="ls-panel mb-6 {% if situacion == 'vencido' %}ls-fila-vencido{% endif %}">
         <h2 class="ls-h2">N° {{ c.numero }} · {{ c.delegacion.nombre }}</h2>
         <dl class="grid gap-3 sm:grid-cols-3">
-            <div><dt class="text-sm text-base-content/70">Estado</dt><dd class="font-semibold">{{ c.get_estado_display }}</dd></div>
+            <div><dt class="text-sm text-base-content/70">Estado</dt><dd class="font-semibold">{{ c.get_estado_display }}{% if c.por_aprobar %} <span class="sgr-aprob sgr-aprob--POR_APROBAR">Por aprobar</span>{% elif c.rechazado %} <span class="sgr-aprob sgr-aprob--RECHAZADO">Rechazado</span>{% endif %}</dd></div>
             <div><dt class="text-sm text-base-content/70">Plazo</dt><dd><span class="ls-sit ls-sit--{{ situacion }}">{{ situacion_txt }}</span></dd></div>
             <div><dt class="text-sm text-base-content/70">Responsable</dt><dd class="font-semibold">{{ c.responsable.nombre }}</dd></div>
             <div><dt class="text-sm text-base-content/70">Fecha de solicitud</dt><dd>{{ c.fecha_solicitud|date:"d-m-Y" }}</dd></div>
@@ -28,6 +28,39 @@
             {% if gestiones %}<div class="sm:col-span-3"><dt class="text-sm text-base-content/70">Gestiones vinculadas</dt><dd>{% for g in gestiones %}<a class="link" href="{% url 'gestion:gestion_detalle' g.pk %}">{{ g.codigo_evidencia }}</a>{% if not forloop.last %}, {% endif %}{% endfor %}</dd></div>{% endif %}
         </dl>
     </div>
+
+    {% if puede_aprobar %}
+    <section class="ls-panel mb-6 sgr-aprobacion" aria-labelledby="aprob-titulo">
+        <h2 id="aprob-titulo" class="ls-h2">Aprobación del delegado</h2>
+        <p class="text-sm text-base-content/80 mb-4">Ingresado por {{ c.creado_por.get_full_name|default:c.creado_por.get_username }} el {{ c.creado_en|date:"d-m-Y H:i" }}{% if tareas_origen %}, desde la tarea N° {{ tareas_origen.0.pk }}{% endif %}. Si lo apruebas pasa a <strong>Pendiente</strong> y se empieza a trabajar; si lo rechazas no se trabaja y no cuenta en el avance del responsable.</p>
+        <div class="sgr-aprobacion-acciones">
+            <form method="post" action="{% url 'gestion:compromiso_aprobacion' c.pk %}">
+                {% csrf_token %}
+                <input type="hidden" name="version" value="{{ c.version }}">
+                <button class="btn sgr-btn-aprobar" name="accion" value="aprobar" type="submit"><span aria-hidden="true">✔</span> Aprobar</button>
+            </form>
+            <details class="sgr-rechazo">
+                <summary class="btn sgr-btn-rechazar"><span aria-hidden="true">✖</span> Rechazar</summary>
+                <form method="post" action="{% url 'gestion:compromiso_aprobacion' c.pk %}" class="grid gap-3 mt-3">
+                    {% csrf_token %}
+                    <input type="hidden" name="version" value="{{ c.version }}">
+                    <label for="motivo-rechazo" class="text-sm font-semibold">Motivo del rechazo<span aria-hidden="true" class="text-error"> *</span><span class="sr-only"> (obligatorio)</span></label>
+                    <textarea id="motivo-rechazo" name="motivo" rows="3" class="textarea w-full" required maxlength="{{ aprobacion_max }}" aria-describedby="motivo-ayuda"></textarea>
+                    <p id="motivo-ayuda" class="text-sm text-base-content/70">Lo verá el responsable en el historial del compromiso.</p>
+                    <div><button class="btn sgr-btn-rechazar" name="accion" value="rechazar" type="submit">Confirmar rechazo</button></div>
+                </form>
+            </details>
+        </div>
+    </section>
+    {% elif c.por_aprobar %}
+    <p class="ls-nota mb-6" role="status">Este compromiso espera la aprobación del delegado de {{ c.delegacion.nombre }}. Mientras tanto no cambia de estado.</p>
+    {% elif c.rechazado %}
+    <div class="ls-panel mb-6 sgr-rechazo-aviso" role="status">
+        <h2 class="ls-h2"><span aria-hidden="true">✖</span> Rechazado por el delegado</h2>
+        <p><strong>Motivo:</strong> {{ c.motivo_rechazo|linebreaksbr }}</p>
+        <p class="text-sm text-base-content/70 mt-2">{{ c.aprobacion_por.get_full_name|default:c.aprobacion_por.get_username }} · {{ c.aprobacion_en|date:"d-m-Y H:i" }}. Un compromiso rechazado no se trabaja ni cuenta en el avance.</p>
+    </div>
+    {% endif %}
 
     <section class="ls-panel mb-6" aria-labelledby="evid-titulo">
         <h2 id="evid-titulo" class="ls-h2">Evidencias</h2>
@@ -62,7 +95,7 @@
     </section>
 
     <div class="grid gap-6 lg:grid-cols-2">
-        {% if puede_editar and estados %}
+        {% if puede_editar and estados and not c.por_aprobar %}
         <form method="post" action="{% url 'gestion:compromiso_estado' c.pk %}" class="ls-panel grid gap-3">
             {% csrf_token %}
             <input type="hidden" name="version" value="{{ c.version }}">

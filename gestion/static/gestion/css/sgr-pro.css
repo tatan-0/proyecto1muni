@@ -808,3 +808,41 @@ html.sgr-oscuro .sgr-adjunto-icono--otro { background: #1d2127; color: #b8c0cb; 
   .sgr-impreso { display: block !important; }
 }
 .sgr-impreso { display: none; }
+
+/* Aprobación de compromisos del tubo por el delegado (D-091) */
+.sgr-aprob { display: inline-block; margin-left: .35rem; padding: .1rem .55rem; border-radius: 999px; font-size: .75rem; font-weight: 700; border: 1px solid; vertical-align: middle; }
+.sgr-aprob--POR_APROBAR { background: #fff4db; color: #8a5a00; border-color: #f2d48c; }
+.sgr-aprob--RECHAZADO { background: #fde8e8; color: #9b1c1c; border-color: #f5b5b5; }
+.ls-sit--rechazado { background: #f1f1f1; color: #55595f; border-color: #d4d6d9; text-decoration: line-through; }
+.sgr-aprobacion { border-left: 5px solid #d89b00; }
+.sgr-aprobacion-acciones { display: flex; flex-wrap: wrap; align-items: flex-start; gap: .75rem; }
+.sgr-btn-aprobar { background: #1e7a46 !important; border-color: #1e7a46 !important; color: #fff !important; }
+.sgr-btn-aprobar:hover { background: #17633a !important; }
+.sgr-btn-rechazar { background: #fff !important; border: 2px solid #b42318 !important; color: #b42318 !important; }
+.sgr-btn-rechazar:hover { background: #fde8e8 !important; }
+.sgr-rechazo { flex: 1 1 18rem; }
+.sgr-rechazo > summary { list-style: none; display: inline-flex; }
+.sgr-rechazo > summary::-webkit-details-marker { display: none; }
+.sgr-rechazo[open] > summary { background: #fde8e8 !important; }
+.sgr-rechazo-aviso { border-left: 5px solid #b42318; }
+.sgr-rechazo-aviso .ls-h2 { color: #b42318; }
+/* Aviso grande ✔ Aprobado / ✖ Rechazado */
+.sgr-toasts .sgr-veredicto { display: flex; align-items: center; gap: .9rem; padding-top: 1rem; padding-bottom: 1rem; }
+.sgr-veredicto-icono {
+  flex: none; width: 2.75rem; height: 2.75rem; border-radius: 50%; display: grid; place-items: center;
+  font-size: 1.45rem; font-weight: 800; color: #fff; animation: sgr-veredicto-pop .5s var(--sgr-ease) .15s both;
+}
+.sgr-veredicto-titulo { display: block; font-size: 1.15rem; line-height: 1.2; }
+.sgr-veredicto-texto { display: block; font-size: .875rem; opacity: .9; }
+.sgr-veredicto--aprobado { background: #e9f7ef !important; color: #14532d !important; }
+.sgr-veredicto--aprobado .sgr-veredicto-icono { background: #1e7a46; }
+.sgr-veredicto--rechazado { background: #fdecec !important; color: #8a1c13 !important; }
+.sgr-veredicto--rechazado .sgr-veredicto-icono { background: #b42318; }
+@keyframes sgr-veredicto-pop { from { transform: scale(.3); opacity: 0; } 70% { transform: scale(1.15); } to { transform: scale(1); opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .sgr-veredicto-icono { animation: none; } }
+html.sgr-oscuro .sgr-aprob--POR_APROBAR { background: #33270c; color: #f3cf7a; border-color: #8a6a1f; }
+html.sgr-oscuro .sgr-aprob--RECHAZADO, html.sgr-oscuro .sgr-veredicto--rechazado { background: #3a1515 !important; color: #f4a3a3 !important; border-color: #8f3a3a; }
+html.sgr-oscuro .sgr-veredicto--aprobado { background: #12301f !important; color: #8fe0ad !important; }
+html.sgr-oscuro .ls-sit--rechazado { background: #24272b; color: #a9adb3; border-color: #44484e; }
+html.sgr-oscuro .sgr-btn-rechazar { background: transparent !important; color: #f4a3a3 !important; border-color: #f4a3a3 !important; }
+html.sgr-oscuro .sgr-rechazo-aviso .ls-h2 { color: #f4a3a3; }

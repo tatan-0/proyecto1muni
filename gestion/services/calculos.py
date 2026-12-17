@@ -80,7 +80,7 @@ class Precarga:
         }
         self.tubo = {
             r["responsable_id"]: (r["realizados"], r["total"])
-            for r in Compromiso.objects.filter(responsable_id__in=ids, periodo=periodo).values("responsable_id").annotate(
+            for r in Compromiso.objects.vigentes().filter(responsable_id__in=ids, periodo=periodo).values("responsable_id").annotate(
                 total=Count("pk"), realizados=Count("pk", filter=Q(estado=Compromiso.Estado.REALIZADO))
             )
         }

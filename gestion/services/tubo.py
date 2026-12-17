@@ -15,8 +15,10 @@ E = Compromiso.Estado
 CAMPOS_AUDITADOS = (
     "numero", "fecha_solicitud", "actividad_solicitud_problema", "origen", "solicitante",
     "telefono_solicitante", "solicitante_correo", "territorio", "delegacion", "responsable", "fecha_compromiso", "area_apoyo",
-    "observaciones_avance", "estado", "organizacion", "periodo", "version",
+    "observaciones_avance", "estado", "organizacion", "periodo", "version", "aprobacion", "motivo_rechazo",
 )
+A = Compromiso.Aprobacion
+MAX_MOTIVO = 500
 
 
 def _foto(c):
@@ -46,9 +48,21 @@ def es_supervisor_de(user, compromiso):
     return "delegado" in roles_de(user) and delegacion_id_de_usuario(user) == compromiso.delegacion_id
 
 
+def es_delegado_de(user, compromiso):
+    """Solo el delegado de esa delegación (sin coordinación ni administración): D-091."""
+    return (
+        not es_solo_lectura(user) and "delegado" in roles_de(user)
+        and delegacion_id_de_usuario(user) == compromiso.delegacion_id
+    )
+
+
+def puede_aprobar(user, compromiso):
+    return compromiso.aprobacion == A.POR_APROBAR and es_delegado_de(user, compromiso)
+
+
 def puede_editar(user, compromiso):
-    if es_solo_lectura(user):
-        return False
+    if es_solo_lectura(user) or compromiso.aprobacion == A.RECHAZADO:
+        return False  # un compromiso rechazado no se trabaja (D-091)
     if es_supervisor_de(user, compromiso):
         return True
     return compromiso.responsable.usuario_id == user.pk
@@ -60,7 +74,9 @@ def puede_crear(user):
 
 # --- Plazos ---------------------------------------------------------------------------
 def situacion(compromiso, hoy=None, dias_alerta=None):
-    """vencido · por_vencer · fuera_de_plazo · a_tiempo (realizado) · en_plazo."""
+    """rechazado · vencido · por_vencer · fuera_de_plazo · a_tiempo (realizado) · en_plazo."""
+    if compromiso.aprobacion == A.RECHAZADO:
+        return "rechazado"  # no se trabaja: no vence ni se atrasa (D-091)
     hoy = hoy or timezone.localdate()
     if dias_alerta is None:
         dias_alerta = parametro("dias_alerta_vencimiento", fecha=hoy)
@@ -81,12 +97,27 @@ ETIQUETAS_SITUACION = {
     "fuera_de_plazo": "Realizado fuera de plazo",
     "a_tiempo": "Realizado a tiempo",
     "en_plazo": "En plazo",
+    "rechazado": "Rechazado por el delegado",
 }
+
+
+def delegados_de(compromiso):
+    """Cuentas que pueden aprobarlo: delegados activos de su delegación (para avisarles, D-091)."""
+    from django.contrib.auth import get_user_model
+
+    return get_user_model().objects.filter(is_active=True, groups__name="DELEGADO").filter(
+        Q(perfil_sgr__delegacion_id=compromiso.delegacion_id) | Q(perfil_sector__sector_id=compromiso.delegacion_id)
+    ).distinct()
 
 
 # --- Operaciones ---------------------------------------------------------------------
 def _exigir_abierto(compromiso):
     exigir_periodo_abierto(compromiso.periodo)
+
+
+def _exigir_no_rechazado(compromiso):
+    if compromiso.aprobacion == A.RECHAZADO:
+        raise ValidationError("Este compromiso fue rechazado por el delegado: no admite cambios.")
 
 
 @transaction.atomic
@@ -98,7 +129,17 @@ def crear(compromiso, usuario, gestion=None, request=None, observacion=None):
     compromiso.creado_por = usuario
     compromiso.estado = E.INGRESADO
     compromiso.full_clean(exclude=["numero", "creado_por"])
+    # Entra "Por aprobar" (D-091), salvo que lo ingrese el propio delegado de esa delegación.
+    if es_delegado_de(usuario, compromiso):
+        compromiso.aprobacion, compromiso.aprobacion_por, compromiso.aprobacion_en = A.APROBADO, usuario, timezone.now()
+    else:
+        compromiso.aprobacion = A.POR_APROBAR
     compromiso.save()
+    if compromiso.aprobacion == A.POR_APROBAR:
+        from gestion.services.alertas import olvidar_conteo
+
+        for delegado in delegados_de(compromiso):
+            transaction.on_commit(lambda d=delegado: olvidar_conteo(d))  # su campana se actualiza al tiro
     CompromisoHistorial.objects.create(
         compromiso=compromiso, estado_anterior="", estado_nuevo=E.INGRESADO, autor=usuario,
         observacion=observacion
@@ -113,6 +154,7 @@ def crear(compromiso, usuario, gestion=None, request=None, observacion=None):
 @transaction.atomic
 def actualizar(form, version_enviada, usuario, request=None):
     actual = Compromiso.objects.select_for_update().get(pk=form.instance.pk)
+    _exigir_no_rechazado(actual)
     if not puede_editar(usuario, actual):
         raise PermissionDenied("No puedes editar este compromiso.")
     if actual.version != version_enviada:
@@ -136,6 +178,9 @@ def cambiar_estado(compromiso_id, nuevo, usuario, observacion="", version_enviad
     if nuevo not in E.values:
         raise ValidationError("Estado no válido.")
     compromiso = Compromiso.objects.select_for_update().select_related("responsable").get(pk=compromiso_id)
+    _exigir_no_rechazado(compromiso)
+    if compromiso.aprobacion == A.POR_APROBAR:
+        raise ValidationError("Este compromiso espera la aprobación del delegado: aún no cambia de estado.")
     if not puede_editar(usuario, compromiso):
         raise PermissionDenied("No puedes cambiar el estado de este compromiso.")
     if version_enviada is not None and compromiso.version != version_enviada:
@@ -167,6 +212,7 @@ def reasignar(compromiso_id, nuevo_responsable_id, usuario, motivo="", request=N
     compromiso = Compromiso.objects.select_for_update().select_related("responsable").get(pk=compromiso_id)
     if not es_supervisor_de(usuario, compromiso):
         raise PermissionDenied("Solo el delegado o un rol superior puede reasignar.")
+    _exigir_no_rechazado(compromiso)
     _exigir_abierto(compromiso)
     nuevo = Funcionario.objects.filter(
         pk=nuevo_responsable_id, delegacion_id=compromiso.delegacion_id, activo=True
@@ -188,6 +234,46 @@ def reasignar(compromiso_id, nuevo_responsable_id, usuario, motivo="", request=N
     return compromiso
 
 
+@transaction.atomic
+def decidir_aprobacion(compromiso_id, usuario, aprobar, motivo="", version_enviada=None, request=None):
+    """D-091: el delegado de la delegación aprueba (pasa a Pendiente) o rechaza (con motivo) un compromiso nuevo."""
+    compromiso = Compromiso.objects.select_for_update().get(pk=compromiso_id)
+    if not es_delegado_de(usuario, compromiso):
+        raise PermissionDenied("Solo el delegado de la delegación puede aprobar o rechazar este compromiso.")
+    if compromiso.aprobacion != A.POR_APROBAR:
+        raise ValidationError(f"Este compromiso ya fue {compromiso.get_aprobacion_display().lower()}.")
+    if version_enviada is not None and compromiso.version != version_enviada:
+        raise ValidationError("El compromiso cambió desde que lo abriste. Revísalo de nuevo.")
+    _exigir_abierto(compromiso)
+    motivo = (motivo or "").strip()
+    if not aprobar and not motivo:
+        raise ValidationError("Escribe el motivo del rechazo: lo verá el responsable.")
+    if len(motivo) > MAX_MOTIVO:
+        raise ValidationError(f"El motivo puede tener hasta {MAX_MOTIVO} caracteres.")
+    antes = _foto(compromiso)
+    anterior = compromiso.estado
+    compromiso.aprobacion = A.APROBADO if aprobar else A.RECHAZADO
+    compromiso.aprobacion_por, compromiso.aprobacion_en = usuario, timezone.now()
+    if aprobar:
+        compromiso.estado = E.PENDIENTE
+        observacion = "Aprobado por el delegado." + (f" {motivo}" if motivo else "")
+    else:
+        compromiso.motivo_rechazo = motivo
+        observacion = f"Rechazado por el delegado: {motivo}"
+    compromiso.version += 1
+    compromiso.save()
+    CompromisoHistorial.objects.create(
+        compromiso=compromiso, estado_anterior=anterior, estado_nuevo=compromiso.estado, autor=usuario,
+        observacion=observacion,
+    )
+    from gestion.services.alertas import olvidar_conteo
+
+    transaction.on_commit(lambda: olvidar_conteo(usuario))
+    auditar(usuario, "aprobar" if aprobar else "rechazar", compromiso, antes=antes, despues=_foto(compromiso),
+            detalle=motivo, request=request)
+    return compromiso
+
+
 # --- Resumen colectivo (RF-021) y medición (RF-020) -----------------------------------
 def _conteos(qs):
     return qs.aggregate(
@@ -206,7 +292,11 @@ def porcentaje(realizados, total):
 
 
 def resumen_colectivo(qs):
-    """Por colaborador y total; se calcula sobre el mismo queryset filtrado (CA-06)."""
+    """Por colaborador y total; se calcula sobre el mismo queryset filtrado (CA-06).
+
+    Los rechazados por el delegado no cuentan (D-091).
+    """
+    qs = qs.exclude(aprobacion=A.RECHAZADO)
     # Una consulta agrupada por responsable (antes: una por colaborador).
     por_responsable = {
         fila.pop("responsable_id"): fila
@@ -231,5 +321,5 @@ def resumen_colectivo(qs):
 
 def porcentaje_tubo(funcionario, periodo):
     """% de compromisos REALIZADOS del funcionario en el período."""
-    conteo = _conteos(Compromiso.objects.filter(responsable=funcionario, periodo=periodo))
+    conteo = _conteos(Compromiso.objects.vigentes().filter(responsable=funcionario, periodo=periodo))
     return porcentaje(conteo["realizados"], conteo["total"])

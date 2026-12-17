@@ -52,7 +52,13 @@ class TuboBase(TestCase):
             "telefono_solicitante": "+56900000000", "territorio": "Sector ficticio",
         }
         datos.update(extra)
-        return tubo.crear(Compromiso(**datos), responsable)
+        aprobado = datos.pop("aprobado", True)
+        c = tubo.crear(Compromiso(**datos), responsable)
+        if aprobado:
+            # Estas pruebas son de reglas previas a la aprobación del delegado (D-091): parten aprobados.
+            Compromiso.objects.filter(pk=c.pk).update(aprobacion=Compromiso.Aprobacion.APROBADO)
+            c.refresh_from_db()
+        return c
 
 
 class CompromisoReglasTests(TuboBase):

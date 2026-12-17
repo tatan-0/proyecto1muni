@@ -108,5 +108,5 @@ def rezagados(funcionarios, periodo, hoy, incluir_ambar=False):
 
 
 def porcentaje_tubo_delegacion(delegacion, periodo):
-    qs = Compromiso.objects.filter(delegacion=delegacion, periodo=periodo)
+    qs = Compromiso.objects.vigentes().filter(delegacion=delegacion, periodo=periodo)
     return porcentaje(qs.filter(estado=Compromiso.Estado.REALIZADO).count(), qs.count())

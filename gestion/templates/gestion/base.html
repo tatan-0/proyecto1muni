@@ -130,9 +130,16 @@
         {% if messages %}
             <div class="sgr-toasts" aria-live="polite">
                 {% for message in messages %}
+                    {% if 'sgr-veredicto' in message.tags %}
+                    <div role="status" class="alert sgr-veredicto {% if 'rechazado' in message.tags %}sgr-veredicto--rechazado{% else %}sgr-veredicto--aprobado{% endif %}">
+                        <span class="sgr-veredicto-icono" aria-hidden="true">{% if 'rechazado' in message.tags %}✖{% else %}✔{% endif %}</span>
+                        <span><strong class="sgr-veredicto-titulo">{% if 'rechazado' in message.tags %}Rechazado{% else %}Aprobado{% endif %}</strong><span class="sgr-veredicto-texto">{{ message }}</span></span>
+                    </div>
+                    {% else %}
                     <div role="status" class="alert {% if 'error' in message.tags %}alert-error{% elif 'success' in message.tags %}alert-success{% elif 'warning' in message.tags %}alert-warning{% else %}alert-info{% endif %}">
                         <span>{{ message }}</span>
                     </div>
+                    {% endif %}
                 {% endfor %}
             </div>
         {% endif %}

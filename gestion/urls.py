@@ -56,6 +56,7 @@ urlpatterns = [
     path("agenda/<int:pk>/editar/", tubo_views.compromiso_editar, name="compromiso_editar"),
     path("agenda/<int:pk>/evidencia/", tubo_views.compromiso_evidencia, name="compromiso_evidencia"),
     path("agenda/<int:pk>/estado/", tubo_views.compromiso_estado, name="compromiso_estado"),
+    path("agenda/<int:pk>/aprobacion/", tubo_views.compromiso_aprobacion, name="compromiso_aprobacion"),
     path("agenda/<int:pk>/reasignar/", tubo_views.compromiso_reasignar, name="compromiso_reasignar"),
     path("semaforo/", semaforo, name="semaforo"),
     path("ajustes/nuevo/", ajustes_views.ajuste_crear, name="ajuste_crear"),
