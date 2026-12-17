@@ -97,3 +97,58 @@ class GestionFormSinTxtTests(TestCase):
 
         campo = GestionForm.base_fields["foto_evidencia"]
         self.assertNotIn("text/plain", campo.widget.attrs.get("accept", ""))
+
+
+def usuario(nombre, grupo):
+    from django.contrib.auth import get_user_model
+    from django.contrib.auth.models import Group
+
+    u = get_user_model().objects.create_user(nombre, password="x-Clave-Evidencias-1")
+    u.groups.add(Group.objects.get_or_create(name=grupo)[0])
+    return u
+
+
+@override_settings(MEDIA_ROOT=MEDIA)
+class EntregaTxtTests(TestCase):
+    """Parte 2: el TXT se ve como texto, nunca se ejecuta."""
+
+    def test_txt_con_script_se_entrega_como_texto_plano_aislado(self):
+        from django.urls import reverse
+
+        from gestion.models import Evidencia, Tarea
+
+        prof = usuario("prof_txt", "PROFESIONAL")
+        tarea = Tarea.objects.create(
+            titulo="Tarea ficticia", descripcion="d", fecha_limite="2026-12-31",
+            creada_por=prof, profesional=prof, delegado=usuario("deleg_txt", "DELEGADO"),
+        )
+        limpio = validar_evidencia(txt("<script>alert(1)</script> ñandú"), permitir_txt=True)
+        ev = Evidencia.objects.create(tarea=tarea, imagen=limpio, subida_por=prof)
+        self.client.force_login(prof)
+
+        r = self.client.get(reverse("gestion:archivo_evidencia", args=["tarea", ev.pk]))
+
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r["Content-Type"], "text/plain; charset=utf-8")
+        self.assertEqual(r["X-Content-Type-Options"], "nosniff")
+        self.assertEqual(r["Content-Security-Policy"], "sandbox")
+        self.assertTrue(r["Content-Disposition"].startswith("inline"))
+        self.assertEqual(b"".join(r.streaming_content).decode("utf-8"), "<script>alert(1)</script> ñandú")
+
+    def test_imagen_tambien_lleva_sandbox(self):
+        from django.urls import reverse
+
+        from gestion.models import Evidencia, Tarea
+
+        prof = usuario("prof_img", "PROFESIONAL")
+        tarea = Tarea.objects.create(
+            titulo="Tarea ficticia", descripcion="d", fecha_limite="2026-12-31",
+            creada_por=prof, profesional=prof, delegado=usuario("deleg_img", "DELEGADO"),
+        )
+        ev = Evidencia.objects.create(
+            tarea=tarea, imagen=validar_evidencia(archivo("f.png", png_bytes(), "image/png")), subida_por=prof,
+        )
+        self.client.force_login(prof)
+        r = self.client.get(reverse("gestion:archivo_evidencia", args=["tarea", ev.pk]))
+        self.assertEqual(r["Content-Type"], "image/png")
+        self.assertEqual(r["Content-Security-Policy"], "sandbox")
