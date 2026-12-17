@@ -9,6 +9,7 @@ from django.core.exceptions import PermissionDenied, ValidationError
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.utils.dateparse import parse_date
+from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_GET, require_POST
 
 from gestion.forms import CompromisoForm, EvidenciaCompromisoForm
@@ -82,7 +83,9 @@ def agenda(request):
     dias_alerta = parametro("dias_alerta_vencimiento", fecha=hoy)
     # El contador de evidencias va en la misma consulta (D-086): sin N+1.
     lista = list(compromisos.annotate(n_evidencias=Count("evidencias")).order_by("fecha_compromiso", "numero"))
+    aprueba_en = servicio.delegacion_que_aprueba(request.user)  # una vez, no por fila (D-092)
     for c in lista:
+        c.puede_aprobar = aprueba_en is not None and c.por_aprobar and c.delegacion_id == aprueba_en
         c.situacion = servicio.situacion(c, hoy, dias_alerta)
         c.situacion_txt = servicio.ETIQUETAS_SITUACION[c.situacion]
         c.editable = servicio.puede_editar(request.user, c)
@@ -100,10 +103,10 @@ def agenda(request):
         "vencidos": sum(1 for c in lista if c.situacion == "vencido"),
         # El delegado ve cuántos esperan su decisión, aunque haya otros filtros puestos (D-091).
         "por_aprobar": (
-            visibles.filter(delegacion_id=delegacion_id_de_usuario(request.user),
-                            aprobacion=Compromiso.Aprobacion.POR_APROBAR).count()
-            if "delegado" in roles_de(request.user) else None
+            visibles.filter(delegacion_id=aprueba_en, aprobacion=Compromiso.Aprobacion.POR_APROBAR).count()
+            if aprueba_en is not None else None
         ),
+        "aprobacion_max": servicio.MAX_MOTIVO,
         "resumen": filas,
         "total": total,
         "aplicados": aplicados,
@@ -310,6 +313,11 @@ def compromiso_aprobacion(request, pk):
         else:
             messages.success(request, f"Compromiso N° {compromiso.numero} rechazado. El responsable verá el motivo.",
                              extra_tags="sgr-veredicto rechazado")
+    # Desde la lista se vuelve a la lista, con sus filtros (D-092); solo rutas de este mismo sitio.
+    volver = request.POST.get("volver", "")
+    if volver and url_has_allowed_host_and_scheme(volver, allowed_hosts={request.get_host()},
+                                                  require_https=request.is_secure()):
+        return redirect(volver)
     return redirect("gestion:compromiso_detalle", pk=pk)
 
 

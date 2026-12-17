@@ -48,12 +48,17 @@ def es_supervisor_de(user, compromiso):
     return "delegado" in roles_de(user) and delegacion_id_de_usuario(user) == compromiso.delegacion_id
 
 
+def delegacion_que_aprueba(user):
+    """Delegación cuyos compromisos aprueba esta cuenta (D-091), o None. Vale para todos los delegados."""
+    if not getattr(user, "is_authenticated", False) or es_solo_lectura(user) or "delegado" not in roles_de(user):
+        return None
+    return delegacion_id_de_usuario(user)
+
+
 def es_delegado_de(user, compromiso):
     """Solo el delegado de esa delegación (sin coordinación ni administración): D-091."""
-    return (
-        not es_solo_lectura(user) and "delegado" in roles_de(user)
-        and delegacion_id_de_usuario(user) == compromiso.delegacion_id
-    )
+    delegacion_id = delegacion_que_aprueba(user)
+    return delegacion_id is not None and delegacion_id == compromiso.delegacion_id
 
 
 def puede_aprobar(user, compromiso):
