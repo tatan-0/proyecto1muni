@@ -238,6 +238,22 @@ class AprobarDesdeListaTests(AprobacionTuboBase):
         self.c_rural.refresh_from_db()
         self.assertEqual((self.c_rural.aprobacion, self.c_rural.motivo_rechazo), (A.RECHAZADO, "Fuera del territorio"))
 
+    def test_la_fila_muestra_el_estado_tras_decidir(self):
+        """D-093: aprobado pasa a Pendiente; rechazado se muestra como «Rechazado» con el estado previo tachado."""
+        self.client.force_login(self.delegado)
+        lista = reverse("gestion:tubo")
+        self.client.post(reverse("gestion:compromiso_aprobacion", args=[self.c_centro.pk]),
+                         {"accion": "rechazar", "motivo": "Duplicado", "version": self.c_centro.version})
+        r = self.client.get(lista)
+        self.assertContains(r, '<span class="sgr-aprob-ico" aria-hidden="true">✖</span>Rechazado', html=False)
+        self.assertContains(r, '<span class="sgr-estado-previo">Estado: Ingresado</span>', html=False)
+        otro = self.nuevo()
+        self.client.post(reverse("gestion:compromiso_aprobacion", args=[otro.pk]),
+                         {"accion": "aprobar", "version": otro.version})
+        otro.refresh_from_db()
+        self.assertEqual((otro.aprobacion, otro.estado), (A.APROBADO, "PENDIENTE"))
+        self.assertContains(self.client.get(lista), '<span class="sgr-estado">Pendiente</span>', html=False)
+
     def test_volver_a_otro_sitio_se_ignora(self):
         self.client.force_login(self.delegado)
         r = self.client.post(reverse("gestion:compromiso_aprobacion", args=[self.c_centro.pk]),
