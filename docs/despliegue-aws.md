@@ -1,6 +1,6 @@
 # Despliegue — SGR Municipalidad de La Serena
 
-**Estado:** configuración preparada; no hay entorno Elastic Beanstalk, base RDS, certificado ni URL de producción creados. Tampoco están configurados un servicio de correo ni un procedimiento verificado de respaldo y recuperación. Para acceder a la aplicación mientras tanto, ejecútala localmente con las instrucciones del README.
+**Estado:** la aplicación corre hoy en una instancia EC2 (`/var/www/sgr`) con Gunicorn bajo systemd, Nginx y MySQL, por HTTP (sin certificado); ver [Servidor EC2](#servidor-ec2-gunicorn--systemd--nginx). No hay entorno Elastic Beanstalk, base RDS ni certificado creados: las secciones de Elastic Beanstalk describen el destino previsto. Tampoco están configurados un servicio de correo ni un procedimiento verificado de respaldo y recuperación. Para acceder a la aplicación mientras tanto, ejecútala localmente con las instrucciones del README.
 
 ## Arquitectura de destino
 
@@ -68,26 +68,60 @@ La app falla al iniciar en modo producción si no se definen `DJANGO_SECRET_KEY`
 
 No correr migraciones automáticas por instancia durante un despliegue con varias instancias. Aplicarlas una vez, de manera controlada y compatible con la versión que se libera.
 
+## Servidor EC2 (Gunicorn + systemd + Nginx)
+
+**Dónde están las variables.** Gunicorn las recibe de systemd por `EnvironmentFile=/etc/sgr.env` (compruébalo con `sudo systemctl cat gunicorn | grep EnvironmentFile`). No hay `.env` en `/var/www/sgr`, y `config/settings.py` no lee archivos `.env`.
+
+**Por qué importa.** Un `python manage.py ...` escrito directo en la consola no tiene esas variables: Django queda con `DEBUG=True` y usa `/var/www/sgr/db.sqlite3`, no la base MySQL del sitio. Un `migrate` así "se aplica" en el SQLite y la página sigue fallando (pasó con las migraciones 0030 y 0031: error 500 al guardar compromisos, D-090).
+
+**Usar siempre `./manage.sh`** para los comandos de administración en el servidor. Lee `/etc/sgr.env` (con `sudo` si hace falta), lo carga sin interpretar caracteres especiales y **se niega a ejecutar** si la conexión resultante no es MySQL:
+
+```bash
+cd /var/www/sgr
+./manage.sh showmigrations gestion
+./manage.sh migrate
+./manage.sh shell
+./manage.sh createsuperuser
+./manage.sh respaldo --destino /home/ec2-user/respaldos
+```
+
+Antes de ejecutar el comando muestra `manage.sh: base mysql <nombre>`. Otro archivo de entorno: `SGR_ENV_FILE=/ruta ./manage.sh ...`.
+
+**Actualizar el servidor:**
+
+```bash
+cd /var/www/sgr
+source venv/bin/activate
+git pull origin main
+pip install -r requirements.txt
+./manage.sh migrate
+./manage.sh collectstatic --noinput
+./manage.sh check
+sudo systemctl restart gunicorn
+```
+
+**Errores 500.** Quedan en el log del servicio con su traceback (D-089): `sudo journalctl -u gunicorn --since "15 min ago" --no-pager | grep -A45 "ERROR django.request"`.
+
 ## Evidencias privadas (D-080)
 
 Desde D-080 la aplicación entrega las fotos y PDF por `/archivos/<tipo>/<id>/`, con permisos. Si Nginx tiene un bloque `location /media/ { alias /var/www/sgr/media/; }`, hay que **quitarlo** y recargar (`sudo nginx -t && sudo systemctl reload nginx`); si no, los archivos siguen abiertos a quien conozca su ruta. Con S3, el bucket debe ser privado.
 
 ## Evidencias del tubo y TXT (D-086)
 
-Las evidencias de compromisos se guardan en `media/evidencias_tubo/` (o el mismo bucket S3 privado), junto a `media/evidencias/`. Se entregan por la misma vista con permisos de D-080, así que no hace falta tocar Nginx. Requiere aplicar las migraciones `0030` y `0031` (`python manage.py migrate`).
+Las evidencias de compromisos se guardan en `media/evidencias_tubo/` (o el mismo bucket S3 privado), junto a `media/evidencias/`. Se entregan por la misma vista con permisos de D-080, así que no hace falta tocar Nginx. Requiere aplicar las migraciones `0030` y `0031` en la base MySQL del sitio: en EC2, con `./manage.sh migrate` (no con `python manage.py migrate`, que usaría el SQLite local).
 
 ## Respaldo diario (D-078)
 
-En el servidor, programar `manage.py respaldo` una vez al día con cron, usando las mismas variables de entorno del servicio (conexión a la base, bucket). Ejemplo para EC2 con la aplicación en `/var/www/sgr` y su entorno virtual en `/var/www/sgr/venv`:
+En el servidor, programar el respaldo una vez al día con cron. `./manage.sh` carga las mismas variables del servicio (`/etc/sgr.env`) y no respalda nada si no apunta a MySQL. Ejemplo para EC2 con la aplicación en `/var/www/sgr` y su entorno virtual en `/var/www/sgr/venv`:
 
 ```bash
 sudo mkdir -p /var/backups/sgr && sudo chown "$USER" /var/backups/sgr && chmod 700 /var/backups/sgr
 crontab -e
 # 03:15 todos los días; conserva 7 respaldos
-15 3 * * * cd /var/www/sgr && set -a && . ./.env && set +a && venv/bin/python manage.py respaldo --destino /var/backups/sgr >> /var/backups/sgr/respaldo.log 2>&1
+15 3 * * * /var/www/sgr/manage.sh respaldo --destino /var/backups/sgr >> /var/backups/sgr/respaldo.log 2>&1
 ```
 
-Ajustar la línea `. ./.env` a donde el servicio lea sus variables. Los ZIP contienen datos personales: la carpeta debe ser accesible solo para el usuario de la aplicación. Conviene copiarlos fuera de la instancia (por ejemplo, a un bucket S3 privado con cifrado). Para restaurar: `python manage.py migrate` en una base vacía y `python manage.py loaddata datos.json`; las fotos y PDF se copian desde `media/` del ZIP si estaban en el disco.
+Si `/etc/sgr.env` solo lo puede leer root, el usuario del cron necesita `sudo` sin contraseña para leerlo (es lo habitual con `ec2-user`) o hay que poner la tarea en el crontab de root. Revisa `respaldo.log` el primer día. Los ZIP contienen datos personales: la carpeta debe ser accesible solo para el usuario de la aplicación. Conviene copiarlos fuera de la instancia (por ejemplo, a un bucket S3 privado con cifrado). Para restaurar: `./manage.sh migrate` en una base vacía y `./manage.sh loaddata datos.json`; las fotos y PDF se copian desde `media/` del ZIP si estaban en el disco.
 
 ## Verificaciones y advertencias
 
