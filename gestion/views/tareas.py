@@ -12,6 +12,7 @@ from ..forms import EvidenciaForm, TareaForm
 from ..models import Evidencia, Tarea
 from ..permissions import roles_de, sector_id_de_usuario
 from ..services import actividades as servicio_actividades
+from ..services import alertas as servicio_alertas
 from ..services import evidencias as servicio_evidencias
 from ..services import gestiones as servicio_gestiones
 from ..services.periodos import parametro
@@ -175,6 +176,7 @@ def subir_evidencia(request, pk):
         except ValidationError as error:
             form.add_error("imagen", error)
         else:
+            servicio_alertas.olvidar_conteo(tarea.delegado)  # la campana del revisor se actualiza al tiro (D-087)
             messages.success(request, "Evidencia enviada a la persona revisora.")
             return redirect("gestion:detalle_tarea", pk=tarea.pk)
     return render(request, "gestion/subir_evidencia.html",
@@ -195,6 +197,7 @@ def revisar_tarea(request, pk):
             for texto in error.messages:
                 messages.error(request, texto)
         else:
+            servicio_alertas.olvidar_conteo(request.user)
             messages.success(request, mensaje)
             return redirect("gestion:detalle_tarea", pk=tarea.pk)
     return render(request, "gestion/revisar_tarea.html", {
