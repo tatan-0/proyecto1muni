@@ -14,6 +14,7 @@ from gestion.services.periodos import periodo_vigente
 from gestion.services.tubo import compromisos_visibles
 
 SUPERVISION = {"admin", "coordinador", "delegado", "verificador"}
+DECISIONES_PENDIENTES = {"tarea_por_revisar", "compromiso_por_aprobar"}
 
 
 def _alerta(tipo, clave, motivo, responsable, fecha, url, gravedad="warning"):
@@ -32,7 +33,7 @@ def alertas_para(user, hoy=None, incluir_revisadas=False):
     dias_sin = periodo.dias_alerta_sin_ingreso if periodo else 5
     alertas = []
 
-    compromisos = compromisos_visibles(user).exclude(estado=Compromiso.Estado.REALIZADO)
+    compromisos = compromisos_visibles(user).vigentes().exclude(estado=Compromiso.Estado.REALIZADO)
     if not supervisa:
         compromisos = compromisos.filter(responsable__usuario=user)
     for c in compromisos.filter(fecha_compromiso__lt=hoy + timedelta(days=dias_venc)).select_related("responsable"):
@@ -52,6 +53,7 @@ def alertas_para(user, hoy=None, incluir_revisadas=False):
     if perfil_msj is not None:
         alertas.extend(alertas_mensajes(perfil_msj))
     alertas.extend(alertas_revision_tareas(user, hoy, dias_venc))
+    alertas.extend(alertas_aprobacion_tubo(user, hoy, dias_venc))
 
     if puede_verificar(user):
         from gestion.services.gestiones import bandeja_validacion
@@ -98,9 +100,9 @@ def alertas_para(user, hoy=None, incluir_revisadas=False):
     if not incluir_revisadas:
         alertas = filtrar_revisadas(user, alertas)
         _recordar_conteo(user, hoy, len(alertas))  # la campana del menú no vuelve a calcularlas
-    # Las tareas que esperan la revisión de esta persona van primero: si no, quedan bajo el tope de la lista (D-087).
+    # Lo que espera una decisión de esta persona va primero: si no, queda bajo el tope de la lista (D-087, D-091).
     return sorted(alertas, key=lambda a: (
-        a["tipo"] != "tarea_por_revisar", a["gravedad"] != "error", str(a["fecha"] or ""),
+        a["tipo"] not in DECISIONES_PENDIENTES, a["gravedad"] != "error", str(a["fecha"] or ""),
     ))
 
 
@@ -219,6 +221,30 @@ def alertas_revision_tareas(user, hoy, dias_atraso):
             "tarea_por_revisar", f"{t.pk}:{t.enviada_en:%Y%m%d%H%M%S%f}" if t.enviada_en else t.pk,
             f"Tarea por revisar: «{t.titulo[:60]}»" + (f" (espera hace más de {dias_atraso} días)" if atrasada else ""),
             quien, enviada, reverse("gestion:revisar_tarea", args=[t.pk]), "error" if atrasada else "warning",
+        ))
+    return alertas
+
+
+def alertas_aprobacion_tubo(user, hoy, dias_atraso):
+    """Un aviso por compromiso nuevo que espera la aprobación de este delegado (D-091)."""
+    from gestion.permissions import delegacion_id_de_usuario, es_solo_lectura
+
+    if not getattr(user, "is_authenticated", False) or "delegado" not in roles_de(user) or es_solo_lectura(user):
+        return []
+    delegacion_id = delegacion_id_de_usuario(user)
+    if not delegacion_id:
+        return []
+    alertas = []
+    for c in (Compromiso.objects.filter(delegacion_id=delegacion_id, aprobacion=Compromiso.Aprobacion.POR_APROBAR)
+              .select_related("responsable").order_by("creado_en")[:50]):
+        ingresado = timezone.localtime(c.creado_en).date()
+        atrasado = (hoy - ingresado).days > dias_atraso
+        alertas.append(_alerta(
+            "compromiso_por_aprobar", c.pk,
+            f"Compromiso por aprobar: N° {c.numero} · {c.actividad_solicitud_problema[:60]}"
+            + (f" (espera hace más de {dias_atraso} días)" if atrasado else ""),
+            c.responsable.nombre, ingresado, reverse("gestion:compromiso_detalle", args=[c.pk]),
+            "error" if atrasado else "warning",
         ))
     return alertas
 

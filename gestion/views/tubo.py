@@ -13,7 +13,7 @@ from django.views.decorators.http import require_GET, require_POST
 
 from gestion.forms import CompromisoForm, EvidenciaCompromisoForm
 from gestion.models import Compromiso, Delegacion, Funcionario, Tarea
-from gestion.permissions import delegacion_id_de_usuario, usuario_tiene_acceso_sgr
+from gestion.permissions import delegacion_id_de_usuario, roles_de, usuario_tiene_acceso_sgr
 from gestion.services import evidencias as servicio_evidencias
 from gestion.services import tubo as servicio
 from gestion.services.gestiones import gestiones_visibles
@@ -64,8 +64,11 @@ def filtrar(qs, params):
         qs = qs.filter(fecha_compromiso__lte=hasta)
         aplicados["Hasta"] = hasta
     if params.get("situacion") == "vencidos":
-        qs = qs.exclude(estado=Compromiso.Estado.REALIZADO).filter(fecha_compromiso__lt=timezone.localdate())
+        qs = qs.vigentes().exclude(estado=Compromiso.Estado.REALIZADO).filter(fecha_compromiso__lt=timezone.localdate())
         aplicados["Situación"] = "Vencidos"
+    if (aprobacion := params.get("aprobacion")) in Compromiso.Aprobacion.values:
+        qs = qs.filter(aprobacion=aprobacion)
+        aplicados["Aprobación"] = Compromiso.Aprobacion(aprobacion).label
     return qs, aplicados
 
 
@@ -95,6 +98,12 @@ def agenda(request):
         "grupos": grupos,
         "cantidad": len(lista),
         "vencidos": sum(1 for c in lista if c.situacion == "vencido"),
+        # El delegado ve cuántos esperan su decisión, aunque haya otros filtros puestos (D-091).
+        "por_aprobar": (
+            visibles.filter(delegacion_id=delegacion_id_de_usuario(request.user),
+                            aprobacion=Compromiso.Aprobacion.POR_APROBAR).count()
+            if "delegado" in roles_de(request.user) else None
+        ),
         "resumen": filas,
         "total": total,
         "aplicados": aplicados,
@@ -204,8 +213,10 @@ def _detalle(request, compromiso, form_evidencia=None, status=200):
         "grupos_evidencia": [{"titulo": "Archivos del compromiso",
                               "items": list(compromiso.evidencias.select_related("subida_por"))}],
         "form_evidencia": form_evidencia or (EvidenciaCompromisoForm() if puede_editar else None),
-        "puede_reabrir": supervisor,
-        "puede_reasignar": supervisor,
+        "puede_reabrir": supervisor and not compromiso.rechazado,
+        "puede_reasignar": supervisor and not compromiso.rechazado,
+        "puede_aprobar": servicio.puede_aprobar(request.user, compromiso),
+        "aprobacion_max": servicio.MAX_MOTIVO,
         "candidatos": Funcionario.objects.filter(delegacion=compromiso.delegacion, activo=True).exclude(pk=compromiso.responsable_id),
         "estados": [e for e in Compromiso.Estado.choices if e[0] != compromiso.estado],
         "volver": request.GET.get("volver", ""),
@@ -272,6 +283,34 @@ def _ejecutar(request, pk, accion):
             messages.error(request, texto)
         return False
     return True
+
+
+@login_required
+@require_POST
+def compromiso_aprobacion(request, pk):
+    """D-091: el delegado aprueba o rechaza un compromiso nuevo; la respuesta es un aviso ✔ o ✖."""
+    _exigir_acceso(request.user)
+    compromiso = get_object_or_404(servicio.compromisos_visibles(request.user), pk=pk)
+    accion = request.POST.get("accion")
+    if accion not in ("aprobar", "rechazar"):
+        messages.error(request, "Acción no válida.")
+        return redirect("gestion:compromiso_detalle", pk=pk)
+    try:
+        servicio.decidir_aprobacion(
+            compromiso.pk, request.user, accion == "aprobar", request.POST.get("motivo", ""),
+            version_enviada=_int(request.POST.get("version")), request=request,
+        )
+    except ValidationError as error:
+        for texto in error.messages:
+            messages.error(request, texto)
+    else:
+        if accion == "aprobar":
+            messages.success(request, f"Compromiso N° {compromiso.numero} aprobado: pasó a Pendiente.",
+                             extra_tags="sgr-veredicto aprobado")
+        else:
+            messages.success(request, f"Compromiso N° {compromiso.numero} rechazado. El responsable verá el motivo.",
+                             extra_tags="sgr-veredicto rechazado")
+    return redirect("gestion:compromiso_detalle", pk=pk)
 
 
 @login_required

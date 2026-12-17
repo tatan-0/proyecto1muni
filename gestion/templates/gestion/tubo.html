@@ -8,6 +8,7 @@
         {% if puede_crear %}<a class="btn btn-primary" href="{% url 'gestion:nueva_actividad' %}">+ Nueva actividad</a>
         <a class="btn btn-outline" href="{% url 'gestion:compromiso_crear' %}">+ Nuevo compromiso</a>{% endif %}
         <a class="btn btn-outline" href="?situacion=vencidos">Ver vencidos ({{ vencidos }})</a>
+        {% if por_aprobar is not None %}<a class="btn {% if por_aprobar %}btn-warning{% else %}btn-outline{% endif %}" href="?aprobacion=POR_APROBAR">Por aprobar ({{ por_aprobar }})</a>{% endif %}
     </div>
 
     <form method="get" class="ls-panel mb-4" aria-label="Filtros del tubo">
@@ -61,7 +62,7 @@
                         <td>{{ c.territorio|default:"—" }}</td>
                         <td>{{ c.responsable.nombre }}</td>
                         <td>{{ c.area_apoyo|default:"—" }}</td>
-                        <td>{{ c.get_estado_display }}</td>
+                        <td>{{ c.get_estado_display }}{% if c.aprobacion != "APROBADO" %} <span class="sgr-aprob sgr-aprob--{{ c.aprobacion }}">{{ c.get_aprobacion_display }}</span>{% endif %}</td>
                         <td><span class="ls-sit ls-sit--{{ c.situacion }}">{{ c.situacion_txt }}</span></td>
                     </tr>
                 {% endfor %}

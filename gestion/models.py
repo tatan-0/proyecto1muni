@@ -1023,8 +1023,19 @@ class AreaApoyo(models.Model):
         return self.nombre
 
 
+class CompromisoQuerySet(models.QuerySet):
+    def vigentes(self):
+        """Sin los rechazados por el delegado: no se trabajan ni cuentan en el avance (D-091)."""
+        return self.exclude(aprobacion=Compromiso.Aprobacion.RECHAZADO)
+
+
 class Compromiso(models.Model):
     Origen = OrigenSolicitud
+
+    class Aprobacion(models.TextChoices):
+        POR_APROBAR = "POR_APROBAR", "Por aprobar"
+        APROBADO = "APROBADO", "Aprobado"
+        RECHAZADO = "RECHAZADO", "Rechazado"
 
     class Estado(models.TextChoices):
         INGRESADO = "INGRESADO", "Ingresado"
@@ -1070,6 +1081,19 @@ class Compromiso(models.Model):
     )
     creado_en = models.DateTimeField("ingresado en", auto_now_add=True)
     version = models.PositiveIntegerField("versión", default=1)
+    # Aprobación del delegado al ingresar (D-091). Los registros anteriores quedan aprobados; los nuevos
+    # entran "Por aprobar" desde services.tubo.crear.
+    aprobacion = models.CharField(
+        "aprobación", max_length=12, choices=Aprobacion.choices, default=Aprobacion.APROBADO, db_index=True,
+    )
+    aprobacion_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, blank=True, editable=False,
+        related_name="compromisos_revisados", verbose_name="aprobado o rechazado por",
+    )
+    aprobacion_en = models.DateTimeField("aprobado o rechazado en", null=True, blank=True, editable=False)
+    motivo_rechazo = models.TextField("motivo del rechazo", blank=True, editable=False)
+
+    objects = CompromisoQuerySet.as_manager()
 
     class Meta:
         ordering = ["fecha_compromiso", "numero"]
@@ -1086,6 +1110,14 @@ class Compromiso(models.Model):
     @property
     def realizado(self):
         return self.estado == self.Estado.REALIZADO
+
+    @property
+    def por_aprobar(self):
+        return self.aprobacion == self.Aprobacion.POR_APROBAR
+
+    @property
+    def rechazado(self):
+        return self.aprobacion == self.Aprobacion.RECHAZADO
 
     CAMPOS_OBLIGATORIOS = ("solicitante", "telefono_solicitante", "territorio")
 

@@ -299,12 +299,17 @@ class Command(BaseCommand):
         self._gestion(seg, "Gestión de mediación", dia(50), "Mediación vecinal", estado="PENDIENTE")
 
         # Compromisos en los 4 estados, con vencidos.
-        def compromiso(resp, texto, solicitud, plazo):
-            return tubo.crear(Compromiso(
+        def compromiso(resp, texto, solicitud, plazo, aprobado=True):
+            c = tubo.crear(Compromiso(
                 fecha_solicitud=solicitud, actividad_solicitud_problema=texto, origen=Compromiso.Origen.EXTERNO,
                 solicitante=USUARIO_FICTICIO[0], telefono_solicitante=USUARIO_FICTICIO[1], territorio="Sector demo",
                 delegacion=self.rural, responsable=resp, fecha_compromiso=plazo,
             ), resp.usuario)
+            if aprobado:
+                # Historia de demostración: el delegado ya los aprobó (D-091).
+                Compromiso.objects.filter(pk=c.pk).update(aprobacion=Compromiso.Aprobacion.APROBADO)
+                c.refresh_from_db()
+            return c
 
         for i in range(5):
             c = compromiso(toc, f"Solicitud de luminaria ficticia N° {i + 1}", dia(i * 3), dia(i * 3 + 10))
@@ -316,7 +321,8 @@ class Command(BaseCommand):
         tubo.cambiar_estado(c.pk, Compromiso.Estado.EN_PROCESO, csc.usuario, "Coordinado con DISERCO")
         c = compromiso(social_f, "Visita por subsidio ficticio", hoy - timedelta(days=5), hoy + timedelta(days=2))
         tubo.cambiar_estado(c.pk, Compromiso.Estado.PENDIENTE, social_f.usuario, "Esperando documentos")
-        compromiso(toc, "Reparación de sede ficticia", hoy - timedelta(days=1), hoy + timedelta(days=20))
+        # Recién ingresado: queda esperando la aprobación del delegado (D-091).
+        compromiso(toc, "Reparación de sede ficticia", hoy - timedelta(days=1), hoy + timedelta(days=20), aprobado=False)
         c = compromiso(csc, "Limpieza de canal ficticio", dia(5), dia(12))
         tubo.cambiar_estado(c.pk, Compromiso.Estado.REALIZADO, csc.usuario, "Operativo realizado", hoy=dia(11))
 
