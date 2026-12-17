@@ -189,3 +189,75 @@ class PantallasAprobacionTests(AprobacionTuboBase):
         self.assertEqual([x.pk for _, items in r.context["grupos"] for x in items], [c.pk])
         self.client.force_login(self.ana)
         self.assertNotContains(self.client.get(reverse("gestion:tubo")), "Por aprobar (")
+
+
+class AprobarDesdeListaTests(AprobacionTuboBase):
+    """D-092: botones ✔ / ✖ en cada fila Por aprobar de la agenda, para todos los delegados."""
+
+    def setUp(self):
+        super().setUp()
+        self.c_centro = self.nuevo()
+        self.c_rural = self.nuevo(quien=self.rita)
+        self.aprobado = self.compromiso(self.beto)
+
+    def botones(self, respuesta):
+        return {c.pk for _, items in respuesta.context["grupos"] for c in items if c.puede_aprobar}
+
+    def test_cada_delegado_ve_botones_solo_en_lo_de_su_delegacion(self):
+        for delegado, esperado in ((self.delegado, self.c_centro), (self.delegado_rural, self.c_rural)):
+            with self.subTest(delegado=delegado.username):
+                self.client.force_login(delegado)
+                r = self.client.get(reverse("gestion:tubo"))
+                self.assertEqual(self.botones(r), {esperado.pk})
+                self.assertContains(r, f'aria-label="Aprobar o rechazar el compromiso N° {esperado.numero}"')
+                self.assertContains(r, "Por aprobar (1)")
+        for quien in (self.ana, self.coord, self.admin, self.consulta):
+            with self.subTest(quien=quien.username):
+                self.client.force_login(quien)
+                r = self.client.get(reverse("gestion:tubo"))
+                self.assertEqual(self.botones(r), set())
+                self.assertNotContains(r, 'value="aprobar"')
+
+    def test_aprobar_desde_la_lista_vuelve_a_la_lista_con_aviso(self):
+        self.client.force_login(self.delegado)
+        lista = reverse("gestion:tubo") + "?aprobacion=POR_APROBAR"
+        r = self.client.post(reverse("gestion:compromiso_aprobacion", args=[self.c_centro.pk]),
+                             {"accion": "aprobar", "version": self.c_centro.version, "volver": lista})
+        self.assertRedirects(r, lista, fetch_redirect_response=False)
+        r = self.client.get(lista)
+        self.assertContains(r, "sgr-veredicto--aprobado")
+        self.assertContains(r, "Por aprobar (0)")
+
+    def test_rechazar_desde_la_lista_con_motivo(self):
+        self.client.force_login(self.delegado_rural)
+        lista = reverse("gestion:tubo")
+        r = self.client.post(reverse("gestion:compromiso_aprobacion", args=[self.c_rural.pk]),
+                             {"accion": "rechazar", "motivo": "Fuera del territorio", "version": self.c_rural.version,
+                              "volver": lista}, follow=True)
+        self.assertContains(r, "sgr-veredicto--rechazado")
+        self.c_rural.refresh_from_db()
+        self.assertEqual((self.c_rural.aprobacion, self.c_rural.motivo_rechazo), (A.RECHAZADO, "Fuera del territorio"))
+
+    def test_volver_a_otro_sitio_se_ignora(self):
+        self.client.force_login(self.delegado)
+        r = self.client.post(reverse("gestion:compromiso_aprobacion", args=[self.c_centro.pk]),
+                             {"accion": "aprobar", "volver": "https://sitio-externo.example/robo"})
+        self.assertRedirects(r, reverse("gestion:compromiso_detalle", args=[self.c_centro.pk]),
+                             fetch_redirect_response=False)
+
+    def test_los_botones_no_agregan_consultas_por_fila(self):
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+
+        self.client.force_login(self.delegado)
+        url = reverse("gestion:tubo")
+        self.client.get(url)  # calienta sesión y caché
+        with CaptureQueriesContext(connection) as uno:
+            self.client.get(url)
+        n_uno = len(uno.captured_queries)
+        for _ in range(4):
+            self.nuevo()
+        with CaptureQueriesContext(connection) as cinco:
+            r = self.client.get(url)
+        self.assertEqual(len(self.botones(r)), 5)
+        self.assertEqual(len(cinco.captured_queries), n_uno)

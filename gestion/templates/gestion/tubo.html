@@ -62,7 +62,28 @@
                         <td>{{ c.territorio|default:"—" }}</td>
                         <td>{{ c.responsable.nombre }}</td>
                         <td>{{ c.area_apoyo|default:"—" }}</td>
-                        <td>{{ c.get_estado_display }}{% if c.aprobacion != "APROBADO" %} <span class="sgr-aprob sgr-aprob--{{ c.aprobacion }}">{{ c.get_aprobacion_display }}</span>{% endif %}</td>
+                        <td>{{ c.get_estado_display }}{% if c.aprobacion != "APROBADO" %} <span class="sgr-aprob sgr-aprob--{{ c.aprobacion }}">{{ c.get_aprobacion_display }}</span>{% endif %}
+                            {% if c.puede_aprobar %}
+                            <div class="sgr-aprob-fila" role="group" aria-label="Aprobar o rechazar el compromiso N° {{ c.numero }}">
+                                <form method="post" action="{% url 'gestion:compromiso_aprobacion' c.pk %}">
+                                    {% csrf_token %}
+                                    <input type="hidden" name="version" value="{{ c.version }}">
+                                    <input type="hidden" name="volver" value="{{ request.get_full_path }}">
+                                    <button class="btn btn-sm sgr-btn-aprobar" name="accion" value="aprobar" type="submit" title="Aprobar el compromiso N° {{ c.numero }}"><span aria-hidden="true">✔</span> Aprobar</button>
+                                </form>
+                                <details class="sgr-rechazo-fila">
+                                    <summary class="btn btn-sm sgr-btn-rechazar" title="Rechazar el compromiso N° {{ c.numero }}"><span aria-hidden="true">✖</span> Rechazar</summary>
+                                    <form method="post" action="{% url 'gestion:compromiso_aprobacion' c.pk %}" class="sgr-rechazo-panel">
+                                        {% csrf_token %}
+                                        <input type="hidden" name="version" value="{{ c.version }}">
+                                        <input type="hidden" name="volver" value="{{ request.get_full_path }}">
+                                        <label for="motivo-{{ c.pk }}" class="text-sm font-semibold">Motivo del rechazo de N° {{ c.numero }}<span aria-hidden="true" class="text-error"> *</span><span class="sr-only"> (obligatorio)</span></label>
+                                        <textarea id="motivo-{{ c.pk }}" name="motivo" rows="3" class="textarea w-full" required maxlength="{{ aprobacion_max }}"></textarea>
+                                        <button class="btn btn-sm sgr-btn-rechazar" name="accion" value="rechazar" type="submit">Confirmar rechazo</button>
+                                    </form>
+                                </details>
+                            </div>
+                            {% endif %}</td>
                         <td><span class="ls-sit ls-sit--{{ c.situacion }}">{{ c.situacion_txt }}</span></td>
                     </tr>
                 {% endfor %}

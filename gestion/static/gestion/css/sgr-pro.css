@@ -846,3 +846,18 @@ html.sgr-oscuro .sgr-veredicto--aprobado { background: #12301f !important; color
 html.sgr-oscuro .ls-sit--rechazado { background: #24272b; color: #a9adb3; border-color: #44484e; }
 html.sgr-oscuro .sgr-btn-rechazar { background: transparent !important; color: #f4a3a3 !important; border-color: #f4a3a3 !important; }
 html.sgr-oscuro .sgr-rechazo-aviso .ls-h2 { color: #f4a3a3; }
+
+/* Aprobar o rechazar desde la lista de la agenda (D-092) */
+.sgr-aprob-fila { display: flex; flex-wrap: wrap; align-items: flex-start; gap: .4rem; margin-top: .45rem; }
+.sgr-rechazo-fila > summary { list-style: none; display: inline-flex; }
+.sgr-rechazo-fila > summary::-webkit-details-marker { display: none; }
+.sgr-rechazo-fila[open] > summary { background: #fde8e8 !important; }
+.sgr-rechazo-fila[open] { flex-basis: 100%; }
+.sgr-rechazo-panel {
+  /* En la misma celda (no flotante): el contenedor de la tabla tiene scroll y recortaría un panel flotante. */
+  margin-top: .45rem; width: 16rem; max-width: 80vw;
+  display: grid; gap: .5rem; padding: .85rem; border-radius: 12px; background: var(--fallback-b1, #fff);
+  border: 1px solid #f5b5b5; box-shadow: var(--sgr-sombra-3, 0 10px 30px rgba(0,0,0,.15));
+}
+html.sgr-oscuro .sgr-rechazo-panel { background: #15181c; border-color: #8f3a3a; }
+html.sgr-oscuro .sgr-rechazo-fila[open] > summary { background: #3a1515 !important; }
