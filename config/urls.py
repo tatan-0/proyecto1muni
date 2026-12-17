@@ -22,6 +22,7 @@ from gestion.views.cuentas import CambiarClaveView, RecuperarConfirmarView
 
 urlpatterns = [
     path('admin/', admin.site.urls),
+    path('api/', include('api.urls')),
     path('maestros/', include('gestion.maestros_urls')),
     path(
         "recuperar/<uidb64>/<token>/",
@@ -59,3 +60,6 @@ urlpatterns = [
     path('', include('gestion.urls')),
 ]
 # Las evidencias no se publican en MEDIA_URL: se entregan con permisos en /archivos/ (D-080).
+
+handler404 = 'api.exceptions.json_not_found'
+handler500 = 'api.exceptions.json_server_error'
