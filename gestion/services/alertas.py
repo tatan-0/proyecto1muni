@@ -1,7 +1,7 @@
 """Alertas calculadas al cargar el dashboard, sin tareas en segundo plano (RF-037, HU-31)."""
 from datetime import timedelta
 
-from django.db.models import Max
+from django.db.models import Max, Q
 from django.urls import reverse
 from django.utils import timezone
 
@@ -51,6 +51,7 @@ def alertas_para(user, hoy=None, incluir_revisadas=False):
     perfil_msj = Funcionario.objects.filter(usuario=user, activo=True).first() if user.is_authenticated else None
     if perfil_msj is not None:
         alertas.extend(alertas_mensajes(perfil_msj))
+    alertas.extend(alertas_revision_tareas(user, hoy, dias_venc))
 
     if puede_verificar(user):
         from gestion.services.gestiones import bandeja_validacion
@@ -97,7 +98,10 @@ def alertas_para(user, hoy=None, incluir_revisadas=False):
     if not incluir_revisadas:
         alertas = filtrar_revisadas(user, alertas)
         _recordar_conteo(user, hoy, len(alertas))  # la campana del menú no vuelve a calcularlas
-    return sorted(alertas, key=lambda a: (a["gravedad"] != "error", str(a["fecha"] or "")))
+    # Las tareas que esperan la revisión de esta persona van primero: si no, quedan bajo el tope de la lista (D-087).
+    return sorted(alertas, key=lambda a: (
+        a["tipo"] != "tarea_por_revisar", a["gravedad"] != "error", str(a["fecha"] or ""),
+    ))
 
 
 def dias_habiles_sin_ingreso(funcionario, periodo, hoy):
@@ -188,6 +192,35 @@ def alertas_mensajes(funcionario):
         )
         for l in LecturaMensaje.objects.filter(funcionario=funcionario, leido_en__isnull=True).select_related("mensaje__autor")[:20]
     ]
+
+
+def alertas_revision_tareas(user, hoy, dias_atraso):
+    """Un aviso por tarea que espera la revisión de esta persona (D-087).
+
+    La clave lleva la hora del último envío de evidencia: si la tarea se devuelve y el funcionario la
+    reenvía, el aviso vuelve a aparecer aunque el anterior se haya marcado como revisado.
+    """
+    from gestion.models import Evidencia, Tarea
+
+    if not getattr(user, "is_authenticated", False):
+        return []
+    tareas = (
+        Tarea.objects.filter(delegado=user, estado=Tarea.Estado.EN_REVISION)
+        .select_related("profesional")
+        .annotate(enviada_en=Max("evidencias__subida_en", filter=Q(evidencias__tipo=Evidencia.Tipo.EJECUCION)))
+        .order_by("enviada_en")[:50]
+    )
+    alertas = []
+    for t in tareas:
+        enviada = timezone.localtime(t.enviada_en).date() if t.enviada_en else None
+        atrasada = enviada is not None and (hoy - enviada).days > dias_atraso
+        quien = t.profesional.get_full_name() or t.profesional.get_username() if t.profesional_id else "—"
+        alertas.append(_alerta(
+            "tarea_por_revisar", f"{t.pk}:{t.enviada_en:%Y%m%d%H%M%S%f}" if t.enviada_en else t.pk,
+            f"Tarea por revisar: «{t.titulo[:60]}»" + (f" (espera hace más de {dias_atraso} días)" if atrasada else ""),
+            quien, enviada, reverse("gestion:revisar_tarea", args=[t.pk]), "error" if atrasada else "warning",
+        ))
+    return alertas
 
 
 def _clave_campana(user, hoy):
