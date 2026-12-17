@@ -276,3 +276,22 @@ SPECTACULAR_SETTINGS = {
         {"name": "Gestiones (Transacción)", "description": "Transacción del negocio: registro de gestiones."},
     ],
 }
+
+# Registro de errores (D-089): sin esto, con DEBUG=False Django solo envía los errores 500 por correo a
+# ADMINS (vacío) y se pierden. Se escriben en stderr, que gunicorn y systemd guardan en journalctl.
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "formatters": {
+        "sgr": {"format": "{asctime} {levelname} {name}: {message}", "style": "{"},
+    },
+    "handlers": {
+        "stderr": {"class": "logging.StreamHandler", "formatter": "sgr"},
+    },
+    "loggers": {
+        "django.request": {"handlers": ["stderr"], "level": "ERROR", "propagate": False},
+        "django.security": {"handlers": ["stderr"], "level": "WARNING", "propagate": False},
+        "gestion": {"handlers": ["stderr"], "level": os.environ.get("SGR_LOG_LEVEL", "WARNING"), "propagate": False},
+        "api": {"handlers": ["stderr"], "level": os.environ.get("SGR_LOG_LEVEL", "WARNING"), "propagate": False},
+    },
+}
