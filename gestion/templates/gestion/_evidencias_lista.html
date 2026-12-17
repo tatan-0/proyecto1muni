@@ -1,0 +1,26 @@
+{% comment %}
+Evidencias agrupadas (D-086). Recibe `grupos` (lista de {titulo, items}) y `tipo_archivo` ("tarea" o "compromiso").
+Cada archivo se abre por la vista protegida archivo_evidencia (D-080), nunca por /media/.
+{% endcomment %}
+{% for grupo in grupos %}{% if grupo.items %}
+    <h3 class="sgr-evid-grupo">{{ grupo.titulo }} <span class="ls-meta">({{ grupo.items|length }})</span></h3>
+    <ul class="ls-galeria sgr-evid-lista" role="list">
+        {% for ev in grupo.items %}
+            {% url 'gestion:archivo_evidencia' tipo_archivo ev.pk as url_archivo %}
+            <li class="ls-polaroid sgr-evid">
+                {% if ev.es_pdf %}
+                    <a class="sgr-evid-icono" href="{{ url_archivo }}" target="_blank" rel="noopener" aria-hidden="true" tabindex="-1"><span>PDF</span></a>
+                {% elif ev.es_txt %}
+                    <a class="sgr-evid-icono sgr-evid-icono--txt" href="{{ url_archivo }}" target="_blank" rel="noopener" aria-hidden="true" tabindex="-1"><span>TXT</span></a>
+                {% else %}
+                    <a href="{{ url_archivo }}" target="_blank" rel="noopener" tabindex="-1"><img src="{{ url_archivo }}" alt="{% if ev.descripcion %}{{ ev.descripcion }}{% else %}{{ grupo.titulo }}: evidencia {{ forloop.counter }}{% endif %}" loading="lazy"></a>
+                {% endif %}
+                <div class="sgr-evid-pie">
+                    {% if ev.descripcion %}<p class="sgr-evid-desc">{{ ev.descripcion }}</p>{% endif %}
+                    <p class="ls-meta">{{ ev.subida_por.get_full_name|default:ev.subida_por.username }} · {{ ev.subida_en|date:"d/m/Y H:i" }}</p>
+                    <a class="link text-sm" href="{{ url_archivo }}" target="_blank" rel="noopener">{% if ev.es_pdf %}Ver PDF{% elif ev.es_txt %}Ver texto{% else %}Ver imagen{% endif %}<span class="sr-only"> {{ forloop.counter }} de {{ grupo.titulo|lower }} (se abre en otra pestaña)</span></a>
+                </div>
+            </li>
+        {% endfor %}
+    </ul>
+{% endif %}{% endfor %}

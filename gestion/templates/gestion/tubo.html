@@ -56,7 +56,7 @@
                     <tr class="{% if c.situacion == 'vencido' %}ls-fila-vencido{% endif %}">
                         <th scope="row"><a class="link" href="{% url 'gestion:compromiso_detalle' c.pk %}?volver={{ request.get_full_path|urlencode }}">{{ c.numero }}</a></th>
                         <td>{{ c.actividad_solicitud_problema|truncatechars:90 }} <span class="text-xs text-base-content/60">({{ c.get_origen_display }})</span>
-                            <span class="ls-badge ls-badge--tubo">Tubo</span>{% if c.tarea_origen_id %} <a class="ls-badge" href="{% url 'gestion:detalle_tarea' c.tarea_origen_id %}">Desde tarea N° {{ c.tarea_origen_id }}</a>{% endif %}</td>
+                            <span class="ls-badge ls-badge--tubo">Tubo</span>{% if c.n_evidencias %} <span class="ls-badge sgr-badge-adjuntos" title="{{ c.n_evidencias }} archivo(s) de evidencia"><span aria-hidden="true">📎 {{ c.n_evidencias }}</span><span class="sr-only">{{ c.n_evidencias }} archivo(s) de evidencia</span></span>{% endif %}{% if c.tarea_origen_id %} <a class="ls-badge" href="{% url 'gestion:detalle_tarea' c.tarea_origen_id %}">Desde tarea N° {{ c.tarea_origen_id }}</a>{% endif %}</td>
                         <td>{{ c.solicitante|default:"—" }}{% if c.telefono_solicitante %}<span class="block text-xs">{{ c.telefono_solicitante }}</span>{% endif %}</td>
                         <td>{{ c.territorio|default:"—" }}</td>
                         <td>{{ c.responsable.nombre }}</td>

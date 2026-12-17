@@ -29,6 +29,38 @@
         </dl>
     </div>
 
+    <section class="ls-panel mb-6" aria-labelledby="evid-titulo">
+        <h2 id="evid-titulo" class="ls-h2">Evidencias</h2>
+        {% if tareas_origen %}
+            <p class="ls-nota mb-4">{% for t in tareas_origen %}La tarea de origen N° {{ t.pk }} tiene {{ t.evidencias.all|length }} archivo(s) de evidencia: <a class="link" href="{% url 'gestion:detalle_tarea' t.pk %}#ev-titulo">ver evidencias de la tarea N° {{ t.pk }}</a>.{% if not forloop.last %} {% endif %}{% endfor %}</p>
+        {% endif %}
+        {% if grupos_evidencia.0.items %}
+            {% include "gestion/_evidencias_lista.html" with grupos=grupos_evidencia tipo_archivo="compromiso" %}
+        {% else %}
+            <p class="ls-vacio">Este compromiso aún no tiene archivos.</p>
+        {% endif %}
+        {% if form_evidencia %}
+            {% with campo=form_evidencia.archivos %}
+            <form method="post" action="{% url 'gestion:compromiso_evidencia' c.pk %}" enctype="multipart/form-data" class="sgr-evid-form mt-5 grid gap-3">
+                {% csrf_token %}
+                <h3 class="sgr-evid-grupo">Adjuntar más archivos</h3>
+                <div class="form-control gap-2">
+                    <label for="{{ campo.id_for_label }}" class="text-sm font-semibold">{{ campo.label }}<span aria-hidden="true" class="text-error"> *</span><span class="sr-only"> (obligatorio)</span></label>
+                    {{ campo }}
+                    <p class="text-sm text-base-content/70" id="{{ campo.auto_id }}_helptext">{{ campo.help_text }}</p>
+                    {% if campo.errors %}<div class="space-y-1 text-sm text-error" role="alert" id="{{ campo.auto_id }}_error">{% for error in campo.errors %}<p>{{ error }}</p>{% endfor %}</div>{% endif %}
+                </div>
+                <div class="form-control gap-2">
+                    <label for="{{ form_evidencia.descripcion.id_for_label }}" class="text-sm font-semibold">{{ form_evidencia.descripcion.label }}</label>
+                    {{ form_evidencia.descripcion }}
+                </div>
+                <p class="text-sm text-base-content/70">{% if c.realizado %}El compromiso está realizado: puedes sumar la foto del trabajo terminado. {% endif %}Los archivos quedan en el registro y no se pueden borrar desde la aplicación.</p>
+                <div><button class="btn btn-primary" type="submit">Adjuntar archivos</button></div>
+            </form>
+            {% endwith %}
+        {% endif %}
+    </section>
+
     <div class="grid gap-6 lg:grid-cols-2">
         {% if puede_editar and estados %}
         <form method="post" action="{% url 'gestion:compromiso_estado' c.pk %}" class="ls-panel grid gap-3">

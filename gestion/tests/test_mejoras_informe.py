@@ -122,7 +122,7 @@ class EvidenciaPdfEnTareaTests(TestCase):
         self.assertTrue(evidencia.imagen.name.endswith(".pdf"))
         self.assertNotIn("acta", evidencia.imagen.name)
         self.client.login(username="deleg_pdf", password=CLAVE)
-        self.assertContains(self.client.get(reverse("gestion:revisar_tarea", args=[tarea.pk])), "Abrir PDF de evidencia")
+        self.assertContains(self.client.get(reverse("gestion:revisar_tarea", args=[tarea.pk])), "Ver PDF")
 
 
 # --- CP-INF-003: accesos denegados en la auditoría --------------------------------------

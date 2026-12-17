@@ -6,7 +6,7 @@
 
     <form method="post" enctype="multipart/form-data" class="ls-panel ls-form">
         {% csrf_token %}
-        <p class="mb-4">Toma una foto clara del trabajo terminado o adjunta un PDF (acta, oficio o informe). Se aceptan JPG, PNG, WebP o PDF de hasta 5 MB. Al enviarla, la persona revisora la evaluará.</p>
+        <p class="mb-4">Toma fotos claras del trabajo terminado o adjunta un PDF o TXT (acta, oficio, informe o correo). Puedes elegir varios archivos a la vez. Al enviarlos, la persona revisora los evaluará.</p>
         {% if form.non_field_errors %}
             <div role="alert" class="alert alert-error mb-4">{% for error in form.non_field_errors %}<p>{{ error }}</p>{% endfor %}</div>
         {% endif %}
@@ -14,7 +14,8 @@
             <div class="form-control gap-2">
                 <label for="{{ field.id_for_label }}" class="text-sm font-semibold">{{ field.label }}{% if field.field.required %}<span aria-hidden="true"> *</span><span class="sr-only"> (obligatorio)</span>{% endif %}</label>
                 {{ field }}
-                {% if field.errors %}<div class="space-y-1 text-sm text-error" role="alert">{% for error in field.errors %}<p>{{ error }}</p>{% endfor %}</div>{% endif %}
+                {% if field.help_text %}<p class="text-sm text-base-content/70" id="{{ field.auto_id }}_helptext">{{ field.help_text }}</p>{% endif %}
+                {% if field.errors %}<div class="space-y-1 text-sm text-error" role="alert" id="{{ field.auto_id }}_error">{% for error in field.errors %}<p>{{ error }}</p>{% endfor %}</div>{% endif %}
             </div>
         {% endfor %}
         <div class="ls-form-pie">

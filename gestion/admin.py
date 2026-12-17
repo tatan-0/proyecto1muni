@@ -13,6 +13,7 @@ from .models import (
     Cargo,
     Delegacion,
     Evidencia,
+    EvidenciaCompromiso,
     ExcepcionPonderacion,
     Funcionario,
     Gestion,
@@ -114,6 +115,23 @@ class EvidenciaAdmin(admin.ModelAdmin):
         if obj is not None and obj.tarea.estado == Tarea.Estado.APROBADA:
             return False
         return super().has_delete_permission(request, obj)
+
+
+@admin.register(EvidenciaCompromiso)
+class EvidenciaCompromisoAdmin(admin.ModelAdmin):
+    """Solo lectura (D-086): nadie agrega ni modifica aquí; solo un superusuario puede borrar."""
+
+    list_display = ("compromiso", "descripcion", "subida_por", "subida_en")
+    readonly_fields = ("compromiso", "archivo", "descripcion", "subida_por", "subida_en")
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return request.user.is_superuser
 
 
 # --- Catálogos ---------------------------------------------------------------

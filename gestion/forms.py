@@ -25,7 +25,56 @@ from gestion.models import (
     TipoCalculo,
 )
 from gestion.services.periodos import exigir_fecha_editable
-from gestion.validators import ACCEPT_EVIDENCIA, normalizar_telefono, validar_evidencia, validar_telefono_cl
+from gestion.validators import (
+    ACCEPT_EVIDENCIA, ACCEPT_EVIDENCIA_CON_TXT, normalizar_telefono, validar_evidencia, validar_telefono_cl,
+)
+
+
+AYUDA_EVIDENCIAS = (
+    "JPG, PNG, WebP o PDF hasta 5 MB; TXT hasta 1 MB. Máximo 5 archivos por envío y 10 por registro."
+)
+
+
+class EntradaVariosArchivos(forms.ClearableFileInput):
+    allow_multiple_selected = True
+
+
+class CampoEvidencias(forms.FileField):
+    """Varios archivos de evidencia en un envío (D-086): fotos, PDF o TXT, hasta 5.
+
+    Cada archivo pasa por `validar_evidencia(permitir_txt=True)`. Si uno falla, el envío completo se
+    rechaza y el error dice cuál fue. Devuelve la lista de archivos ya validados (vacía si no hay).
+    """
+
+    def __init__(self, *args, **kwargs):
+        from gestion.services.evidencias import MAXIMO_POR_ENVIO
+
+        self.maximo = MAXIMO_POR_ENVIO
+        kwargs.setdefault("widget", EntradaVariosArchivos(attrs={
+            "accept": ACCEPT_EVIDENCIA_CON_TXT, "class": "input w-full", "data-sgr-adjuntos": str(MAXIMO_POR_ENVIO),
+        }))
+        kwargs.setdefault("help_text", AYUDA_EVIDENCIAS)
+        super().__init__(*args, **kwargs)
+
+    def clean(self, data, initial=None):
+        archivos = [a for a in data if a] if isinstance(data, (list, tuple)) else ([data] if data else [])
+        if not archivos:
+            if self.required:
+                raise ValidationError(self.error_messages["required"], code="required")
+            return []
+        if len(archivos) > self.maximo:
+            raise ValidationError(f"Puedes adjuntar hasta {self.maximo} archivos por envío.", code="demasiados")
+        limpios = []
+        for numero, archivo in enumerate(archivos, start=1):
+            nombre = str(getattr(archivo, "name", ""))[:80]
+            try:
+                limpios.append(validar_evidencia(super().clean(archivo, initial), permitir_txt=True))
+            except ValidationError as error:
+                raise ValidationError(
+                    f"El archivo {numero} («{nombre}») no se puede adjuntar: {' '.join(error.messages)}",
+                    code="archivo_invalido",
+                )
+        return limpios
 
 
 class SGRModelForm(forms.ModelForm):
@@ -284,6 +333,12 @@ class GestionCorregirForm(GestionForm):
 
 class CompromisoForm(SGRModelForm):
     version = forms.IntegerField(widget=forms.HiddenInput, required=False)
+    # Solo al crear (D-086); al editar se quita en __init__ y la evidencia se agrega desde el detalle.
+    antecedentes = CampoEvidencias(
+        label="Antecedentes (opcional)", required=False,
+        help_text="Fotos, PDF o TXT que respaldan la solicitud: carta del vecino, foto del problema, correo. "
+                  + AYUDA_EVIDENCIAS,
+    )
 
     class Meta:
         model = Compromiso
@@ -302,6 +357,7 @@ class CompromisoForm(SGRModelForm):
     def __init__(self, *args, delegacion=None, puede_elegir_delegacion=False, **kwargs):
         super().__init__(*args, **kwargs)
         if self.instance.pk:
+            self.fields.pop("antecedentes")
             delegacion = self.instance.delegacion
             self.fields.pop("delegacion")
             self.fields["version"].initial = self.instance.version
@@ -431,6 +487,8 @@ def _active_or_current(queryset, instance, field_name):
 class TareaForm(SGRModelForm):
     """Tarea de corto plazo que el funcionario crea para sí mismo (D-051, D-067, D-070)."""
 
+    antecedentes = CampoEvidencias(label="Archivos de antecedentes", required=False)
+
     SECCIONES = (
         ("plazo", "Tipo y plazo", "Corto plazo: la haces tú y subes la evidencia.", ("fecha_limite",)),
         ("detalle", "Detalle de la actividad", "", ("titulo", "descripcion", "ubicacion", "prioridad", "indicador")),
@@ -439,6 +497,9 @@ class TareaForm(SGRModelForm):
           "fecha_solicitud", "solicitante_es_delegado")),
         ("responsables", "Responsables", "", ("delegado", "responsable_nombre", "responsable_telefono",
                                               "responsable_correo")),
+        ("antecedentes", "Antecedentes (opcional)",
+         "Fotos, PDF o TXT que respaldan la solicitud: carta del vecino, foto del problema, correo. "
+         "Hasta 5 archivos.", ("antecedentes",)),
     )
 
     class Meta:
@@ -536,15 +597,24 @@ class TareaForm(SGRModelForm):
         ]
 
 
-class EvidenciaForm(SGRModelForm):
-    class Meta:
-        model = Evidencia
-        fields = ("imagen", "descripcion")
-        labels = {"imagen": "Foto o PDF de evidencia", "descripcion": "Descripción (opcional)"}
-        widgets = {"imagen": forms.ClearableFileInput(attrs={"accept": ACCEPT_EVIDENCIA})}
+class EvidenciaCompromisoForm(forms.Form):
+    """Evidencia que se agrega a un compromiso del tubo después de crearlo (D-086)."""
 
-    def clean_imagen(self):
-        return validar_evidencia(self.cleaned_data["imagen"])
+    archivos = CampoEvidencias(label="Fotos, PDF o TXT")
+    descripcion = forms.CharField(
+        label="Descripción (opcional)", max_length=200, required=False,
+        widget=forms.TextInput(attrs={"class": "input w-full", "placeholder": "Ej: foto del trabajo terminado"}),
+    )
+
+
+class EvidenciaForm(forms.Form):
+    """Evidencia de ejecución de una tarea: hasta 5 archivos por envío (D-086)."""
+
+    imagen = CampoEvidencias(label="Fotos, PDF o TXT de evidencia")
+    descripcion = forms.CharField(
+        label="Descripción (opcional)", max_length=200, required=False,
+        widget=forms.TextInput(attrs={"class": "input w-full"}),
+    )
 
 
 # --- Atención social -----------------------------------------------------------------
