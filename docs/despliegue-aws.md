@@ -72,6 +72,10 @@ No correr migraciones automáticas por instancia durante un despliegue con varia
 
 Desde D-080 la aplicación entrega las fotos y PDF por `/archivos/<tipo>/<id>/`, con permisos. Si Nginx tiene un bloque `location /media/ { alias /var/www/sgr/media/; }`, hay que **quitarlo** y recargar (`sudo nginx -t && sudo systemctl reload nginx`); si no, los archivos siguen abiertos a quien conozca su ruta. Con S3, el bucket debe ser privado.
 
+## Evidencias del tubo y TXT (D-086)
+
+Las evidencias de compromisos se guardan en `media/evidencias_tubo/` (o el mismo bucket S3 privado), junto a `media/evidencias/`. Se entregan por la misma vista con permisos de D-080, así que no hace falta tocar Nginx. Requiere aplicar las migraciones `0030` y `0031` (`python manage.py migrate`).
+
 ## Respaldo diario (D-078)
 
 En el servidor, programar `manage.py respaldo` una vez al día con cron, usando las mismas variables de entorno del servicio (conexión a la base, bucket). Ejemplo para EC2 con la aplicación en `/var/www/sgr` y su entorno virtual en `/var/www/sgr/venv`:

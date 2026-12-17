@@ -447,3 +447,31 @@ class EvidenciaTuboTests(ActividadesBase):
             r = self.client.get(url)
         self.assertEqual(len([c for _, items in r.context["grupos"] for c in items]), 20)
         self.assertContains(r, "📎 2")
+
+
+@override_settings(MEDIA_ROOT=MEDIA)
+class InterfazAdjuntosTests(ActividadesBase):
+    """Parte 6: etiqueta, ayuda asociada con aria-describedby, errores asociados y script de vista previa."""
+
+    def test_campo_de_archivos_accesible_y_con_vista_previa(self):
+        from django.urls import reverse
+
+        self.client.force_login(self.func)
+        html = self.client.get(reverse("gestion:crear_tarea")).content.decode()
+        self.assertIn('<label for="id_antecedentes"', html)
+        self.assertIn('aria-describedby="id_antecedentes_helptext"', html)
+        self.assertIn('id="id_antecedentes_helptext"', html)
+        self.assertIn("TXT hasta 1 MB. Máximo 5 archivos por envío y 10 por registro.", html)
+        self.assertIn('data-sgr-adjuntos="5"', html)
+        self.assertIn("gestion/js/sgr-adjuntos", html)
+
+    def test_error_queda_asociado_al_campo(self):
+        from django.urls import reverse
+
+        self.client.force_login(self.func)
+        datos = self.datos_tarea()
+        datos["antecedentes"] = [archivo("programa.txt", b"MZ\x00\x00", "text/plain")]
+        html = self.client.post(reverse("gestion:crear_tarea"), datos).content.decode()
+        self.assertIn('aria-invalid="true"', html)
+        self.assertIn('aria-describedby="id_antecedentes_helptext id_antecedentes_error"', html)
+        self.assertIn('id="id_antecedentes_error"', html)

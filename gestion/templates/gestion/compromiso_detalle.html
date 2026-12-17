@@ -47,8 +47,8 @@
                 <div class="form-control gap-2">
                     <label for="{{ campo.id_for_label }}" class="text-sm font-semibold">{{ campo.label }}<span aria-hidden="true" class="text-error"> *</span><span class="sr-only"> (obligatorio)</span></label>
                     {{ campo }}
-                    <p class="text-sm text-base-content/70" id="{{ campo.id_for_label }}-ayuda">{{ campo.help_text }}</p>
-                    {% if campo.errors %}<div class="space-y-1 text-sm text-error" role="alert" id="{{ campo.id_for_label }}-error">{% for error in campo.errors %}<p>{{ error }}</p>{% endfor %}</div>{% endif %}
+                    <p class="text-sm text-base-content/70" id="{{ campo.auto_id }}_helptext">{{ campo.help_text }}</p>
+                    {% if campo.errors %}<div class="space-y-1 text-sm text-error" role="alert" id="{{ campo.auto_id }}_error">{% for error in campo.errors %}<p>{{ error }}</p>{% endfor %}</div>{% endif %}
                 </div>
                 <div class="form-control gap-2">
                     <label for="{{ form_evidencia.descripcion.id_for_label }}" class="text-sm font-semibold">{{ form_evidencia.descripcion.label }}</label>

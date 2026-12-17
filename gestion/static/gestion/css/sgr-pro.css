@@ -703,6 +703,34 @@ button[disabled]#sgr-guardar-gestion { cursor: not-allowed; }
 .sgr-buscar { display: flex; gap: .5rem; flex: 1 1 22rem; max-width: 40rem; margin-inline: auto; }
 .sgr-buscar .input { flex: 1 1 auto; min-width: 0; height: var(--size, 2.5rem); }
 
+/* --- Archivos adjuntos y evidencias (D-086) --- */
+.sgr-adjuntos { margin-top: .5rem; display: grid; gap: .5rem; min-width: 0; }
+.sgr-adjuntos-estado { font-size: .85rem; color: var(--sgr-gris); margin: 0; }
+.sgr-adjuntos-estado.is-error { color: #b42318; font-weight: 600; }
+.sgr-adjuntos-lista { list-style: none; margin: 0; padding: 0; display: grid; gap: .4rem; }
+.sgr-adjunto { display: flex; align-items: center; gap: .65rem; min-width: 0; padding: .45rem .6rem; border: 1px solid var(--sgr-borde); border-radius: 10px; background: var(--sgr-blanco); }
+.sgr-adjunto.is-error { border-color: #f1b8b2; background: #fdecea; }
+.sgr-adjunto-icono { flex: none; display: grid; place-items: center; width: 2.4rem; height: 2.4rem; border-radius: 8px; font-size: .68rem; font-weight: 800; letter-spacing: .04em; background: #e3f0f5; color: #134e5e; }
+.sgr-adjunto-icono--pdf { background: #fde4e4; color: #8f1d1d; }
+.sgr-adjunto-icono--texto { background: #fff3d6; color: #7a4f00; }
+.sgr-adjunto-icono--otro { background: #eef1f4; color: #4b5563; }
+.sgr-adjunto-datos { display: grid; min-width: 0; flex: 1 1 auto; }
+.sgr-adjunto-nombre { font-size: .88rem; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sgr-adjunto-meta { font-size: .78rem; color: var(--sgr-gris); }
+.sgr-adjunto-quitar { flex: none; }
+.sgr-evid-grupo { font-weight: 700; margin: 1rem 0 .6rem; color: var(--sgr-tinta); }
+.sgr-evid-lista { list-style: none; padding: 0; margin: 0; gap: 1rem !important; grid-template-columns: repeat(auto-fill, minmax(min(100%, 9rem), 1fr)) !important; }
+.sgr-evid { display: flex; flex-direction: column; min-width: 0; transform: none !important; }
+.sgr-evid img { aspect-ratio: 4 / 3; object-fit: cover; }
+.sgr-evid-icono { display: grid; place-items: center; aspect-ratio: 4 / 3; border-radius: .15rem; background: #fde4e4; color: #8f1d1d; text-decoration: none; }
+.sgr-evid-icono span { font-size: 1.4rem; font-weight: 800; letter-spacing: .08em; }
+.sgr-evid-icono--txt { background: #fff3d6; color: #7a4f00; }
+.sgr-evid-pie { display: grid; gap: .15rem; margin-top: .55rem; min-width: 0; }
+.sgr-evid-desc { font-size: .85rem; font-weight: 600; overflow-wrap: anywhere; }
+.sgr-badge-adjuntos { white-space: nowrap; }
+.sgr-evid-form { border-top: 1px dashed var(--sgr-borde); padding-top: 1rem; }
+input[type=file][data-sgr-adjuntos] { height: auto; padding-block: .5rem; max-width: 100%; }
+
 /* --- Accesibilidad (D-076): solo actúa si la persona activa los botones de la barra superior --- */
 html.sgr-letra-grande { font-size: 118.75%; }
 @media (min-width: 1024px) {
@@ -758,6 +786,12 @@ html.sgr-oscuro .sgr-acceso { background: var(--sgr-fondo) !important; }
 html.sgr-oscuro .sgr-acceso-caja { background: var(--sgr-blanco); }
 html.sgr-oscuro .sgr-acceso-caja .input, html.sgr-oscuro .sgr-acceso-caja input:is([type="text"], [type="email"], [type="password"]):not(.input) { background: #0f1216; border-color: #3a414c; color: var(--sgr-tinta); }
 html.sgr-oscuro :focus-visible { outline-color: var(--sgr-oro) !important; }
+html.sgr-oscuro .sgr-adjunto.is-error { background: #331414; border-color: #8f3a3a; }
+html.sgr-oscuro .sgr-adjuntos-estado.is-error { color: #f4a3a3; }
+html.sgr-oscuro .sgr-adjunto-icono, html.sgr-oscuro .sgr-adjunto-icono--imagen { background: #0f2730; color: #92cfe2; }
+html.sgr-oscuro .sgr-adjunto-icono--pdf, html.sgr-oscuro .sgr-evid-icono { background: #3a1515; color: #f4a3a3; }
+html.sgr-oscuro .sgr-adjunto-icono--texto, html.sgr-oscuro .sgr-evid-icono--txt { background: #33270c; color: #f3cf7a; }
+html.sgr-oscuro .sgr-adjunto-icono--otro { background: #1d2127; color: #b8c0cb; }
 }
 
 /* --- Impresión (D-077): solo el contenido, sin menú, barra ni botones --- */

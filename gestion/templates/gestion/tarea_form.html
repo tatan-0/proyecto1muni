@@ -49,8 +49,8 @@
                             <label for="{{ field.id_for_label }}" class="text-sm font-semibold">{{ field.label }}{% if field.field.required %}<span aria-hidden="true" class="text-error"> *</span><span class="sr-only"> (obligatorio)</span>{% endif %}</label>
                             {{ field }}
                         {% endif %}
-                        {% if field.help_text %}<p class="text-sm text-base-content/70">{{ field.help_text }}</p>{% endif %}
-                        {% if field.errors %}<div class="space-y-1 text-sm text-error" role="alert">{% for error in field.errors %}<p>{{ error }}</p>{% endfor %}</div>{% endif %}
+                        {% if field.help_text %}<p class="text-sm text-base-content/70" id="{{ field.auto_id }}_helptext">{{ field.help_text }}</p>{% endif %}
+                        {% if field.errors %}<div class="space-y-1 text-sm text-error" role="alert" id="{{ field.auto_id }}_error">{% for error in field.errors %}<p>{{ error }}</p>{% endfor %}</div>{% endif %}
                         {% if field.name == "fecha_limite" and supera_plazo and url_tubo %}
                             <a class="btn btn-sm btn-outline" href="{{ url_tubo }}">Ingresar al tubo con estos datos →</a>
                             {% if adjuntos_no_traspasan %}<p class="ls-nota text-sm" role="status">Los archivos adjuntos no se traspasan: vuelve a adjuntarlos en el tubo de trabajo.</p>{% endif %}
