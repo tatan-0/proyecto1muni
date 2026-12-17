@@ -8,7 +8,7 @@ from django.db import models
 from django.db.models import Sum
 from django.utils import timezone
 
-from gestion.validators import EXTENSIONES_EVIDENCIA, es_pdf, normalizar_telefono, validar_telefono_cl
+from gestion.validators import EXTENSIONES_EVIDENCIA, es_pdf, es_txt, normalizar_telefono, validar_telefono_cl
 
 
 class TipoCalculo(models.TextChoices):
@@ -256,6 +256,10 @@ class Evidencia(models.Model):
     @property
     def es_pdf(self):
         return es_pdf(self.imagen.name)
+
+    @property
+    def es_txt(self):
+        return es_txt(self.imagen.name)
     descripcion = models.CharField(max_length=200, blank=True)
     tipo = models.CharField(max_length=15, choices=Tipo.choices, default=Tipo.EJECUCION)
     subida_por = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
