@@ -11,7 +11,11 @@ EN_LINEA = {"image/jpeg", "image/png", "image/webp", "application/pdf", "text/pl
 @require_GET
 def archivo_evidencia(request, tipo, pk):
     """Entrega la foto, el PDF o el TXT de un registro, solo si el registro es visible (D-080, D-086)."""
-    archivo = servicio.archivo_visible(request.user, tipo, pk)
+    return responder_archivo(servicio.archivo_visible(request.user, tipo, pk))
+
+
+def responder_archivo(archivo):
+    """Respuesta con las cabeceras seguras de D-080/D-086. También la usa la app móvil (api/movil.py)."""
     tipo_mime = servicio.tipo_de_contenido(archivo.name)
     # Los TXT se guardan siempre en UTF-8 (D-086): se declara para que tildes y ñ se vean bien.
     cabecera_tipo = f"{tipo_mime}; charset=utf-8" if tipo_mime == "text/plain" else tipo_mime
